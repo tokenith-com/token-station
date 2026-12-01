@@ -14,10 +14,21 @@ func reportJSON(value any) string { encoded, _ := json.Marshal(value); return st
 func reportMoney(value int64) string {
 	return new(big.Rat).SetFrac(big.NewInt(value), big.NewInt(walletMicrosPerUnit)).FloatString(6)
 }
-func reportAdd(sum *big.Rat, value string) {
-	if amount, ok := new(big.Rat).SetString(value); ok {
-		sum.Add(sum, amount)
+func reportAdd(sum *big.Rat, value string) error {
+	amount, ok := new(big.Rat).SetString(value)
+	if !ok {
+		return NewHTTPError(422, "customer_report_invalid_amount", "Historical amount is not a finite decimal")
 	}
+	if _, exact := amount.FloatPrec(); !exact {
+		return NewHTTPError(422, "customer_report_invalid_amount", "Historical amount is not a finite decimal")
+	}
+	sum.Add(sum, amount)
+	return nil
+}
+
+func reportDecimal(amount *big.Rat) string {
+	precision, _ := amount.FloatPrec()
+	return amount.FloatString(max(12, precision))
 }
 
 // Every batch is read inside the same database snapshot. Historical prices and
@@ -61,12 +72,16 @@ func (s *GormStore) buildCustomerReport(ctx context.Context, job customerReportJ
 			if detail.Amount == nil {
 				summary.UnknownAmount++
 			} else {
-				reportAdd(sum, *detail.Amount)
+				if err := reportAdd(sum, *detail.Amount); err != nil {
+					return err
+				}
 			}
 			if detail.Debit == nil {
 				summary.UnknownDebit++
 			} else {
-				reportAdd(debits, *detail.Debit)
+				if err := reportAdd(debits, *detail.Debit); err != nil {
+					return err
+				}
 			}
 			if detail.State != "estimated" {
 				summary.Incomplete++
@@ -83,7 +98,9 @@ func (s *GormStore) buildCustomerReport(ctx context.Context, job customerReportJ
 				if detail.Amount == nil {
 					group.Unknown++
 				} else {
-					reportAdd(groupAmounts[key], *detail.Amount)
+					if err := reportAdd(groupAmounts[key], *detail.Amount); err != nil {
+						return err
+					}
 				}
 			}
 			return tx.Create(&customerReportRow{SnapshotID: job.ID, Position: position, Payload: reportJSON(detail)}).Error
@@ -161,7 +178,7 @@ func (s *GormStore) buildCustomerReport(ctx context.Context, job customerReportJ
 			for _, usage := range usages {
 				detail := customerReportDetail{ID: usage.ID, RequestID: usage.RequestID, At: usage.CreatedAt, ProjectName: "", KeyID: usage.APIKeyID, Model: usage.ModelName, Outcome: "unknown", Currency: "USD", State: "legacy_incomplete", TimeBasis: "legacy_completion"}
 				// Retain recorded charge, but do not synthesize historical rate lines.
-				amount := strconv.FormatFloat(usage.CostUSD, 'f', 12, 64)
+				amount := strconv.FormatFloat(usage.CostUSD, 'f', -1, 64)
 				detail.Amount = &amount
 				detail.Units.Input = usage.InputTokens
 				detail.Units.Output = usage.OutputTokens
@@ -175,10 +192,10 @@ func (s *GormStore) buildCustomerReport(ctx context.Context, job customerReportJ
 			}
 			last = usages[len(usages)-1].ID
 		}
-		summary.KnownAmount = sum.FloatString(12)
+		summary.KnownAmount = reportDecimal(sum)
 		summary.WalletDebit = debits.FloatString(6)
 		for key, group := range groups {
-			group.KnownAmount = groupAmounts[key].FloatString(12)
+			group.KnownAmount = reportDecimal(groupAmounts[key])
 			summary.Groups = append(summary.Groups, *group)
 		}
 		result := tx.Model(&customerReportJob{}).Where("id = ? AND status = ? AND lease_owner = ?", job.ID, "running", job.LeaseOwner).Updates(map[string]any{"summary_json": reportJSON(summary), "row_count": position, "status": "completed", "updated_at": time.Now().UTC()})

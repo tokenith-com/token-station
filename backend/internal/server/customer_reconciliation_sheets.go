@@ -37,6 +37,9 @@ func (s *GormStore) customerReportSheets(ctx context.Context, job customerReport
 	if err := json.Unmarshal([]byte(job.QueryJSON), &query); err != nil {
 		return nil, err
 	}
+	if job.RowCount < 0 || job.RowCount > customerReportMaxRows || summary.Requests != job.RowCount {
+		return nil, NewHTTPError(409, "customer_report_incomplete", "Snapshot row count does not match its summary")
+	}
 	cover := customerReportSheet{Name: label("对账单", "Statement", "照合表"), Rows: [][]string{
 		{label("字段", "Field", "項目"), label("内容", "Value", "値")},
 		{label("报表编号", "Report ID", "レポート ID"), job.ID}, {label("客户", "Customer", "顧客"), customer.Name}, {"team_id", job.TeamID}, {"project_id", job.ProjectID},
@@ -78,6 +81,10 @@ func (s *GormStore) customerReportSheets(ctx context.Context, job customerReport
 			break
 		}
 		for _, item := range batch {
+			if item.Position != position+1 || item.Position > job.RowCount {
+				return nil, NewHTTPError(409, "customer_report_incomplete", "Snapshot detail positions are incomplete")
+			}
+			position = item.Position
 			row, err := reportDecodeDetail(item.Payload)
 			if err != nil {
 				return nil, err
@@ -102,7 +109,9 @@ func (s *GormStore) customerReportSheets(ctx context.Context, job customerReport
 				lines.Rows = append(lines.Rows, []string{row.RequestID, row.Model, line.Kind, quantity, unit, line.Rate, line.Amount, row.Currency, row.PriceVersion})
 			}
 		}
-		position = batch[len(batch)-1].Position
+	}
+	if position != job.RowCount {
+		return nil, NewHTTPError(409, "customer_report_incomplete", "Snapshot details are missing")
 	}
 	notes := customerReportSheet{Name: label("口径说明", "Notes", "集計基準"), Rows: [][]string{
 		{label("项目", "Item", "項目"), label("说明", "Description", "説明")},

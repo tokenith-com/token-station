@@ -55,8 +55,9 @@ func (s *Server) customerReportLoad(w http.ResponseWriter, r *http.Request) (Adm
 		writeError(w, r, NewHTTPError(404, "customer_report_not_found", "Report not found"))
 		return user, db, job, false
 	}
-	if !job.ExpiresAt.After(time.Now().UTC()) {
-		job.Status = "expired"
+	if job.Status == "expired" || !job.ExpiresAt.After(time.Now().UTC()) {
+		writeError(w, r, NewHTTPError(http.StatusGone, "customer_report_expired", "Report has expired; generate a new preview"))
+		return user, db, customerReportJob{}, false
 	}
 	return user, db, job, true
 }
