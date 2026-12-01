@@ -23,12 +23,13 @@ type CompatibilityManifest struct {
 // expansions follow at versions 15–21, with project model access at version 22,
 // postpaid wallet settlement at version 23, team wallet call snapshots at
 // version 24, team wallet micros at version 25, and canonical administrator
-// roles at version 26. Database preparation applies pending expansions.
+// roles at version 26 and customer report snapshots at version 27.
+// Database preparation applies pending expansions.
 func CurrentCompatibilityManifest() CompatibilityManifest {
 	return CompatibilityManifest{
-		TargetVersion: 26,
-		MinCompatible: 26,
-		MaxCompatible: 26,
+		TargetVersion: 27,
+		MinCompatible: 27,
+		MaxCompatible: 27,
 	}
 }
 

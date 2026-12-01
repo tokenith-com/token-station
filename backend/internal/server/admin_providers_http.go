@@ -956,7 +956,7 @@ func (s *Server) serveAdminProviderResourceImport(w http.ResponseWriter, r *http
 }
 
 func (s *Server) serveAdminModelsGet(w http.ResponseWriter, user AdminUser) {
-	writeJSON(w, http.StatusOK, map[string]any{"data": modelPricingViews(s.accessibleModelsForAdminUser(user))})
+	writeJSON(w, http.StatusOK, map[string]any{"data": s.modelAccessViews(s.accessibleModelsForAdminUser(user))})
 }
 
 func (s *Server) handleAdminModelsRestoreDefaults(w http.ResponseWriter, r *http.Request) {

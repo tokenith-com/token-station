@@ -15,7 +15,7 @@ it("keeps request tabs independent and resets them when selecting another reques
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     const user = userEvent.setup();
-    const props = { data: emptyData(), requestID: "req-one", detail, loading: false, error: "", showProviderCost: false };
+    const props = { data: emptyData(), requestID: "req-one", detail, loading: false, error: "", showProviderCost: false, showPayload: true };
     const view = render(<RequestDetailPanel {...props} />);
     expect(screen.getByRole("tabpanel", { name: "Response" })).toHaveTextContent("results");
     await user.click(screen.getByRole("tab", { name: "Request" }));

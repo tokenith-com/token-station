@@ -24,6 +24,7 @@ import (
 )
 
 type Server struct {
+	customerReports                  *customerReportWorker
 	payments                         *paymentService
 	monitoringObservations           monitoringObservationCache
 	semanticRouter                   semanticEvaluator
@@ -313,6 +314,7 @@ func newWithConfig(store Store, config Config, dependencies ApplicationDependenc
 		s.payments = &paymentService{config: dependencies.Payment, store: db}
 		s.payments.start()
 	}
+	s.customerReports = newCustomerReportWorker(store)
 	s.routes()
 	if config.ResponseWorkerStartupEnabled {
 		// Every replica must poll the durable queue even when it was empty at startup.

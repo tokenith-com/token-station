@@ -68,7 +68,7 @@ func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 		"projects":           s.filterProjectsForUser(user, s.store.ListProjects()),
 		"providers":          providers,
 		"provider_resources": providerResources,
-		"models":             modelPricingViews(models),
+		"models":             s.modelAccessViews(models),
 		"alerts":             alerts,
 	})
 }

@@ -4,7 +4,7 @@ import type { AdminUser, AppRole } from "./types";
 
 export const expectedMenus: Record<AppRole, string[]> = {
   admin: [
-    "overview", "usage", "audit", "reports",
+    "overview", "usage", "audit", "reports", "customer-reconciliation",
     "providers", "models", "routes", "playground", "routing-policies",
     "projects", "api-keys", "teams", "user-model-access", "approvals",
     "billing", "quota-policies", "cost-centers",

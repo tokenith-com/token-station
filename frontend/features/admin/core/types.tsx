@@ -7,6 +7,7 @@ export type { ModelPricingPeriod } from "./model-pricing-period-types";
 
 export type Summary = {
   request_count: number;
+  success_count?: number;
   input_tokens: number;
   cached_input_tokens?: number;
   cache_write_input_tokens?: number;
@@ -1189,6 +1190,7 @@ export type UsageDaily = {
 
 export type APIKeyUsageMetrics = {
   request_count: number;
+  success_count?: number;
   error_count: number;
   average_latency_ms: number;
   input_tokens: number;

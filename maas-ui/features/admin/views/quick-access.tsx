@@ -1,22 +1,19 @@
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { ArrowRight, Bot, Check, ChevronDown, CircleAlert, KeyRound, Plus, Search, Terminal, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, KeyRound, Plus, Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { appRole } from "../core/navigation";
 import { type AdminUser, type APIKey, type ApiContext, type AppData, type Model } from "../core/types";
 import { modelCategory, modelCategoryInitial, modelCategoryLabel } from "../domain/catalog";
 import { modelCapabilitySummary, modelPriceSummary, projectSelectOptions } from "../domain/entities";
-import { apiGatewayBaseURL, formatNumber, modelAvailabilitySummary, playgroundModels } from "../domain/formatting";
+import { formatNumber, modelAvailabilitySummary } from "../domain/formatting";
 import { tx } from "../i18n/runtime";
 import { apiKeyConfig } from "../resources/project-key-config";
 import { defaultFormValues } from "../resources/payloads";
 import { modelBrandIconSource, modelDisplayTitle } from "./database-model-pricing";
-import { GatewayCodeBlock } from "./gateway-docs-ui";
+import { accessModelType, accessOperations, accessOperationLabels, accessTypeLabels, quickAccessModels } from "../domain/quick-access-models";
+import { UsageStep } from "./quick-access-usage";
 
 type QuickAccessStep = "keys" | "models" | "usage";
-type UsageMode = "api" | "tools";
-type APIStyle = "chat" | "responses" | "messages";
-type ToolStyle = "openai" | "claude";
-type CodeLanguage = "curl" | "python" | "node";
 
 export function QuickAccessView({
   api,
@@ -35,7 +32,7 @@ export function QuickAccessView({
 }) {
   const ui = useCustomerTerminology();
   const hasKeys = data.keys.length > 0;
-  const models = useMemo(() => playgroundModels(data), [data]);
+  const models = useMemo(() => quickAccessModels(data), [data]);
   const [openStep, setOpenStep] = useState<QuickAccessStep | null>(() => hasKeys ? "models" : "keys");
   const [previewModelName, setPreviewModelName] = useState("");
   const [confirmedModelName, setConfirmedModelName] = useState("");
@@ -65,9 +62,16 @@ export function QuickAccessView({
     setOpenStep((current) => current === step ? null : step);
   }
 
-  function confirmModel() {
-    if (!previewModel) return;
-    setConfirmedModelName(previewModel.name);
+  useEffect(() => {
+    if (confirmedModelName && !models.some(model => model.name === confirmedModelName)) {
+      setConfirmedModelName("");
+      setOpenStep(hasKeys ? "models" : "keys");
+    }
+  }, [models, confirmedModelName, hasKeys]);
+
+  function confirmModel(name: string) {
+    if (!models.some(model => model.name === name)) return;
+    setConfirmedModelName(name);
     setOpenStep("usage");
   }
 
@@ -115,7 +119,7 @@ export function QuickAccessView({
             open={openStep === "usage"}
             onToggle={() => toggleStep("usage")}
           >
-            {confirmedModel ? <UsageStep api={api} keyHint={maskedKey(data.keys[0])} model={confirmedModel} /> : null}
+            {confirmedModel ? <UsageStep key={`${confirmedModel.name}:${accessOperations(confirmedModel).join(",")}`} api={api} keyHint={maskedKey(data.keys[0])} model={confirmedModel} /> : null}
           </QuickAccessStepPanel>
         ) : null}
       </div>
@@ -403,18 +407,28 @@ function ModelStep({
   models: Model[];
   previewModel?: Model;
   onPreview: (name: string) => void;
-  onConfirm: () => void;
+  onConfirm: (name: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [type, setType] = useState("all");
   const normalizedQuery = query.trim().toLowerCase();
-  const visibleModels = models.filter((model) => [model.name, modelDisplayTitle(model), model.family, model.modality, ...(model.capabilities ?? [])]
+  const visibleModels = models.filter((model) => (type === "all" || accessModelType(model) === type) && [model.name, modelDisplayTitle(model), model.family, model.modality, ...(model.capabilities ?? [])]
     .join(" ")
     .toLowerCase()
     .includes(normalizedQuery));
+  const selectedModel = visibleModels.find(model => model.name === previewModel?.name) ?? visibleModels[0];
+  const availableTypes = Object.keys(accessTypeLabels).filter(key => models.some(model => accessModelType(model) === key));
+
+  useEffect(() => {
+    if (selectedModel && selectedModel.name !== previewModel?.name) onPreview(selectedModel.name);
+  }, [selectedModel, previewModel?.name, onPreview]);
 
   return (
     <div className="quick-access-model-step">
       <p>{tx("从当前账号可用的模型中选择一个，确认后会生成对应的接入示例。")}</p>
+      <div className="quick-access-segmented quick-access-type-filter" aria-label={tx("模型能力筛选")} role="group">
+        {["all", ...availableTypes].map(key => <button aria-pressed={type === key} className={type === key ? "active" : ""} key={key} onClick={() => setType(key)} type="button">{key === "all" ? tx("全部") : tx(accessTypeLabels[key])}</button>)}
+      </div>
       <label className="quick-access-search">
         <Search size={16} />
         <input
@@ -435,24 +449,24 @@ function ModelStep({
                   key={model.id}
                   data={data}
                   model={model}
-                  selected={previewModel?.name === model.name}
+                  selected={selectedModel?.name === model.name}
                   onSelect={() => onPreview(model.name)}
                 />
               ))}
               {!visibleModels.length ? <p className="quick-access-no-model-results">{tx("未找到匹配的模型")}</p> : null}
             </div>
             <div className="quick-access-model-detail">
-              {previewModel ? <ModelDetail data={data} model={previewModel} /> : <p>{tx("请从左侧选择模型查看详情")}</p>}
+              {selectedModel ? <ModelDetail data={data} model={selectedModel} /> : <p>{tx("请从左侧选择模型查看详情")}</p>}
             </div>
           </div>
 
           <div className="quick-access-model-confirm">
             <div>
               <span>{tx("已选模型")}</span>
-              <strong>{previewModel ? modelDisplayTitle(previewModel) : "-"}</strong>
-              {previewModel ? <code>{previewModel.name}</code> : null}
+              <strong>{selectedModel ? modelDisplayTitle(selectedModel) : "-"}</strong>
+              {selectedModel ? <code>{selectedModel.name}</code> : null}
             </div>
-            <button className="button" disabled={!previewModel} onClick={onConfirm} type="button">
+            <button className="button" disabled={!selectedModel} onClick={() => { if (selectedModel) onConfirm(selectedModel.name); }} type="button">
               {tx("选择此模型并继续")}<ArrowRight size={16} />
             </button>
           </div>
@@ -485,7 +499,7 @@ function ModelOption({ data, model, selected, onSelect }: { data: AppData; model
       </span>
       <span className="quick-access-model-option-copy">
         <strong>{modelDisplayTitle(model)}</strong>
-        <small>{model.name}</small>
+        <small>{model.name} · {tx(accessTypeLabels[accessModelType(model)])}</small>
       </span>
       <span className="quick-access-model-tags">
         {capabilities.map((capability, index) => <em key={`${capability}:${index}`}>{tx(capability)}</em>)}
@@ -515,7 +529,9 @@ function ModelDetail({ model, data }: { model: Model; data: AppData }) {
 
       <dl className="quick-access-model-facts">
         <div><dt>{tx("模型系列")}</dt><dd>{model.family || modelCategoryLabel(category, data)}</dd></div>
-        <div><dt>{tx("上下文窗口")}</dt><dd>{model.context_window ? `${formatNumber(model.context_window)} tokens` : "-"}</dd></div>
+        {accessModelType(model) === "chat" ? <div><dt>{tx("上下文窗口")}</dt><dd>{model.context_window ? `${formatNumber(model.context_window)} tokens` : "-"}</dd></div> : null}
+        <div><dt>{tx("能力")}</dt><dd>{tx(accessTypeLabels[accessModelType(model)])}</dd></div>
+        <div><dt>{tx("可接入操作")}</dt><dd>{accessOperations(model).map(operation => tx(accessOperationLabels[operation])).join(" / ")}</dd></div>
         <div><dt>{tx("参考价格")}</dt><dd>{modelPriceSummary(model)}</dd></div>
         <div><dt>{tx("模型能力")}</dt><dd>{capabilities || "-"}</dd></div>
       </dl>
@@ -523,186 +539,7 @@ function ModelDetail({ model, data }: { model: Model; data: AppData }) {
   );
 }
 
-function UsageStep({ api, keyHint, model }: { api: ApiContext; keyHint: string; model: Model }) {
-  const [mode, setMode] = useState<UsageMode>("api");
-  const [apiStyle, setAPIStyle] = useState<APIStyle>("chat");
-  const [toolStyle, setToolStyle] = useState<ToolStyle>("openai");
-  const [language, setLanguage] = useState<CodeLanguage>("curl");
-  const baseURL = apiGatewayBaseURL(api.baseURL);
-  const code = mode === "api"
-    ? apiExamples(baseURL, model.name, apiStyle)[language]
-    : toolExamples(baseURL, model.name, toolStyle)[language];
-
-  return (
-    <div className="quick-access-usage-step">
-      <div className="quick-access-tabs" role="tablist" aria-label={tx("使用方式")}>
-        <button aria-selected={mode === "api"} className={mode === "api" ? "active" : ""} onClick={() => setMode("api")} role="tab" type="button">
-          <Terminal size={16} />{tx("API 接入")}
-        </button>
-        <button aria-selected={mode === "tools"} className={mode === "tools" ? "active" : ""} onClick={() => { setMode("tools"); setLanguage("curl"); }} role="tab" type="button">
-          <Bot size={16} />{tx("AI 工具接入")}
-        </button>
-      </div>
-
-      <div className="quick-access-usage-toolbar">
-        {mode === "api" ? (
-          <div className="quick-access-segmented" aria-label={tx("API 类型")}>
-            <button className={apiStyle === "chat" ? "active" : ""} onClick={() => setAPIStyle("chat")} type="button">Chat Completions</button>
-            <button className={apiStyle === "responses" ? "active" : ""} onClick={() => setAPIStyle("responses")} type="button">Responses API</button>
-            <button className={apiStyle === "messages" ? "active" : ""} onClick={() => setAPIStyle("messages")} type="button">Anthropic Messages</button>
-          </div>
-        ) : (
-          <div className="quick-access-segmented" aria-label={tx("AI 工具类型")}>
-            <button className={toolStyle === "openai" ? "active" : ""} onClick={() => setToolStyle("openai")} type="button">{tx("OpenAI 兼容工具")}</button>
-            <button className={toolStyle === "claude" ? "active" : ""} onClick={() => setToolStyle("claude")} type="button">Claude Code</button>
-          </div>
-        )}
-        <span>{tx("当前模型")} <code>{model.name}</code></span>
-      </div>
-
-      <p className="quick-access-key-notice">
-        <KeyRound size={15} />
-        <span>{tx("示例使用环境变量保存完整 Key。当前凭证：")} <code>{keyHint}</code></span>
-      </p>
-
-      <div className="quick-access-code-shell">
-        <div className="quick-access-code-tabs" role="tablist" aria-label={tx("代码语言")}>
-          {(mode === "api"
-            ? (["curl", "python", "node"] as CodeLanguage[])
-            : (["curl", "node"] as CodeLanguage[])
-          ).map((item) => (
-            <button aria-selected={language === item} className={language === item ? "active" : ""} key={item} onClick={() => setLanguage(item)} role="tab" type="button">
-              {item === "curl" ? (mode === "api" ? "cURL" : tx("环境变量")) : item === "node" ? (mode === "api" ? "Node.js" : "JSON") : "Python"}
-            </button>
-          ))}
-        </div>
-        <GatewayCodeBlock code={code} />
-      </div>
-    </div>
-  );
-}
-
 function maskedKey(key?: APIKey) {
   if (!key) return "YOUR_TOKENHUB_API_KEY";
   return `${key.key_prefix}...${key.key_suffix}`;
-}
-
-function apiExamples(baseURL: string, model: string, style: APIStyle): Record<CodeLanguage, string> {
-  const endpoint = style === "chat" ? "chat/completions" : style === "responses" ? "responses" : "messages";
-  const body = style === "chat" ? `{
-    "model": "${model}",
-    "messages": [
-      {"role": "user", "content": "Hello, TokenStation"}
-    ]
-  }` : style === "responses" ? `{
-    "model": "${model}",
-    "input": "Hello, TokenStation"
-  }` : `{
-    "model": "${model}",
-    "max_tokens": 1024,
-    "messages": [
-      {"role": "user", "content": "Hello, TokenStation"}
-    ]
-  }`;
-  const pythonCall = style === "chat" ? `client.chat.completions.create(
-    model="${model}",
-    messages=[{"role": "user", "content": "Hello, TokenStation"}],
-)` : style === "responses" ? `client.responses.create(
-    model="${model}",
-    input="Hello, TokenStation",
-)` : `client.messages.create(
-    model="${model}",
-    max_tokens=1024,
-    messages=[{"role": "user", "content": "Hello, TokenStation"}],
-)`;
-  const nodeCall = style === "chat" ? `client.chat.completions.create({
-  model: "${model}",
-  messages: [{ role: "user", content: "Hello, TokenStation" }],
-})` : style === "responses" ? `client.responses.create({
-  model: "${model}",
-  input: "Hello, TokenStation",
-})` : `client.messages.create({
-  model: "${model}",
-  max_tokens: 1024,
-  messages: [{ role: "user", content: "Hello, TokenStation" }],
-})`;
-  const anthropicHostURL = baseURL.replace(/\/v1\/?$/, "");
-  return {
-    curl: `curl -X POST '${baseURL}/${endpoint}' \\
-  -H "Authorization: Bearer $TOKENHUB_API_KEY" \\
-${style === "messages" ? "  -H 'anthropic-version: 2023-06-01' \\\n" : ""}  -H 'Content-Type: application/json' \\
-  -d '${body}'`,
-    python: style === "messages" ? `import os
-from anthropic import Anthropic
-
-client = Anthropic(
-    api_key=os.environ["TOKENHUB_API_KEY"],
-    base_url="${anthropicHostURL}",
-)
-
-response = ${pythonCall}
-print(response)` : `import os
-from openai import OpenAI
-
-client = OpenAI(
-    api_key=os.environ["TOKENHUB_API_KEY"],
-    base_url="${baseURL}",
-)
-
-response = ${pythonCall}
-print(response)`,
-    node: style === "messages" ? `import Anthropic from "@anthropic-ai/sdk";
-
-const client = new Anthropic({
-  apiKey: process.env.TOKENHUB_API_KEY,
-  baseURL: "${anthropicHostURL}",
-});
-
-const response = await ${nodeCall};
-console.log(response);` : `import OpenAI from "openai";
-
-const client = new OpenAI({
-  apiKey: process.env.TOKENHUB_API_KEY,
-  baseURL: "${baseURL}",
-});
-
-const response = await ${nodeCall};
-console.log(response);`,
-  };
-}
-
-function toolExamples(baseURL: string, model: string, style: ToolStyle): Record<CodeLanguage, string> {
-  if (style === "claude") {
-    const anthropicHostURL = baseURL.replace(/\/v1\/?$/, "");
-    return {
-      curl: `export ANTHROPIC_BASE_URL="${anthropicHostURL}"
-export ANTHROPIC_AUTH_TOKEN="$TOKENHUB_API_KEY"
-export ANTHROPIC_MODEL="${model}"
-
-claude`,
-      node: `{
-  "env": {
-    "ANTHROPIC_BASE_URL": "${anthropicHostURL}",
-    "ANTHROPIC_AUTH_TOKEN": "${"${TOKENHUB_API_KEY}"}",
-    "ANTHROPIC_MODEL": "${model}"
-  }
-}`,
-      python: "",
-    };
-  }
-  return {
-    curl: `export OPENAI_API_KEY="$TOKENHUB_API_KEY"
-export OPENAI_BASE_URL="${baseURL}"
-export OPENAI_MODEL="${model}"
-
-# Start an OpenAI-compatible AI tool in this shell.`,
-    node: `{
-  "env": {
-    "OPENAI_API_KEY": "${"${TOKENHUB_API_KEY}"}",
-    "OPENAI_BASE_URL": "${baseURL}",
-    "OPENAI_MODEL": "${model}"
-  }
-}`,
-    python: "",
-  };
 }
