@@ -10,7 +10,7 @@ export function CustomerReportPreview({ api, snapshot, onChange }: { api: ApiCon
   const [busy, setBusy] = useState(false);
   const summary = snapshot.summary;
   const number = (value: number) => new Intl.NumberFormat(languageLocale()).format(value);
-  const money = (value: string | null) => value === null ? tx("未知") : new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Number(value));
+  const money = (value: string | null) => value === null ? tx("未知") : new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: Math.max(6, value.split(".")[1]?.length ?? 0) }).format(Number(value));
   const date = (value: string) => new Intl.DateTimeFormat(languageLocale(), { dateStyle: "short", timeStyle: "short", timeZone: snapshot.query.timezone }).format(new Date(value));
   const paging = useRef<AbortController | null>(null);
   useEffect(() => () => { paging.current?.abort(); }, [snapshot.job.id]);

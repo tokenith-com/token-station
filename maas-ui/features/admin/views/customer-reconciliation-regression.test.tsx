@@ -23,6 +23,11 @@ describe("reconciliation review regressions", () => {
   await act(async () => { resolve(Response.json({ ...snapshot, page: 2 })); });
   expect(onChange).not.toHaveBeenCalled();
  });
+ it("keeps sub-micro-dollar values visible instead of formatting them as zero", () => {
+  const tiny = { ...snapshot, summary: { ...snapshot.summary, known_amount: "0.0000000000001" }, rows: [{ ...snapshot.rows[0], amount: "0.0000000000001" }] };
+  render(<CustomerReportPreview api={api} snapshot={tiny} onChange={vi.fn()} />);
+  expect(screen.getAllByText("US$0.0000000000001")).toHaveLength(2);
+ });
  it("distinguishes per-million token prices from native-unit prices", () => {
   render(<CustomerReportPreview api={api} snapshot={snapshot} onChange={vi.fn()} />);
   expect(screen.getByText("input: 1000000 ÷ 1,000,000 × 2 = 2 USD")).toBeInTheDocument();
