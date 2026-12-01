@@ -1,7 +1,7 @@
 import { RequestErrorSummary, requestErrorInfo } from "./request-error-summary";
 import { Activity, AlertCircle, Check, Copy, Gauge, Search, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { canViewAdminAudit } from "../core/navigation";
+import { appRole, canViewAdminAudit } from "../core/navigation";
 import { type AdminUser, type ApiContext, type AppData, type RequestDetail, type RequestLogPage, type RequestLogPagination, type RequestLogSummary, type RequestPayloadLog } from "../core/types";
 import { auditRequestPagePath, auditRequestTimeRangeParameters, type AuditRequestStatus, type AuditRequestTimeRange } from "../domain/audit-request-page";
 import { copyText } from "../domain/clipboard";
@@ -320,6 +320,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                 loading={detailLoading}
                 error={detailError}
                 showProviderCost={showAdminAudit}
+                showPayload={appRole(user.role) === "admin"}
               />
             </div>
           </div>
@@ -370,6 +371,7 @@ export function RequestDetailPanel({
   loading,
   error,
   showProviderCost,
+  showPayload = false,
 }: {
   data: AppData;
   requestID: string;
@@ -377,6 +379,7 @@ export function RequestDetailPanel({
   loading: boolean;
   error: string;
   showProviderCost: boolean;
+  showPayload?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -502,7 +505,7 @@ export function RequestDetailPanel({
         </div>
       </div>
 
-      <RequestPayloadSection key={requestID} payload={detail.payload ?? null} />
+      {showPayload ? <RequestPayloadSection key={requestID} payload={detail.payload ?? null} /> : null}
 
       <details className="request-secondary-details" key={`metadata-${requestID}`}><summary>{tx("详情")}</summary><div className="request-detail-grid">
         <DetailField label="项目" value={projectName(data, log.project_id)} />

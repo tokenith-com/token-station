@@ -576,6 +576,22 @@
   color: var(--ink-3);
 }
 
+.quick-access-type-filter {
+  margin-bottom: 14px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.quick-access-type-filter button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.quick-access-usage-toolbar .quick-access-segmented {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
 .quick-access-segmented {
   display: inline-flex;
   border: 1px solid var(--border-strong);

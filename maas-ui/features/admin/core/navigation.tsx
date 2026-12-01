@@ -85,6 +85,7 @@ export const adminNavGroups: NavGroup[] = [
       { view: "usage", label: "全局用量", icon: BarChart3 },
       { view: "audit", label: "请求日志", icon: FileText },
       { view: "reports", label: "导出报表", icon: BarChart3 },
+      { view: "customer-reconciliation", label: "对账中心", icon: FileText },
     ],
   },
   {
@@ -165,6 +166,7 @@ export const sourceAdminNavGroups: NavGroup[] = [
       { view: "usage", label: "全局用量", icon: BarChart3 },
       { view: "audit", label: "请求日志", icon: FileText },
       { view: "reports", label: "导出报表", icon: BarChart3 },
+      { view: "customer-reconciliation", label: "对账中心", icon: FileText },
     ],
   },
   {
@@ -323,6 +325,7 @@ export const navGroupsByRole: Record<AppRole, NavGroup[]> = {
 export const allNavGroupTitles = Array.from(new Set(Object.values(navGroupsByRole).flatMap(groups => groups.map(group => group.title))));
 
 export const standaloneViewMeta: Partial<Record<ViewKey, { title: string; description: string }>> = {
+  "customer-reconciliation": { title: "对账中心", description: "按客户和账期核对消费，导出与当前预览一致的对账包。" },
   overview: {
     title: "网关概览",
     description: "",

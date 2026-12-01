@@ -2,7 +2,6 @@ import type { SemanticRoutingPolicy } from "./semantic-routing-types";
 export type { SemanticRoutingPolicy, SemanticRoutingCandidate } from "./semantic-routing-types";
 import { Activity } from "lucide-react";
 import type { ResourceAction } from "./resource-action";
-
 export type Summary = {
   request_count: number;
   success_count?: number;
@@ -20,7 +19,6 @@ export type Summary = {
   active_route_count?: number;
   user_count?: number;
 };
-
 export const DEFAULT_PROJECT_ID = "prj_default";
 
 export type ProjectTeam = {
@@ -751,6 +749,7 @@ export type ModelPricingPeriod = {
 };
 
 export type Model = {
+  access_operations?: string[];
   id: string;
   name: string;
   category?: string;
@@ -1288,6 +1287,7 @@ export type ViewKey =
   | "approvals"
   | "balance-recharge"
   | "reports"
+  | "customer-reconciliation"
   | "usage"
   | "billing"
   | "audit"
@@ -1325,6 +1325,7 @@ export const viewRoutes: Record<ViewKey, string> = {
   approvals: "/approvals",
   "balance-recharge": "/balance-recharge",
   reports: "/reports",
+  "customer-reconciliation": "/customer-reconciliation",
   usage: "/usage",
   billing: "/billing",
   audit: "/audit",

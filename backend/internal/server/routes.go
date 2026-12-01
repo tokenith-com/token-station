@@ -288,6 +288,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/admin/sqlite/backups/", s.handleAdminSQLiteBackupItem)
 	s.registerSingleMethodRoute(http.MethodPost, "/api/admin/billing/generate", s.handleAdminGenerateBilling, s.adminMethodNotAllowed("usage", http.MethodPost))
 	s.registerBillingRoutes()
+	s.registerCustomerReportRoutes()
 	s.registerDynamicGETRoute("/api/admin/export/{dataset}", s.handleAdminExportGet, s.adminMethodNotAllowed("usage", http.MethodGet))
 	s.mux.HandleFunc("/api/admin/export/", s.handleAdminExport)
 	s.registerSingleMethodRoute(http.MethodGet, "/api/admin/usage/summary", s.handleAdminUsageSummary, s.adminMethodNotAllowed("usage", http.MethodGet))

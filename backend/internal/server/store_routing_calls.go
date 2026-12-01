@@ -596,9 +596,6 @@ func (s *GormStore) finishCallTransaction(tx *gorm.DB, call CallContext, route R
 		if existing > 0 {
 			return s.deleteRequestConcurrencyLeases(tx, call.RequestID)
 		}
-		if err := settleTeamWalletCall(tx, call, usage, statusCode >= 200 && statusCode < 300 && errorCode == "", now); err != nil {
-			return err
-		}
 	}
 	if call.Key.ID != "" {
 		if err := s.lockScopeForUpdate(tx, "api_key", call.Key.ID); err != nil {
@@ -612,6 +609,12 @@ func (s *GormStore) finishCallTransaction(tx *gorm.DB, call CallContext, route R
 	}
 	if call.UserQuotaEnabled {
 		if err := s.lockScopeForUpdate(tx, "user_quota", call.UserQuotaID); err != nil {
+			return err
+		}
+	}
+	// Match admission's key/project/user lock order before touching the wallet.
+	if call.RequestID != "" {
+		if err := settleTeamWalletCall(tx, call, usage, statusCode >= 200 && statusCode < 300 && errorCode == "", now); err != nil {
 			return err
 		}
 	}

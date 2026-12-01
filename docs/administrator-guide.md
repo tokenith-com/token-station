@@ -4,6 +4,20 @@ Language: English | [简体中文](zh-CN/administrator-guide.md) | [日本語](j
 
 This guide is for platform administrators, security operators, and infrastructure owners who run TokenStation as an enterprise AI gateway.
 
+## Customer reconciliation center
+
+**Reconciliation center** is separate from and immediately below **Export Reports**. Only platform administrators can view this center and preview, export, or download customer statements. Team leaders and all other roles have no access. A customer must map to exactly one exclusively owned project. Ambiguous or shared mappings block report creation rather than selecting a project silently.
+
+Choose the previous month or a custom range (maximum 93 days), timezone, and optional model/API Key ID filters, then create a consumption preview. The preview is a durable snapshot, not formal period closing or payment confirmation. Exports reuse its rows and historical prices. Known consumption and finalized wallet debits (USD) are separate; credits and reservations are not consumption. Unknown amounts remain blank, not zero. Legacy rows require historical ownership evidence and use completion time; records without proven customer ownership are excluded. Current prices never fill missing historical evidence.
+
+The first release provides consumption preview and export history, not formal invoices or adjustment approval. XLSX contains the statement, model/day/API Key summaries, requests, charge lines, and notes. Above 5,000 requests, export automatically uses a ZIP containing summary XLSX and detail CSVs. The limit is 100,000 requests per snapshot; narrow filters for larger periods. Amounts are decimal text to preserve precision. Snapshots/files expire after seven days. Jobs survive page closure; active jobs can be cancelled and failed/cancelled jobs retried. Downloads recheck customer access and expiry and are audited. No provider costs, full keys, prompts, or responses are exported.
+
+## Model API quick access
+
+The API documentation wizard groups Step 2 models by the administrator-configured capability (`modality`), not brand/category or accepted input types. It supports chat, embeddings, reranking, images, audio, video, and TypeSafe/Jev decisions with the System One protocol. Standalone OCR/Parse remains catalog-only. Models must be active, account-visible, and have configured supported operations.
+
+Step 3 offers operation-specific cURL, Python, and Node.js examples, including multipart files, audio downloads, and bound video task queries. Only compatible chat tool templates are shown. Vendor-specific media on Responses, Chat, or Gemini is labeled as a request-structure example requiring provider-specific fields. A listed operation is configured protocol support, not a live health or API Key authorization guarantee. Use an authorized Key through the environment variable; saved plaintext keys are not retrieved. This wizard does not execute inference, and the chat Playground is unchanged.
+
 ## Administrator Scope
 
 | Area | Responsibility |

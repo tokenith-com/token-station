@@ -1,4 +1,5 @@
 "use client";
+import { CustomerReconciliationView } from "../views/customer-reconciliation";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { exchangeOAuthLoginCode, resolvePendingOAuthLoginResult, safeOAuthLoginErrorCode } from "../domain/oauth-login";
 import { modelRoutePolicyPayload } from "../views/model-routing-policy";
@@ -130,17 +131,15 @@ import { scopeSupportedAccounts } from "../core/account-roles";
 import { CustomerCopyProvider, customerResourceConfig } from "../i18n/customer-copy";
 import { SourceAdminContent } from "../legacy-source/shell/source-admin-content";
 import { useLoginIdentityProviders } from "./use-login-identity-providers";
-
 const themeStorageKey = "tokenhub.theme";
 // Keep account onboarding and role-shared views here; other admin views reuse the source console.
-const maasOnlyViews = new Set<ViewKey>(["balance-recharge", "usage", "models", "playground"]);
+const maasOnlyViews = new Set<ViewKey>(["customer-reconciliation", "balance-recharge", "usage", "models", "playground"]);
 function usesSourceAdminContent(user: AdminUser, view: ViewKey) {
   if (appRole(user.role) !== "admin") return false;
   return !maasOnlyViews.has(view);
 }
 const apiKeyPageSize = 1000;
 type ConsoleProps = { defaultBaseURL: string };
-
 export function AdminConsole(props: ConsoleProps) {
   return (
     <Suspense><AdminConsoleContent {...props} /></Suspense>
@@ -1240,6 +1239,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 onOpenProviders={() => selectView("providers")}
                 onOpenRoutes={openRoutes}
               />
+            ) : activeView === "customer-reconciliation" ? (
+              accountManagementRole === "admin" ? <CustomerReconciliationView api={api} user={currentUser} /> : null
             ) : activeView === "reports" && activeConfig ? (
               <ReportsView
                 config={activeConfig as ResourceConfig<AdminResource>}
