@@ -578,19 +578,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			return err
 		}
 	}
-	overviewDone := s.overviewBackfillDone
-	if s.overviewBackfillCancel != nil {
-		s.overviewBackfillCancel()
-		// Closing an unstarted lifecycle is immediate and also prevents a
-		// scheduler start racing with shutdown from launching new work.
-		s.overviewBackfillDone = nil
-		s.overviewBackfillCancel = nil
-		s.overviewBackfillStart.Do(func() {
-			if overviewDone != nil {
-				close(overviewDone)
-			}
-		})
-	}
+	overviewDone := s.cancelOverviewBackfill()
 	// The instance heartbeat stays published until every database worker and
 	// interrupted projection has stopped: contract preflight must keep seeing
 	// this instance through the drain, on every exit path. Native credential

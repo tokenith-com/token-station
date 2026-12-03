@@ -70,6 +70,7 @@ func (s *Server) serveAdminOverview(w http.ResponseWriter, r *http.Request, user
 		"summary": summary, "summary_status": status,
 		"projects":  projects,
 		"providers": providers, "provider_resources": resources,
+		"models": scoped.modelAccessViews(scoped.accessibleModelsForAdminUser(user)),
 		"alerts": alerts,
 	})
 }

@@ -319,3 +319,20 @@ func (s *GormStore) querySQLiteOverviewRawSummary(ctx context.Context, query Usa
 	}
 	return summary, nil
 }
+
+func (s *Server) cancelOverviewBackfill() chan struct{} {
+	overviewDone := s.overviewBackfillDone
+	if s.overviewBackfillCancel != nil {
+		s.overviewBackfillCancel()
+		// Closing an unstarted lifecycle is immediate and also prevents a
+		// scheduler start racing with shutdown from launching new work.
+		s.overviewBackfillDone = nil
+		s.overviewBackfillCancel = nil
+		s.overviewBackfillStart.Do(func() {
+			if overviewDone != nil {
+				close(overviewDone)
+			}
+		})
+	}
+	return overviewDone
+}

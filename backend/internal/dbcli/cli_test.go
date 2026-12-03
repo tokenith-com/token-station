@@ -83,7 +83,7 @@ func TestOverviewBackfillsRegisteredByPrepareAndMigrate(t *testing.T) {
 
 func TestOverviewUpgradeDetectsPreviouslyReplacedSQLiteRows(t *testing.T) {
 	url := cliTestEnv(t)
-	db := prepareEarlierSQLite(t, url, 18)
+	db := prepareEarlierSQLite(t, url, 34)
 	for _, statement := range []string{
 		"PRAGMA recursive_triggers=OFF",
 		"INSERT INTO usage_records (id, input_tokens) VALUES ('existing', 5)",

@@ -170,7 +170,14 @@ func TestOverviewModelConsumersPreserveRoleVisibility(t *testing.T) {
 	app := New(store).Handler()
 	for _, role := range []string{"team_leader", "security_admin", "user"} {
 		t.Run(role, func(t *testing.T) {
-			token := createAdminOperationMethodRoutingSession(t, store, role+"-model-reader", role)
+			username := role + "-model-reader"
+			token := createAdminOperationMethodRoutingSession(t, store, username, role)
+			for _, u := range store.ListAdminUsers() {
+				if u.Username == username {
+					store.CreateProject(Project{Name: role + " project", OwnerUserID: u.ID, Status: StatusActive})
+					break
+				}
+			}
 			for _, path := range []string{"/api/admin/models", "/api/admin/model-search?q=test-"} {
 				resp := methodRoutingJSONRequest(t, app, http.MethodGet, path, nil, token)
 				var result struct{ Data []Model }
