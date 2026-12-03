@@ -60,7 +60,7 @@ describe("quick access request examples", () => {
   it("covers all non-chat contracts and file handling", () => {
     for (const [type, ops] of Object.entries(operations).filter(([type]) => type !== "chat")) {
       for (const operation of ops) for (const code of Object.values(operationExamples("https://gateway.example.test/v1", model(type), operation))) {
-        expect(code).toContain("fixture-"); expect(code).toContain("TOKENHUB_API_KEY");
+        expect(code).toContain("fixture-"); expect(code).toContain("TOKENSTATION_API_KEY");
       }
     }
     const transcription = operationExamples("https://gateway.example.test/v1", model("audio"), "audio/transcriptions");

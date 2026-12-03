@@ -149,7 +149,7 @@ export function gatewayChineseDocs(stats: GatewayDocBundle): GatewayDocBundle {
               title: "请求参数",
               columns: ["字段", "类型", "必填", "说明"],
               rows: [
-                ["Authorization", "header", "是", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "是", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["model", "string", "是", "统一模型名，例如示例模型卡片中的模型名称"],
                 ["messages", "array", "是", "system/user/assistant 消息数组"],
                 ["stream", "boolean", "否", "true 时返回 SSE 流式响应"],

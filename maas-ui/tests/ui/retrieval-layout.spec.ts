@@ -19,8 +19,10 @@ for (const mobile of [false, true]) {
     await page.goto("/models");
     await page.locator('.model-layout-toggle button[data-layout="table"]').click();
     const table = page.locator(".model-directory-table");
-    await expect(table.getByRole("row").filter({ hasText: "ui-bge-embedding" })).toContainText("$0.500000");
-    await expect(table.getByRole("row").filter({ hasText: "ui-bge-rerank" })).toContainText("$0.003000");
+    await expect(table.getByRole("row").filter({ hasText: "ui-bge-embedding" })).toContainText("$0.50");
+    await expect(table.getByRole("row").filter({ hasText: "ui-bge-rerank" })).toContainText("$0.003");
+    await expect(table).not.toContainText("$0.500000");
+    await expect(table).not.toContainText("$0.003000");
     await expect(table).not.toContainText("0 ctx");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (!mobile) expect(await page.locator(".model-directory-table-wrap").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -114,7 +116,7 @@ test("retrieval-layout distinguishes free and unknown prices", async ({ page, ap
   await page.goto("/models");
     await page.locator('.model-layout-toggle button[data-layout="table"]').click();
   const table = page.locator(".model-directory-table");
-  await expect(table.getByRole("row").filter({ hasText: "confirmed-free" })).toContainText("$0.000000/Mt");
+  await expect(table.getByRole("row").filter({ hasText: "confirmed-free" })).toContainText("$0.00/Mt");
   await expect(table.getByRole("row").filter({ hasText: "unconfirmed-price" })).toContainText("$-");
   await capture(page, info, table, "free-vs-unknown", "明确免费与未配置单价", "viewport");
 });

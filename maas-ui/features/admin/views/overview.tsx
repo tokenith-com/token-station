@@ -160,10 +160,6 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
   const stats = roleUsageMonitorStats(data);
   const modelCostRows = usageDashboardCostRows(data.breakdown.models ?? [], (row) => modelDisplayName(data, row.id)).slice(0, 5);
   const apiKeyRows = usageDashboardAPIKeyRows(data, user).slice(0, 5);
-  const failures = data.logs
-    .filter((log) => requestLogFailed(log))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))
-    .slice(0, 5);
   const compactTotalTokens = compactNumber(stats.totalTokens);
   const totalTokenMetric = splitDashboardMetricValue(compactTotalTokens);
 
@@ -182,7 +178,7 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
           detail={`${tx("输入")} ${compactNumber(stats.inputTokens)}  /  ${tx("输出")} ${compactNumber(stats.outputTokens)}`} />
       </div>
 
-      <div className="usage-monitor-grid role-overview-chart-grid">
+      <div className="usage-monitor-grid role-overview-chart-grid usage-monitor-grid--pair">
         <article className="usage-monitor-panel traffic">
           <div className="usage-monitor-panel-head">
             <div>
@@ -208,6 +204,11 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
           <UsageHealthTimeline logs={data.logs} />
         </article>
 
+      </div>
+
+      <div className="usage-monitor-bottom-grid role-overview-bottom-grid usage-monitor-bottom-grid--three">
+        <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
+        <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
         <article className="usage-monitor-panel token-mix">
           <div className="usage-monitor-panel-head compact">
             <div>
@@ -217,12 +218,6 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
           </div>
           <TokenMixPanel input={stats.inputTokens} output={stats.outputTokens} total={stats.totalTokens} />
         </article>
-      </div>
-
-      <div className="usage-monitor-bottom-grid role-overview-bottom-grid">
-        <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
-        <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
-        <RecentFailurePanel logs={failures} data={data} />
       </div>
     </section>
   );
@@ -241,10 +236,8 @@ export function RoleUsageMonitorDashboard({
   const stats = roleUsageMonitorStats(data);
   const modelCostRows = usageDashboardCostRows(data.breakdown.models ?? [], (row) => modelDisplayName(data, row.id)).slice(0, 5);
   const apiKeyRows = usageDashboardAPIKeyRows(data, user).slice(0, 5);
-  const failures = data.logs
-    .filter((log) => requestLogFailed(log))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))
-    .slice(0, 5);
+  const showFailures = role === "consumer";
+  const failures = showFailures ? failureLogs(data) : [];
   const generatedAt = new Intl.DateTimeFormat(languageLocale(), {
     month: "2-digit",
     day: "2-digit",
@@ -321,10 +314,10 @@ export function RoleUsageMonitorDashboard({
         </article>
       </div>
 
-      <div className="usage-monitor-bottom-grid">
+      <div className={`usage-monitor-bottom-grid${showFailures ? "" : " usage-monitor-bottom-grid--pair"}`}>
         <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
         <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
-        <RecentFailurePanel logs={failures} data={data} />
+        {showFailures ? <RecentFailurePanel logs={failures} data={data} /> : null}
       </div>
     </section>
   );
@@ -510,6 +503,13 @@ export function UsageCostRankPanel({ title, empty, rows }: { title: string; empt
       </div>
     </article>
   );
+}
+
+function failureLogs(data: AppData) {
+  return data.logs
+    .filter((log) => requestLogFailed(log))
+    .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    .slice(0, 5);
 }
 
 export function RecentFailurePanel({ logs, data }: { logs: RequestLog[]; data: AppData }) {

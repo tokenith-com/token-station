@@ -175,7 +175,7 @@ export function gatewayEnglishDocs(stats: GatewayDocStats): GatewayDocBundle {
               title: "Request parameters",
               columns: ["Field", "Type", "Required", "Description"],
               rows: [
-                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["model", "string", "Yes", `Standard model name, for example ${stats.sampleModel}`],
                 ["messages", "array", "Yes", "system/user/assistant message array"],
                 ["stream", "boolean", "No", "When true, returns an SSE streaming response"],

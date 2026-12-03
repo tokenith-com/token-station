@@ -236,7 +236,7 @@ function ExternalModelsTable({ api, data, models, readOnly, busy, onOpenRoutes, 
                 <td>
                   <div className="directory-model-name">
                     <ModelBrandIcon category={category} label={categoryLabel} data={data} />
-                    <div><button className="text-button model-detail-trigger" aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>{subtitle ? <span>{subtitle}</span> : null}</div>
+                    <div><button className="text-button model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>{subtitle ? <span>{subtitle}</span> : null}</div>
                   </div>
                 </td>
                 <td><strong>{model.modality || "chat"}</strong><span>{model.context_window ? `${compactNumber(model.context_window)} ctx` : capabilities.slice(0, 2).join(" / ") || model.family || "-"}</span></td>
@@ -296,7 +296,7 @@ function ExternalModelsGrid({ data, models, readOnly, onOpenDetails }: {
             <header className="model-directory-card-head">
               <ModelBrandIcon category={category} label={categoryLabel} data={data} />
               <div className="model-directory-card-title">
-                <button className="text-button model-detail-trigger" aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>
+                <button className="text-button model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>
                 {subtitle ? <span>{subtitle}</span> : null}
               </div>
             </header>
@@ -308,8 +308,8 @@ function ExternalModelsGrid({ data, models, readOnly, onOpenDetails }: {
               ) : null}
             </dl>
 
-            <div className="model-directory-card-price">
-              <span>{tx("对外统一价")}</span>
+            <div className={`model-directory-card-price${model.modality === "rerank" ? " is-rerank" : ""}`}>
+              <span className="model-directory-card-price-label">{tx("对外统一价")}</span>
               <ModelDirectoryPrice model={model} />
             </div>
 

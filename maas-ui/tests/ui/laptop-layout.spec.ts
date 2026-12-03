@@ -27,6 +27,7 @@ async function installLayoutFixtures(page: Page, role: AppRole, signedIn = true)
   responses.set("GET /api/admin/users", { data: [{ ...user, role, team_id: "layout-team" }] });
   responses.set("GET /api/admin/api-keys", { data: [{ id: "layout-key", project_id: project.id, owner_user_id: user.id, name: "Laptop application key", key_prefix: "sk-layout", key_suffix: "1234", allowed_models: [model.name], status: "active" }] });
   responses.set("GET /api/admin/api-keys/layout-key/usage", {
+    range: { from: "2026-11-02T00:00:00Z", to: "2026-11-02T08:00:00Z" },
     key: { id: "layout-key", project_id: project.id, owner_user_id: user.id, name: "Laptop application key", status: "active" },
     summary: { ...summary, error_count: 0, average_latency_ms: 123 },
     quota: {

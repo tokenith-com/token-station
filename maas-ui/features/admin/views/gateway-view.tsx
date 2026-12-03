@@ -67,7 +67,7 @@ function GatewayDocsView({
   const activeRoutes = data.routes.filter((route) => route.status === "active").length;
   const callableModels = playgroundModels(data);
   const sampleModel = callableModels.find((model) => activeRouteCount(model.name, data) > 0)?.name ?? callableModels[0]?.name ?? "gpt-4.1-mini";
-  const keyHint = data.keys[0] ? `${data.keys[0].key_prefix}...${data.keys[0].key_suffix}` : "YOUR_TOKENHUB_API_KEY";
+  const keyHint = data.keys[0] ? `${data.keys[0].key_prefix}...${data.keys[0].key_suffix}` : "YOUR_TOKENSTATION_API_KEY";
   const docBundle = gatewayDocBundle({ language, baseURL, referenceURL, keyHint, sampleModel, activeRoutes, data, callableModels, role });
   const [activeDocID, setActiveDocID] = useState(docBundle.defaultDocID ?? "quickstart");
   const allDocs = docBundle.groups.flatMap((group) => group.items);

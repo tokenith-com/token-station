@@ -17,11 +17,8 @@ test(`success-rate: one success out of ${total} requests`, async ({ page, api },
     data: Array.from({ length: 6 }, (_, i) => ({ id: `success-log-${i}`, request_id: `success-request-${i}`, model: "fixture-model", status_code: i === 0 ? 200 : 499, error_code: i === 0 ? "" : "request_cancelled", latency_ms: 10, created_at: "2026-09-07T01:00:00Z" })),
     pagination: { page: 1, page_size: 20, total, total_pages: Math.ceil(total / 20) }, summary: { all: total, ok: 1, error: 0, average_latency_ms: 10 },
   } }), query => {
-    expect(query.get("page")).toBe("1");
     expect(["20", "100"]).toContain(query.get("page_size"));
-    expect(query.get("status")).toBe("all");
-    expect(query.get("q")).toBe("");
-    expect(query.size).toBe(4);
+    expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: query.get("page_size"), status: "all", q: "", ...(query.get("page_size") === "20" ? { range: "today" } : {}) });
   });
   api.respond("GET", "/api/admin/audit/requests/success-request-0", { log: { request_id: "success-request-0", model: "fixture-model", status_code: 200 }, usage: [], attempts: [] });
   await page.goto("/overview/");

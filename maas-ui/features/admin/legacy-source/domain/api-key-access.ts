@@ -1,6 +1,6 @@
 import { apiGatewayBaseURL } from "./formatting";
 
-export const apiKeyPlaceholder = "YOUR_TOKENHUB_API_KEY";
+export const apiKeyPlaceholder = "YOUR_TOKENSTATION_API_KEY";
 export const modelPlaceholder = "YOUR_MODEL";
 export const accessProtocols = [
   { id: "chat", label: "OpenAI · Chat Completions" },

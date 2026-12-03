@@ -39,7 +39,7 @@ func (s *Server) handleAdminAPIKeyUsageGet(w http.ResponseWriter, r *http.Reques
 		writeError(w, r, NewHTTPError(http.StatusNotFound, "project_not_found", "Project not found"))
 		return
 	}
-	usageRange, err := parseAPIKeyUsageRange(r)
+	usageRange, err := s.apiKeyUsageRangeForRequest(r, time.Now())
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -72,6 +72,18 @@ func (s *Server) handleAdminAPIKeyUsageGet(w http.ResponseWriter, r *http.Reques
 		payload["providers"] = usage.Providers
 	}
 	writeJSON(w, http.StatusOK, payload)
+}
+
+func (s *Server) apiKeyUsageRangeForRequest(r *http.Request, now time.Time) (apiKeyUsageRange, error) {
+	selectedRange := strings.TrimSpace(r.URL.Query().Get("range"))
+	if selectedRange == "" {
+		return parseAPIKeyUsageRange(r)
+	}
+	if selectedRange != "today" || r.URL.Query().Has("from") || r.URL.Query().Has("to") {
+		return apiKeyUsageRange{}, NewHTTPError(http.StatusBadRequest, "invalid_request", "range must be today and cannot be combined with from or to")
+	}
+	from, to, err := s.dashboardTodayRange(now)
+	return apiKeyUsageRange{From: from, To: to}, err
 }
 
 func parseAPIKeyUsageRange(r *http.Request) (apiKeyUsageRange, error) {

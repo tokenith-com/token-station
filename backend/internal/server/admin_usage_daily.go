@@ -46,6 +46,14 @@ func (s *Server) usageDailyForUser(ctx context.Context, user AdminUser, now time
 	}, nil
 }
 
+func (s *Server) dashboardTodayRange(now time.Time) (time.Time, time.Time, error) {
+	location, _, err := usageDailyLocation(s.dashboardTimezone())
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	return usageReportDayStart(now.In(location), location).UTC(), now.UTC(), nil
+}
+
 func (s *Server) dashboardTimezone() string {
 	for _, setting := range s.store.ListResources("settings") {
 		if setting.ID != gatewaySettingsID || setting.Status != StatusActive {
