@@ -578,11 +578,34 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			return err
 		}
 	}
-	// The instance heartbeat stays published until every database worker has
-	// stopped: contract preflight must keep seeing this instance through the
-	// drain, on every exit path.
+	overviewDone := s.overviewBackfillDone
+	if s.overviewBackfillCancel != nil {
+		s.overviewBackfillCancel()
+		// Closing an unstarted lifecycle is immediate and also prevents a
+		// scheduler start racing with shutdown from launching new work.
+		s.overviewBackfillDone = nil
+		s.overviewBackfillCancel = nil
+		s.overviewBackfillStart.Do(func() {
+			if overviewDone != nil {
+				close(overviewDone)
+			}
+		})
+	}
+	// The instance heartbeat stays published until every database worker and
+	// interrupted projection has stopped: contract preflight must keep seeing
+	// this instance through the drain, on every exit path. Native credential
+	// persistence retains its existing unconditional cleanup below.
 	if s.stopHeartbeat != nil {
-		defer s.stopHeartbeat()
+		defer func() {
+			if overviewDone != nil {
+				select {
+				case <-overviewDone:
+				default:
+					return
+				}
+			}
+			s.stopHeartbeat()
+		}()
 	}
 	// Traces are flushed last, once every producer of completions has stopped.
 	// Deferring it also makes the flush survive the early returns below: failing to
@@ -593,6 +616,13 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s.payments != nil {
 		if err := s.payments.stop(ctx); err != nil {
 			return err
+		}
+	}
+	if overviewDone != nil {
+		select {
+		case <-overviewDone:
+		case <-ctx.Done():
+			return ctx.Err()
 		}
 	}
 	s.responseWorkerStop.Do(func() {
