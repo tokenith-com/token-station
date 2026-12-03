@@ -32,6 +32,8 @@ const ranges = [
 ] as const;
 
 for (const viewport of ["desktop", "mobile"] as const) {
+  test.describe(`global-usage range filtering ${viewport}`, () => {
+  test.use({ sessionUser: { ...user, role: "admin" } });
   test(`global-usage range filtering ${viewport}`, async ({ page, api }, info) => {
     if (viewport === "mobile") await page.setViewportSize({ width: 390, height: 844 });
     installUsageFixtures(api);
@@ -42,6 +44,7 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await expect(group.getByRole("button")).toHaveCount(4);
     await expect(group.getByRole("button").first()).toHaveText("全部");
     await expect(usage.locator("details:not([open])")).toHaveCount(0);
+    // Administrators keep the historical "all" default.
     await expect(group.getByRole("button", { name: "全部", exact: true })).toHaveAttribute("aria-pressed", "true");
     for (const range of ranges) {
       await group.getByRole("button", { name: range.label, exact: true }).click();
@@ -73,27 +76,51 @@ for (const viewport of ["desktop", "mobile"] as const) {
     expect(usageCalls(api).at(-1)?.query.get("range")).toBe("all");
     expect(api.calls.filter(call => /\/usage\/(daily|breakdown|timeseries)$/.test(call.path))).toEqual([]);
   });
+  });
 }
 
-test("global-usage loading and late response preserve the selected range", async ({ page, api }, info) => {
-  let release!: (response: MockResponse) => void;
-  const delayed = new Promise<MockResponse>(resolve => { release = resolve; });
-  installUsageFixtures(api, range => range === "all" ? delayed : { json: usageReport(range) });
-  try {
+test.describe("global-usage member defaults", () => {
+  test.use({ sessionUser: { ...user, role: "user" } });
+
+  test("global-usage loading and late response preserve the selected range", async ({ page, api }, info) => {
+    let release!: (response: MockResponse) => void;
+    const delayed = new Promise<MockResponse>(resolve => { release = resolve; });
+    // A member's default range is today; hold that first report so the loading
+    // state stays visible while another range is selected.
+    installUsageFixtures(api, range => range === "today" ? delayed : { json: usageReport(range) });
+    try {
+      await page.goto("/usage");
+      const usage = page.locator(".global-usage");
+      await expect(usage.getByRole("status")).toContainText("正在加载用量");
+      await expect(usage.locator(".global-usage-stats")).toHaveCount(0);
+      await capture(page, info, usage, "global-usage-loading", "全局用量：请求完成前显示加载状态", "viewport");
+      await usage.getByRole("button", { name: "7 天", exact: true }).click();
+      await expect(usage.locator('.global-usage-stats [aria-label="请求数"]')).toContainText("17");
+      release({ json: usageReport("today") });
+      await expect(usage.getByRole("button", { name: "7 天", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(usage.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
+      await expect(usage.locator(".global-usage-cost")).toContainText("$8.50");
+    } finally {
+      release({ json: usageReport("today") });
+    }
+  });
+
+  test("global-usage refreshes the selected period every thirty seconds", async ({ page, api }) => {
+    installUsageFixtures(api, range => ({ json: usageReport(range) }));
+    await page.clock.install({ time: new Date(fixedTime) });
+    await page.clock.pauseAt(new Date(new Date(fixedTime).getTime() + 1000));
     await page.goto("/usage");
     const usage = page.locator(".global-usage");
-    await expect(usage.getByRole("status")).toContainText("正在加载用量");
-    await expect(usage.locator(".global-usage-stats")).toHaveCount(0);
-    await capture(page, info, usage, "global-usage-loading", "全局用量：请求完成前显示加载状态", "viewport");
+    // A member opens on today; confirm the starting range before switching.
+    await expect(usage.getByRole("button", { name: "今日", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(usage.locator(".global-usage-stats")).toBeVisible();
     await usage.getByRole("button", { name: "7 天", exact: true }).click();
     await expect(usage.locator('.global-usage-stats [aria-label="请求数"]')).toContainText("17");
-    release({ json: usageReport("all") });
-    await expect(usage.getByRole("button", { name: "7 天", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(usage.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
-    await expect(usage.locator(".global-usage-cost")).toContainText("$8.50");
-  } finally {
-    release({ json: usageReport("all") });
-  }
+    const count = usageCalls(api).length;
+    await page.clock.fastForward(30000);
+    await expect.poll(() => usageCalls(api).length).toBe(count + 1);
+    expect(usageCalls(api).at(-1)?.query.get("range")).toBe("7d");
+  });
 });
 
 test("global-usage failed range hides stale totals and can retry", async ({ page, api }, info) => {
@@ -126,21 +153,6 @@ test("global-usage empty period retains its controls", async ({ page, api }, inf
   await capture(page, info, usage, "global-usage-empty", "全局用量：无记录时仍可选择时间范围", "viewport");
 });
 
-test("global-usage refreshes the selected period every thirty seconds", async ({ page, api }) => {
-  installUsageFixtures(api);
-  await page.clock.install({ time: new Date(fixedTime) });
-  await page.clock.pauseAt(new Date(new Date(fixedTime).getTime() + 1000));
-  await page.goto("/usage");
-  const usage = page.locator(".global-usage");
-  await expect(usage.locator(".global-usage-stats")).toBeVisible();
-  await usage.getByRole("button", { name: "7 天", exact: true }).click();
-  await expect(usage.locator('.global-usage-stats [aria-label="请求数"]')).toContainText("17");
-  const count = usageCalls(api).length;
-  await page.clock.fastForward(30000);
-  await expect.poll(() => usageCalls(api).length).toBe(count + 1);
-  expect(usageCalls(api).at(-1)?.query.get("range")).toBe("7d");
-});
-
 for (const locale of [
   { language: "en", option: "English", group: "Usage time range", today: "Today", seven: "7 days", thirty: "30 days", all: "All", cost: "Estimated Cost" },
   { language: "ja", option: "日本語", group: "使用量の期間", today: "今日", seven: "7 日", thirty: "30 日", all: "すべて", cost: "推定コスト" },
@@ -156,7 +168,7 @@ for (const locale of [
     const usage = page.locator(".global-usage");
     const group = usage.getByRole("group", { name: locale.group });
     await expect(group.getByRole("button", { name: locale.all, exact: true })).toHaveAttribute("aria-pressed", "true");
-    for (const label of [locale.seven, locale.thirty, locale.all]) await expect(group.getByRole("button", { name: label, exact: true })).toBeVisible();
+    for (const label of [locale.today, locale.seven, locale.thirty, locale.all]) await expect(group.getByRole("button", { name: label, exact: true })).toBeVisible();
     await group.getByRole("button", { name: locale.thirty, exact: true }).click();
     await expect(usage.locator(".global-usage-cost")).toContainText(locale.cost);
     await expect(usage.getByText("ui-30d-model-with-a-long-enterprise-deployment-name", { exact: true })).toBeVisible();
@@ -174,6 +186,8 @@ test.describe("global-usage personal scope", () => {
     expect(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!).user.role, maasSessionStorageKey)).toBe("user");
     const usage = page.locator(".global-usage");
     await expect(usage.locator(".global-usage-stats")).toBeVisible();
+    expect(usageCalls(api).map(call => call.query.get("range"))).toEqual(["today"]);
+    expect(api.calls.filter(call => call.path === "/api/admin/overview").map(call => Object.fromEntries(call.query))).toEqual([{ metadata_only: "true" }]);
     await usage.getByRole("button", { name: "全部", exact: true }).click();
     await expect(usage.getByText("ui-all-model-with-a-long-enterprise-deployment-name", { exact: true })).toBeVisible();
     await expect(usage.getByRole("heading", { name: /供应商|资源账号|成本中心/, includeHidden: true })).toHaveCount(0);

@@ -245,7 +245,7 @@ export function gatewayRussianDocs(stats: GatewayDocBundle): GatewayDocBundle {
               title: "Параметры запроса",
               columns: ["Поле", "Тип", "Обязательное", "Описание"],
               rows: [
-                ["Authorization", "header", "Да", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Да", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["model", "string", "Да", "Стандартное имя модели"],
                 ["messages", "array", "Да", "Массив сообщений system/user/assistant"],
                 ["stream", "boolean", "Нет", "При значении true возвращает потоковый ответ SSE"],

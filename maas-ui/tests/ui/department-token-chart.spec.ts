@@ -20,7 +20,7 @@ for (const mobile of [false, true]) {
     await expect(page.locator(".sidebar").getByRole("button", { name: "客户项目", exact: true })).toBeVisible();
   }
   await expect(page.getByText("客户团队与成员报告", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "客户团队 Token 消耗对比", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "客户项目 Token 消耗对比", exact: true })).toBeVisible();
   const chart = page.locator(".department-token-chart");
   await expect(chart.getByRole("listitem")).toHaveCount(4);
   const mark = chart.locator(".department-token-marks").first();

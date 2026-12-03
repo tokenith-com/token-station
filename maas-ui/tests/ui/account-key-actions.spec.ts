@@ -49,15 +49,27 @@ test("administrator-key-list resolves secrets only when requested", async ({ pag
   await page.getByRole("button", { name: "隐藏 Key", exact: true }).click();
   await expect(page.getByText("sk_synthetic_ui_secret_only", { exact: true })).not.toBeVisible();
   await capture(page, testInfo, page.locator(".app-shell"), "administrator-key-actions", "Key 列表查看与复制按钮", "viewport");
+  const copyRow = page.locator("tr", { has: page.getByRole("button", { name: "复制 Key", exact: true }) });
+  const copyRowHeight = (await copyRow.boundingBox())!.height;
+  // Grant clipboard access so the success path runs without a browser prompt.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "复制 Key", exact: true }).click();
+  await expect(page.locator(".personal-api-key-copy-notice")).toHaveText("已复制");
+  expect((await copyRow.boundingBox())!.height).toBe(copyRowHeight);
+  await capture(page, testInfo, page.locator(".app-shell"), "administrator-key-copied", "Key 列表复制成功提示不改变行高", "viewport");
+  await page.waitForTimeout(2200);
   legacy = true;
+  const row = page.locator("tr", { has: page.getByRole("button", { name: "显示 Key", exact: true }) });
+  const rowHeightBefore = (await row.boundingBox())!.height;
   await page.getByRole("button", { name: "显示 Key", exact: true }).click();
   const notice = page.locator(".personal-api-key-copy-notice");
   await expect(notice).toBeVisible();
+  await expect(notice).toContainText("该 Key 创建于旧版本");
+  // Floating feedback must not reflow the row or overflow the cell horizontally.
+  expect((await row.boundingBox())!.height).toBe(rowHeightBefore);
   const cell = notice.locator("..");
   const messageBox = await notice.boundingBox();
-  const keyBox = await cell.locator(":scope > span").boundingBox();
   const cellBox = await cell.boundingBox();
-  expect(messageBox!.y).toBeGreaterThanOrEqual(keyBox!.y + keyBox!.height);
   expect(messageBox!.x + messageBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 1);
-  await capture(page, testInfo, page.locator(".app-shell"), "administrator-key-notice", "Key 下方独立显示旧版本提示", "viewport");
+  await capture(page, testInfo, page.locator(".app-shell"), "administrator-key-notice", "Key 下方浮动显示旧版本提示", "viewport");
 });

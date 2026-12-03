@@ -1,7 +1,8 @@
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RequestLog } from "../core/types";
 import { emptyData } from "../domain/catalog";
-import { roleUsageMonitorStats } from "./overview";
+import { OverviewView, roleUsageMonitorStats } from "./overview";
 
 const failedLog: RequestLog = {
   id: "failed-request",
@@ -54,5 +55,17 @@ describe("overview summary statistics", () => {
       successRate: 96,
       avgLatencyMS: 200,
     });
+  });
+});
+
+describe("member overview failure card", () => {
+  const api = { baseURL: "/", adminToken: "fixture" };
+  const failedLog: RequestLog = { id: "overview-failed", request_id: "overview-failed", project_id: "prj_ui", api_key_id: "", model: "test-model", status_code: 500, latency_ms: 100, created_at: "2026-10-28T00:00:00Z" };
+
+  it.each(["team_leader", "user", "consumer"])("hides recent failures for %s", role => {
+    const data = emptyData();
+    data.logs = [failedLog];
+    render(<OverviewView api={api} data={data} user={{ id: "member", username: "member", name: "Member", email: "member@example.test", role, status: "active" }} onSelectView={() => {}} />);
+    expect(screen.queryByText("最近失败请求")).not.toBeInTheDocument();
   });
 });

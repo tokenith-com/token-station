@@ -104,7 +104,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await page.locator(".route-provider-row").filter({ hasText: "upstream-1" }).getByRole("button", { name: "编辑", exact: true }).click();
       const dialog = page.locator(".modal").filter({ has: page.getByRole("heading", { name: "路由策略", exact: true }) });
       await dialog.getByRole("combobox", { name: /^Provider 模型/ }).selectOption("replacement");
-      await dialog.getByRole("combobox", { name: /^项目作用域/ }).selectOption("all");
+      await dialog.getByRole("combobox", { name: /^客户项目作用域/ }).selectOption("all");
       await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect(panel.getByLabel("replacement · UI Provider 1 的适用条件")).toHaveValue("Replacement model tasks");

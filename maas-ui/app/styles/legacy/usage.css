@@ -166,10 +166,54 @@
   align-items: stretch;
 }
 
+/* Member overviews move the Token mix to the third row, leaving the trend and
+   health panels alone in the second row as two equal-width columns. */
+.usage-monitor-grid--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .usage-monitor-grid--pair {
+    grid-template-columns: 1fr;
+  }
+}
+
 .usage-monitor-bottom-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 0.86fr);
   gap: 12px;
+}
+
+/* Member overviews drop the failure card and put the Token mix beside the two
+   cost rankings, so the third row holds three equal-width cards. It collapses
+   to two columns, then one, when the viewport can no longer fit them. */
+.usage-monitor-bottom-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.usage-monitor-bottom-grid--three > .usage-monitor-panel {
+  height: 100%;
+}
+
+@media (max-width: 1180px) {
+  .usage-monitor-bottom-grid--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .usage-monitor-bottom-grid--three > .usage-monitor-panel.token-mix {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .usage-monitor-bottom-grid--three {
+    grid-template-columns: 1fr;
+  }
+
+  .usage-monitor-bottom-grid--three > .usage-monitor-panel.token-mix {
+    grid-column: auto;
+  }
 }
 
 .usage-monitor-panel {

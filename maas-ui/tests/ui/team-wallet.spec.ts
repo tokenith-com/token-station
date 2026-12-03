@@ -79,7 +79,7 @@ test("team-wallet funding posts once and displays the immutable ledger", async (
   await page.getByRole("button", { name: "入账", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("textbox", { name: "团队名称", exact: true })).toHaveValue(team.name);
+  await expect(dialog.getByRole("textbox", { name: "客户团队名称", exact: true })).toHaveValue(team.name);
   await expect(dialog.getByRole("option", { name: "线下收款", exact: true })).toBeAttached();
   await expect(dialog.getByRole("option", { name: "授信入账", exact: true })).toBeAttached();
   expect(api.calls.filter(call => call.method === "POST" && call.path === `${walletPath}/credits`)).toHaveLength(0);

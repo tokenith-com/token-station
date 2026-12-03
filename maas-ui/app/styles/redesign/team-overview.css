@@ -44,6 +44,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* The member third row keeps three equal cards down to the two-column
+     breakpoint instead of forcing the Token mix onto its own row. */
+  .role-overview .usage-monitor-bottom-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .role-overview .usage-monitor-bottom-grid--three > .usage-monitor-panel.token-mix {
+    grid-column: auto;
+  }
+
   .role-overview .usage-monitor-panel.token-mix,
   .role-overview .usage-monitor-panel.failures {
     grid-column: 1 / -1;

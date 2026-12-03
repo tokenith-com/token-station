@@ -53,7 +53,7 @@ export function APIKeyAccessModal({ baseURL, secret = "", apiKey, onClose }: {
       <div className="api-key-access-body">
         <p className="api-key-access-notice">{secret
           ? tx("请现在复制并保存完整 Key。关闭此窗口后无法再次查看。")
-          : tx("完整 Key 不再展示。请使用创建时保存的 Key，替换示例中的 YOUR_TOKENHUB_API_KEY。")}</p>
+          : tx("完整 Key 不再展示。请使用创建时保存的 Key，替换示例中的 YOUR_TOKENSTATION_API_KEY。")}</p>
         {unusable ? <p className="api-key-access-warning" role="status">{tx("此 Key 已停用、吊销或过期，不能用于发起请求。")}</p> : null}
         <label className="field"><span>{tx("接入协议")}</span>
           <select value={protocol} onChange={event => setProtocol(event.target.value as AccessProtocol)}>
