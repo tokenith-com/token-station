@@ -1,6 +1,6 @@
 import type { Model } from "../core/types";
 import { priceMetric } from "./catalog";
-import { languageLocale } from "../i18n/runtime";
+import { formatModelUSD } from "./formatting";
 
 export function modelTokenPriceMetric(model: Model): string {
   const price = model.modality === "embedding" ? model.embedding_price_usd_per_1m : model.input_price_usd_per_1m;
@@ -12,6 +12,5 @@ export function modelTokenPriceMetric(model: Model): string {
 }
 
 export function formatRetrievalUSD(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return "—";
-  return new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 6, maximumFractionDigits: 6 }).format(value);
+  return formatModelUSD(value);
 }

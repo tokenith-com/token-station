@@ -1,7 +1,7 @@
 import type { Model, ModelRoute, Provider, ProviderModel } from "../../features/admin/core/types";
 import type { Locator } from "@playwright/test";
 import { test, expect, capture } from "./harness";
-import { shellResponses, installModelDirectoryReads } from "./fixtures/shell";
+import { shellResponses, installModelDirectoryReads, user } from "./fixtures/shell";
 import type { MockAPI } from "./network";
 
 const provider: Provider = { id: "provider_model_ui", name: "UI Model Provider", type: "mock", priority: 1, status: "active", healthy: true };
@@ -20,11 +20,57 @@ function installDirectory(api: MockAPI) {
   api.respond("GET", "/api/admin/provider-catalog", { data: [] });
 }
 
+test.describe("models compact-directory read-only", () => {
+  test.use({ sessionUser: { ...user, role: "user" } });
+  for (const mobile of [false, true]) test(`multiple cards ${mobile ? "mobile" : "desktop"}`, async ({ page, api }, info) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    const models = [published, { ...published, id: "embedding_ui", name: "ui-embedding", modality: "embedding" }, { ...published, id: "rerank_ui", name: "ui-rerank", modality: "rerank", metadata: { directory_role: "external", search_unit_price_usd: "0.002" } }];
+    const overview = shellResponses().get("GET /api/admin/overview") as Record<string, unknown>;
+    api.replaceResponse("GET", "/api/admin/overview", { ...overview, models });
+    api.replaceResponse("GET", "/api/admin/models", { data: models });
+    await page.goto("/models");
+    const cards = page.locator(".model-directory-grid.is-read-only .model-directory-card");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first().getByText("当前账号可用")).toBeVisible();
+    for (const card of await cards.all()) {
+      const bounds = await card.boundingBox();
+      if (mobile) expect(bounds!.width).toBeLessThan(390);
+      else expect(bounds!.width).toBeGreaterThanOrEqual(480);
+      expect(bounds!.height).toBeLessThan(270);
+      expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    const longTitle = cards.getByRole("button", { name: `查看模型详情：${published.name}`, exact: true });
+    await expect(longTitle).toHaveAttribute("title", published.name);
+    if (!mobile) expect(await longTitle.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Desktop cards must show the complete model name").toBe(true);
+    await expect(longTitle).toHaveCSS("white-space", "nowrap");
+    await expect(longTitle).toHaveCSS("text-overflow", "ellipsis");
+    expect(await longTitle.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size;
+    }), "Long model titles must remain on one line").toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await capture(page, info, page.locator(".model-directory"), `models-compact-readonly-${mobile ? "mobile" : "desktop"}`, "可用模型：单行标题与简洁层级", "viewport");
+    await cards.filter({ has: page.getByRole("button", { name: `查看模型详情：${published.name}`, exact: true }) }).getByRole("button", { name: `查看模型详情：${published.name}`, exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "模型详情" })).toBeVisible();
+  });
+});
+
 for (const mobile of [false, true]) {
   test(`models compact-directory-${mobile ? "mobile" : "desktop"}`, async ({ page, api }, info) => {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     installDirectory(api);
     await page.goto("/models");
+    // Capture the default card view before switching to the table comparison.
+    const cards = page.locator(".model-directory-grid");
+    // The default "published" filter shows only the routed model as a card.
+    await expect(cards.getByRole("article")).toHaveCount(1);
+    await expect(cards.getByRole("button", { name: `查看模型详情：${published.name}` })).toBeVisible();
+    const card = cards.getByRole("article").first();
+    await expect(card).toHaveCSS("min-width", "0px");
+    await expect(card.locator(".model-directory-card-price strong")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await capture(page, info, page.locator(".model-directory"), `models-cards-${mobile ? "mobile" : "desktop"}`, "可用模型：紧凑卡片与清晰价格", "viewport");
     await page.locator('.model-layout-toggle button[data-layout="table"]').click();
     const table = page.locator(".model-directory-table");
     await expect(table.getByRole("columnheader")).toHaveCount(6);

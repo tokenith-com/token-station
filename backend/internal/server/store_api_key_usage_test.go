@@ -169,6 +169,27 @@ func TestQueryAPIKeyUsageDoesNotCreateMissingQuotaBuckets(t *testing.T) {
 	}
 }
 
+func TestAPIKeyUsageTodayRangeValidationAndScope(t *testing.T) {
+	store, _, app, adminToken, userToken, _, securityToken, _, keyID := newAdminIdentityAPIKeyMethodRoutingServer(t)
+	server := newManagedTestServer(t, store)
+	for _, suffix := range []string{"range=all", "range=today&from=2026-01-01T00:00:00Z", "range=today&to=2026-01-02T00:00:00Z", "range=today&from="} {
+		request, _ := http.NewRequest(http.MethodGet, "/api/admin/api-keys/key/usage?"+suffix, nil)
+		if _, err := server.apiKeyUsageRangeForRequest(request, time.Now()); err == nil {
+			t.Fatalf("expected invalid range for %s", suffix)
+		}
+	}
+	for _, token := range []string{adminToken, userToken} {
+		response := doJSON(t, app, http.MethodGet, "/api/admin/api-keys/"+keyID+"/usage?range=today", nil, token)
+		if response.Code != http.StatusOK {
+			t.Fatalf("today usage failed: %d %s", response.Code, response.Body)
+		}
+	}
+	response := doJSON(t, app, http.MethodGet, "/api/admin/api-keys/"+keyID+"/usage?range=today", nil, securityToken)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("today range bypassed permissions: %d %s", response.Code, response.Body)
+	}
+}
+
 func TestParseAPIKeyUsageRange(t *testing.T) {
 	request, err := http.NewRequest(http.MethodGet, "/api/admin/api-keys/key/usage?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z", nil)
 	if err != nil {

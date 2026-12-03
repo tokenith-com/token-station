@@ -17,6 +17,10 @@
   --accent-ink: #ffffff;
   --pos: #0fa478;
   --pos-weak: color-mix(in srgb, #0fa478 12%, transparent);
+  /* Completed but slower than the latency target. Deliberately a muted green
+     rather than amber: on chat workloads slow responses are common and an
+     amber warning wall misreads as an outage. */
+  --pos-slow: #7cc9ad;
   --warn: #d98a23;
   --warn-weak: color-mix(in srgb, #d98a23 14%, transparent);
   --red: #dc2626;
@@ -56,6 +60,7 @@
   --accent-ink: #0b0b0f;
   --pos: #2fd8a8;
   --pos-weak: color-mix(in srgb, #2fd8a8 16%, transparent);
+  --pos-slow: #1d7d66;
   --warn: #e5a84b;
   --warn-weak: color-mix(in srgb, #e5a84b 18%, transparent);
   --chart-grid: #23232b;

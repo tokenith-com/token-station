@@ -8,6 +8,35 @@ import (
 	"time"
 )
 
+func TestDashboardTodayRangeUsesCalendarDay(t *testing.T) {
+	for _, test := range []struct{ name, zone, now, start string }{
+		{"Shanghai before UTC midnight", "Asia/Shanghai", "2026-03-05T23:00:00Z", "2026-03-05T16:00:00Z"},
+		{"UTC", "UTC", "2026-03-06T06:00:00Z", "2026-03-06T00:00:00Z"},
+		{"spring DST", "America/New_York", "2026-03-08T16:00:00Z", "2026-03-08T05:00:00Z"},
+		{"autumn DST", "America/New_York", "2026-11-01T16:00:00Z", "2026-11-01T04:00:00Z"},
+		{"skipped midnight", "America/Santiago", "2026-09-06T12:00:00Z", "2026-09-06T04:00:00Z"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := newTestMemoryStore(t)
+			server := newManagedTestServer(t, store)
+			store.CreateResource("settings", AdminResource{ID: gatewaySettingsID, Status: StatusActive, Fields: map[string]any{dashboardTimezoneField: test.zone}})
+			now, err := time.Parse(time.RFC3339, test.now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			from, to, err := server.dashboardTodayRange(now)
+			if err != nil || from.Format(time.RFC3339) != test.start || !to.Equal(now) {
+				t.Fatalf("range = %s to %s, err=%v; want %s to %s", from, to, err, test.start, now)
+			}
+			request, _ := http.NewRequest(http.MethodGet, "/api/admin/api-keys/key/usage?range=today", nil)
+			keyRange, err := server.apiKeyUsageRangeForRequest(request, now)
+			if err != nil || !keyRange.From.Equal(from) || !keyRange.To.Equal(to) {
+				t.Fatalf("key range = %+v, err=%v; want same dashboard day", keyRange, err)
+			}
+		})
+	}
+}
+
 func TestUsageDailyUsesDashboardTimezoneWindow(t *testing.T) {
 	store := newTestMemoryStore(t)
 	server := newManagedTestServer(t, store)

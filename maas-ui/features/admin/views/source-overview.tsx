@@ -228,7 +228,7 @@ export function RoleUsageMonitorDashboard({
           <div className="usage-monitor-panel-head">
             <div>
               <h2>{tx("请求健康时间线")}</h2>
-              <span>{tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}</span>
+              <span>{tx("按时间顺序展示最近 100 条请求：深绿成功、浅绿偏慢、红色失败，灰色表示无请求")}</span>
             </div>
             <strong className={stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{stats.successRate.toFixed(1)}%</strong>
           </div>
@@ -343,7 +343,7 @@ export function UsageHealthTimeline({ logs }: { logs: RequestLog[] }) {
       <div className="usage-health-legend">
         <span><i className="none" />{tx("无请求")}</span>
         <span><i className="success" />{tx("成功")}</span>
-        <span><i className="warning" />{tx("告警")}</span>
+        <span><i className="warning" />{tx("偏慢")}</span>
         <span><i className="failure" />{tx("失败")}</span>
       </div>
     </div>

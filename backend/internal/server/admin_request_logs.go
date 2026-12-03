@@ -58,6 +58,15 @@ func (s *Server) requestLogQueryForUser(user AdminUser, r *http.Request) (Reques
 	if err != nil {
 		return RequestLogQuery{}, err
 	}
+	if selectedRange := strings.TrimSpace(r.URL.Query().Get("range")); selectedRange != "" {
+		if selectedRange != "today" || r.URL.Query().Has("since") || r.URL.Query().Has("until") {
+			return RequestLogQuery{}, NewHTTPError(http.StatusBadRequest, "invalid_request", "range must be today and cannot be combined with since or until")
+		}
+		since, until, err = s.dashboardTodayRange(time.Now())
+		if err != nil {
+			return RequestLogQuery{}, err
+		}
+	}
 	if !since.IsZero() && !until.IsZero() && since.After(until) {
 		return RequestLogQuery{}, NewHTTPError(http.StatusBadRequest, "invalid_request", "since must be before or equal to until")
 	}

@@ -7,7 +7,7 @@ import { modelCategoryRank } from "./formatting";
 
 import { type AdminResource, type AppData, type Model, notificationChannelDefaultType, notificationChannelTemplates, notificationChannelTypes, type Provider, type ProviderCatalogEntry, type ProviderCatalogModel, type Summary, type ViewKey } from "../core/types";
 import { providerRoutesFor, stringifyValue } from "./entities";
-import { formatMoney } from "./formatting";
+import { formatModelUSD } from "./formatting";
 import { compactList } from "./labels";
 import { tx } from "../i18n/runtime";
 import { canonicalModelNameWithDefinitions, inferModelCategoryTextWithDefinitions, modelCategoryDefinitionsFromData, modelCategoryKeys, modelCategoryLabelFromDefinitions, preferredModelCategories, standardModelCategoryWithDefinitions } from "./model-categories";
@@ -326,7 +326,7 @@ export function modelCatalogFilterLabel(categories: Array<{ key: string; label: 
 
 export function priceMetric(value: number | undefined) {
   if (!value) return "$-";
-  return `$${formatMoney(value)}/Mt`;
+  return `${formatModelUSD(value)}/Mt`;
 }
 
 export function modelCategory(model: Model | ProviderCatalogModel | undefined, dataOrDefinitions?: Pick<AppData, "plugins" | "providerAdapters"> | ReturnType<typeof modelCategoryDefinitionsFromData>) {

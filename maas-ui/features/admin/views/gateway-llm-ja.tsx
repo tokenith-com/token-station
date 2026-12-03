@@ -78,7 +78,7 @@ export function gatewayJapaneseLLMUsageDocs(stats: GatewayDocStats, role: AppRol
               title: "必須 Header",
               columns: ["Header", "必須", "値"],
               rows: [
-                ["Authorization", "はい", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "はい", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "POST リクエスト", "application/json"],
               ],
             },
@@ -107,7 +107,7 @@ export function gatewayJapaneseLLMUsageDocs(stats: GatewayDocStats, role: AppRol
               title: "リクエスト Header",
               columns: ["フィールド", "型", "必須", "説明"],
               rows: [
-                ["Authorization", "header", "はい", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "はい", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "はい", "application/json"],
               ],
             },
@@ -140,7 +140,7 @@ export function gatewayJapaneseLLMUsageDocs(stats: GatewayDocStats, role: AppRol
               columns: ["フィールド", "型", "必須", "説明"],
               rows: [
                 ["model", "path", "はい", `/v1/models のモデル ID。例: ${stats.sampleModel}`],
-                ["Authorization", "header", "はい", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "はい", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "はい", "application/json"],
               ],
             },
