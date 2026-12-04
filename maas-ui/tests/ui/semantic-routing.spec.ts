@@ -15,6 +15,8 @@ for (const state of ["save", "failure", "mobile"] as const) {
     const saved: ModelRoutePolicy[] = [];
     let candidateOrder = [0, 1];
     let confidence = 0.8;
+    let completePolicySave!: () => void;
+    const blockedPolicySave = new Promise<void>(resolve => { completePolicySave = resolve; });
     const criteria = ["Simple extraction and translation", "Complex analysis and code changes"];
     if (state === "save") {
       const providerModels: ProviderModel[] = routes.map(route => ({ id: `catalog-${route.id}`, provider_id: route.provider_id, upstream_model: route.provider_model, status: "active" }));
@@ -27,7 +29,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
         return { json: routes[1] };
       });
     }
-    api.define("PATCH", `/api/admin/model-routing-policies/${model.name}`, input => {
+    api.define("PATCH", `/api/admin/model-routing-policies/${model.name}`, async input => {
       const policy = input.body as ModelRoutePolicy;
       expect(policy.routes).toEqual(routes.map(route => ({ route_id: route.id, weight: 100, quality_score: 50, cost_score: 50 })));
       if (policy.strategy === "jev") {
@@ -37,6 +39,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
         expect(policy.semantic_routing?.candidates).toEqual(candidateOrder.map(index => ({ id: routes[index].id, provider_id: routes[index].provider_id, provider_model: routes[index].provider_model, criteria: criteria[index] })));
       } else expect(policy.semantic_routing?.mode).toBe("off");
       saved.push(policy);
+      if (state === "save" && policy.semantic_routing?.min_confidence === 0.75) await blockedPolicySave;
       if (state === "failure") return { status: 500, json: { error: { message: "Synthetic save failure" } } };
       const models = [{ ...model, metadata: { tokenhub_semantic_routing: JSON.stringify(policy.semantic_routing) } }];
       api.replaceResponse("GET", "/api/admin/overview", { ...overview, providers, models });
@@ -99,10 +102,20 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
       confidence = 0.75;
       await panel.getByLabel("最低置信度").fill("0.75");
-      await page.getByRole("button", { name: "应用策略" }).click();
+      const row = page.locator(".route-provider-row").filter({ hasText: "upstream-1" });
+      const edit = row.getByRole("button", { name: "编辑", exact: true });
+      try {
+        await page.getByRole("button", { name: "应用策略" }).click();
+        await expect.poll(() => saved.at(-1)?.semantic_routing?.min_confidence).toBe(0.75);
+        await expect(edit).toBeDisabled({ timeout: 3000 });
+        await expect(row.getByRole("button", { name: "删除", exact: true })).toBeDisabled();
+      } finally {
+        completePolicySave();
+      }
+      await expect(edit).toBeEnabled();
       await expect(page.getByRole("button", { name: "应用策略" })).toBeDisabled();
-      await page.locator(".route-provider-row").filter({ hasText: "upstream-1" }).getByRole("button", { name: "编辑", exact: true }).click();
-      const dialog = page.locator(".modal").filter({ has: page.getByRole("heading", { name: "路由策略", exact: true }) });
+      await edit.click();
+      const dialog = page.getByRole("dialog", { name: "路由策略", exact: true });
       await dialog.getByRole("combobox", { name: /^Provider 模型/ }).selectOption("replacement");
       await dialog.getByRole("combobox", { name: /^客户项目作用域/ }).selectOption("all");
       await dialog.getByRole("button", { name: "保存", exact: true }).click();

@@ -318,13 +318,3 @@ func TestSQLiteContractBackupStoreDoesNotPublishHeartbeat(t *testing.T) {
 		t.Fatalf("maintenance backup store must not block contract: %v", err)
 	}
 }
-
-func latestSQLiteMigrationVersion() int64 {
-	var version int64 = 1
-	for _, migration := range server.SchemaMigrationRegistry() {
-		if migration.Dialect == "" || migration.Dialect == "sqlite" {
-			version = max(version, migration.Version)
-		}
-	}
-	return version
-}

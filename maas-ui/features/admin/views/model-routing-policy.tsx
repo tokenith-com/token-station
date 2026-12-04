@@ -365,8 +365,8 @@ function ModelRoutePolicyRow({
       <RouteParameterControl strategy={strategy} draft={draft} share={share} disabled={loading} onChange={onChange} />
       <StatusPill status={route.status} />
       <div className="route-row-actions">
-        <Button variant="ghost" size="sm" className="text-button" onClick={onEdit} type="button">{tx("编辑")}</Button>
-        <Button variant="ghost" size="sm" className="text-button danger" onClick={onDelete} title={tx("删除")} type="button">
+        <Button variant="ghost" size="sm" className="text-button" disabled={loading} onClick={onEdit} type="button">{tx("编辑")}</Button>
+        <Button variant="ghost" size="sm" className="text-button danger" disabled={loading} onClick={onDelete} title={tx("删除")} type="button">
           {tx("删除")}
         </Button>
       </div>
