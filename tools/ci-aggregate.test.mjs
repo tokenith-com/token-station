@@ -14,6 +14,8 @@ test("stable CI aggregate requires every compatibility job", () => {
     "backend-postgres",
     "deployment",
     "frontend",
+    "frontend-browser-smoke",
+    "maas-browser",
     "plugin-devkit",
     "repo-gates",
   ]);
