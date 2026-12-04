@@ -8,6 +8,11 @@ import { inspectLayout, inspectSelectGeometry, inspectSummaryLayout, inspectTabl
 import { expectRefreshButton } from "./shared-layout";
 
 const patrolAccounts = { admin: user, security: securityOperator, team_leader: teamOperator, user: ordinaryOperator, consumer: consumerOperator };
+const resourceToolbarViews = new Set<keyof typeof viewRoutes>([
+  "providers", "routing-policies", "projects", "api-keys", "teams", "user-model-access",
+  "approvals", "quota-policies", "cost-centers", "monitors", "alerts", "alert-events",
+  "alert-deliveries", "sqlite-backups", "announcements", "identity-providers",
+]);
 
 for (const role of Object.keys(navGroupsByRole) as AppRole[]) {
   const sessionUser = patrolAccounts[role];
@@ -35,6 +40,9 @@ for (const role of Object.keys(navGroupsByRole) as AppRole[]) {
         const entries = sidebar.locator("[data-console-view]");
         await expect.poll(() => entries.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-console-view")).sort()))
           .toEqual(allViews);
+        if (role === "admin" && group === groups[0]) {
+          expect(allViews).toEqual(expect.arrayContaining([...resourceToolbarViews]));
+        }
 
         const panel = page.locator(".content-panel");
         const body = panel.locator(":scope > :not(.page-header)");
@@ -59,6 +67,16 @@ for (const role of Object.keys(navGroupsByRole) as AppRole[]) {
             }
             await inspectUI(panel);
             expect.soft(await inspectTableFrames(panel, true), "Desktop lists must use one shared table frame").toEqual([]);
+            if (role === "admin" && resourceToolbarViews.has(leaf.view)) {
+              await test.step("Check the resource toolbar at desktop and laptop widths", async () => {
+                const toolbar = panel.locator('.resource-table-pane > [data-ui="filter-bar"]');
+                await expect(toolbar.getByRole("searchbox", { name: "搜索名称、ID、状态" })).toBeVisible();
+                await expect(toolbar.locator(':scope > [data-ui="action-bar"]')).toBeVisible();
+                expect.soft(await inspectLayout(toolbar, true), "Desktop resource controls must stay on one row").toEqual([]);
+                await page.setViewportSize({ width: 1093, height: 900 });
+                expect.soft(await inspectLayout(toolbar), "Laptop resource controls must fit and align").toEqual([]);
+              });
+            }
             await test.step("Check the same page at 390px", async () => {
               await page.setViewportSize({ width: 390, height: 844 });
               try {
