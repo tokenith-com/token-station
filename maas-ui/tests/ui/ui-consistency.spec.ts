@@ -13,19 +13,9 @@ import { inspectControlStyles, inspectFocus, inspectHover } from "./control-styl
 import { inspectDialogScroll, inspectFormRows, inspectTableFrames, inspectUI, standardToolbars } from "./ui-inspection";
 import { expectCompactFilterGaps, expectFilterRow, expectFormActionRow, expectSharedTable, expectTokenCss } from "./shared-layout";
 
-const scenarios: { view: ConsistencyView; path?: string; ready: (page: Page) => ReturnType<Page["locator"]>; label: string }[] = [
-  { view: "overview", ready: page => page.locator(".overview-report"), label: "总览" },
-  { view: "models", ready: page => page.getByRole("button", { name: `查看模型详情：${model.name}`, exact: true }), label: "模型管理" },
-  { view: "routes", ready: page => page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }), label: "路由管理" },
-  { view: "providers", ready: page => page.getByText(consistencyProvider.name, { exact: true }).first(), label: "供应商管理" },
-  { view: "api-keys", ready: page => page.getByText("Synthetic Consistency Key", { exact: true }), label: "API Key" },
-  { view: "billing", ready: page => page.getByRole("combobox", { name: /^搜索(?:客户)?项目$/ }), label: "账单" },
+const rechargeScenarios: { view: ConsistencyView; path: string; ready: (page: Page) => Locator; label: string }[] = [
   { view: "recharge-settings", path: "/billing/", ready: page => page.getByLabel(/^最低金额（元）\*?$/), label: "充值设置" },
-  { view: "balance-recharge", ready: page => page.getByRole("table", { name: "充值订单", exact: true }), label: "余额充值" },
-  { view: "users", ready: page => page.getByRole("button", { name: "开通客户", exact: true }), label: "账号管理" },
-  { view: "role-configs", ready: page => page.locator(".list-card").getByRole("table"), label: "角色管理" },
-  { view: "audit", ready: page => page.locator('.request-history [data-ui="pagination"]'), label: "审计日志" },
-  { view: "settings", ready: page => page.locator(".system-settings-section"), label: "系统设置" },
+  { view: "balance-recharge", path: "/balance-recharge/", ready: page => page.getByRole("table", { name: "充值订单", exact: true }), label: "余额充值" },
 ];
 
 function collectErrors(page: Page) {
@@ -199,6 +189,7 @@ test.describe("UI consistency", () => {
       let releaseManifest!: (response: { json: unknown }) => void;
       const manifest = new Promise<{ json: unknown }>(resolve => { releaseManifest = resolve; });
       installConsistencyReads(api, scenarios.map(scenario => scenario.view), () => manifest);
+      const errors = collectErrors(page);
       await context.addInitScript(value => {
         localStorage.setItem("tokenhub.theme", value);
         const samples = new Set<string>();
@@ -265,7 +256,10 @@ test.describe("UI consistency", () => {
           }
           await expect(content.getByRole("tablist")).toHaveCount(scenario.view === "billing" ? 1 : 0);
           await expectStandardControls(content);
-          await inspectUI(content);
+          await inspectUI(shell);
+          if (scenario.view === "audit") {
+            await capture(page, info, scenario.ready(), `consistency-audit-pagination-${theme}`, "审计日志分页");
+          }
           if (["models", "providers", "projects", "api-keys", "users", "role-configs", "identity-providers", "audit"].includes(scenario.view)) {
             if (scenario.view === "models") {
               await content.getByRole("combobox", { name: "展示方式" }).selectOption("table");
@@ -324,10 +318,11 @@ test.describe("UI consistency", () => {
       const samples = await page.evaluate(() => [...(window as unknown as { adminAccentSamples: Set<string> }).adminAccentSamples]);
       expect(samples).toContain(accent);
       expect(samples.filter(color => color !== "#0284c7" && color !== "#38bdf8")).toEqual([]);
+      expect(errors, "Unexpected browser errors").toEqual([]);
     });
   }
 
-  for (const scenario of scenarios) {
+  for (const scenario of rechargeScenarios) {
     test.describe(scenario.view, () => {
       test.use({ sessionUser: scenario.view === "balance-recharge" ? { ...user, role: "consumer" } : user });
       for (const theme of ["light", "dark"] as const) {
@@ -335,7 +330,7 @@ test.describe("UI consistency", () => {
           installConsistencyReads(api, scenario.view);
           const errors = collectErrors(page);
           await context.addInitScript(value => localStorage.setItem("tokenhub.theme", value), theme);
-          await page.goto(scenario.path ?? `/${scenario.view}/`);
+          await page.goto(scenario.path);
           const shell = page.locator(".app-shell");
           await expect(shell).toHaveAttribute("data-theme", theme);
           if (scenario.view === "recharge-settings") await page.getByRole("tab", { name: "充值设置", exact: true }).click();
@@ -343,10 +338,6 @@ test.describe("UI consistency", () => {
           await page.waitForLoadState("networkidle");
           await inspectUI(shell);
           await capture(page, info, shell, `consistency-${scenario.view}-${theme}`, scenario.label, "viewport");
-          if (scenario.view === "audit") {
-            const pagination = scenario.ready(page);
-            await capture(page, info, pagination, `consistency-audit-pagination-${theme}`, "审计日志分页");
-          }
           expect(errors, "Unexpected browser errors").toEqual([]);
         });
       }
