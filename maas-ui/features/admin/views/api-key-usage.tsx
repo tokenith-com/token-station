@@ -16,7 +16,8 @@ import { RequestDetailPanel } from "./audit";
 type UsageMetricKey = "request_count" | "total_tokens" | "estimated_cost_usd";
 
 export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiContext; data: AppData; user: AdminUser; keyID: string; onBack: () => void }) {
-  const [rangeOption, setRangeOption] = useState<"7" | "30" | "90" | "custom">("30");
+  const memberDefault = ["team_leader", "user", "consumer"].includes(appRole(user.role));
+  const [rangeOption, setRangeOption] = useState<"1" | "7" | "30" | "90" | "custom">(memberDefault ? "1" : "30");
   const [range, setRange] = useState<APIKeyUsageRange>(() => apiKeyUsageRangeForDays(30));
   const [customFrom, setCustomFrom] = useState(() => utcDateInputValue(range.from));
   const [customTo, setCustomTo] = useState(() => utcDateInputValue(range.to));
@@ -31,13 +32,18 @@ export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiCo
     setLoading(true);
     setError("");
     setUsage(null);
-    const query = new URLSearchParams({ from: range.from, to: range.to });
+    const query = new URLSearchParams(rangeOption === "1" ? { range: "today" } : { from: range.from, to: range.to });
     adminFetch(api, `/api/admin/api-keys/${encodeURIComponent(keyID)}/usage?${query.toString()}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(await readAdminError(response, tx("Key 用量加载失败")));
         return normalizeAPIKeyUsage(await response.json() as Partial<APIKeyUsageResponse>);
       })
-      .then((payload) => setUsage(payload))
+      .then((payload) => {
+        if (controller.signal.aborted) return;
+        setUsage(payload);
+        setCustomFrom(utcDateInputValue(payload.range.from));
+        setCustomTo(utcDateInputValue(payload.range.to));
+      })
       .catch((reason) => {
         if (controller.signal.aborted || isAuthExpiredError(reason)) return;
         setUsage(null);
@@ -47,10 +53,10 @@ export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiCo
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [api, keyID, range]);
+  }, [api, keyID, range, rangeOption]);
 
-  function selectPreset(days: 7 | 30 | 90) {
-    setRangeOption(String(days) as "7" | "30" | "90");
+  function selectPreset(days: 1 | 7 | 30 | 90) {
+    setRangeOption(String(days) as "1" | "7" | "30" | "90");
     setCustomError("");
     setRange(apiKeyUsageRangeForDays(days));
   }
@@ -120,7 +126,7 @@ export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiCo
             </DataSection>
           </div>
           {usage.providers?.length ? <ProviderUsage data={data} rows={usage.providers} /> : null}
-          <APIKeyRequestExplorer api={api} data={data} user={user} keyID={keyID} range={range} modelOptions={usage.models.map((row) => row.id).filter(Boolean)} />
+          <APIKeyRequestExplorer api={api} data={data} user={user} keyID={keyID} range={usage.range} modelOptions={usage.models.map((row) => row.id).filter(Boolean)} />
         </>
       ) : null}
     </div>
@@ -151,11 +157,11 @@ function IdentityField({ label, value }: { label: string; value: string }) {
 }
 
 function UsageRangeToolbar({ rangeOption, customFrom, customTo, error, onPreset, onCustomFrom, onCustomTo, onApply }: {
-  rangeOption: "7" | "30" | "90" | "custom";
+  rangeOption: "1" | "7" | "30" | "90" | "custom";
   customFrom: string;
   customTo: string;
   error: string;
-  onPreset: (days: 7 | 30 | 90) => void;
+  onPreset: (days: 1 | 7 | 30 | 90) => void;
   onCustomFrom: (value: string) => void;
   onCustomTo: (value: string) => void;
   onApply: () => void;
@@ -163,7 +169,7 @@ function UsageRangeToolbar({ rangeOption, customFrom, customTo, error, onPreset,
   return (
     <div className="api-key-range-toolbar">
       <div className="api-key-range-presets">
-        {([7, 30, 90] as const).map((days) => <button className={rangeOption === String(days) ? "active" : ""} key={days} onClick={() => onPreset(days)} type="button">{formatUsageDays(days)}</button>)}
+        {([1, 7, 30, 90] as const).map((days) => <button className={rangeOption === String(days) ? "active" : ""} key={days} onClick={() => onPreset(days)} type="button">{formatUsageDays(days)}</button>)}
       </div>
       <div className="api-key-custom-range">
         <label><span>{tx("开始日期")}</span><input aria-label={tx("开始日期")} type="date" value={customFrom} onChange={(event) => onCustomFrom(event.target.value)} /></label>
@@ -171,7 +177,7 @@ function UsageRangeToolbar({ rangeOption, customFrom, customTo, error, onPreset,
         <label><span>{tx("结束日期")}</span><input aria-label={tx("结束日期")} type="date" value={customTo} onChange={(event) => onCustomTo(event.target.value)} /></label>
         <button className="secondary-button" type="button" onClick={onApply}>{tx("应用")}</button>
       </div>
-      {error ? <span className="status-line error">{error}</span> : <small>{tx("统计日期以 UTC 为准，额度周期使用系统配置的配额时区")}</small>}
+      {error ? <span className="status-line error">{error}</span> : <small>{rangeOption === "1" ? tx("今日按系统统计时区计算；自定义日期以 UTC 为准") : tx("统计日期以 UTC 为准，额度周期使用系统配置的配额时区")}</small>}
     </div>
   );
 }
@@ -446,7 +452,7 @@ function keyLimitText(value: number | undefined, tokens = false) {
   if (value <= 0) return tx("不额外限制");
   return tokens ? compactNumber(value) : formatNumber(value);
 }
-function formatUsageDays(days: number) { return formatTranslationTemplate(tx("最近 {days} 天"), { days: formatNumber(days) }); }
+function formatUsageDays(days: number) { return days === 1 ? tx("今日") : formatTranslationTemplate(tx("最近 {days} 天"), { days: formatNumber(days) }); }
 function formatDuration(value: number) { return new Intl.NumberFormat(languageLocale(), { maximumFractionDigits: 0 }).format(value || 0) + " ms"; }
 function formatUSD(value: number) { return new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: value >= 1 ? 2 : 4, maximumFractionDigits: value >= 1 ? 2 : 6 }).format(value || 0); }
 function formatPercent(numerator: number, denominator: number) { return formatStandalonePercent(denominator > 0 ? numerator / denominator * 100 : 0); }

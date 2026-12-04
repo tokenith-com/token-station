@@ -11,7 +11,7 @@ for (const role of ["admin", "team_leader"] as const) {
       });
       const log = { id: "privacy-log", request_id: "privacy-request", model: "fixture-model", status_code: 200, latency_ms: 12, created_at: "2026-09-07T01:00:00Z" };
       api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [log], pagination: { page: 1, page_size: 20, total: 1, total_pages: 1 }, summary: { all: 1, ok: 1, error: 0, average_latency_ms: 12 } } }), query => {
-        expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "" });
+        expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "", ...(role === "team_leader" ? { range: "today" } : {}) });
       });
       // Deliberately supply bodies to both roles to test the UI's defense in depth.
       api.respond("GET", "/api/admin/audit/requests/privacy-request", { log, usage: [], attempts: [], payload: { id: "privacy-body", request_id: log.request_id, request_body: "Synthetic private request", response_body: "Synthetic private response", request_truncated: false, response_truncated: false, created_at: log.created_at } });

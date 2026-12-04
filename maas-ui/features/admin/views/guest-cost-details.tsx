@@ -45,7 +45,7 @@ function formatDate(value: number | undefined) {
 }
 
 export function GuestCostDetailsView({ api, data }: { api: ApiContext; data: AppData }) {
-  const [range, setRange] = useState<UsageRange>("30d");
+  const [range, setRange] = useState<UsageRange>("today");
   const { report, error, refreshing, refresh } = useUsageReport(api, range);
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [walletError, setWalletError] = useState("");

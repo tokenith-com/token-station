@@ -46,7 +46,7 @@ function codexConfigTemplate(item: APIKey, data: AppData, apiBaseURL: string) {
   const baseURL = apiGatewayBaseURL(apiBaseURL);
   return `# TokenStation Codex CLI configuration for ${item.name}
 # Set the API key before starting Codex:
-# export TOKENHUB_API_KEY="REPLACE_WITH_YOUR_TOKENHUB_API_KEY"
+# export TOKENSTATION_API_KEY="REPLACE_WITH_YOUR_TOKENSTATION_API_KEY"
 
 model = "${escapeTomlString(model)}"
 model_provider = "tokenstation"
@@ -56,14 +56,14 @@ model_reasoning_effort = "medium"
 name = "TokenStation - ${escapeTomlString(item.name)}"
 base_url = "${escapeTomlString(baseURL)}"
 wire_api = "responses"
-env_key = "TOKENHUB_API_KEY"
-env_key_instructions = "Set TOKENHUB_API_KEY to REPLACE_WITH_YOUR_TOKENHUB_API_KEY"
+env_key = "TOKENSTATION_API_KEY"
+env_key_instructions = "Set TOKENSTATION_API_KEY to REPLACE_WITH_YOUR_TOKENSTATION_API_KEY"
 `;
 }
 
 function tokenHubEnvironmentTemplate(item: APIKey) {
   return `# TokenStation API Key for ${item.name}
-TOKENHUB_API_KEY=REPLACE_WITH_YOUR_TOKENHUB_API_KEY
+TOKENSTATION_API_KEY=REPLACE_WITH_YOUR_TOKENSTATION_API_KEY
 `;
 }
 

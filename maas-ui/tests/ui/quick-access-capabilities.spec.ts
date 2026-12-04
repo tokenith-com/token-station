@@ -26,7 +26,7 @@ for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? 
     const code = page.locator(".quick-access pre");
     await expect(code).toContainText(`/v1/${operations[type as keyof typeof operations][0]}`);
     await page.getByRole("tab", { name: "Python", exact: true }).click();
-    await expect(code).toContainText("TOKENHUB_API_KEY");
+    await expect(code).toContainText("TOKENSTATION_API_KEY");
     if (type !== "chat") await expect(page.getByRole("tab", { name: "AI 工具接入", exact: true })).toHaveCount(0);
     if (type === "audio") {
       await page.getByRole("button", { name: "音频转写", exact: true }).click();

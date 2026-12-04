@@ -73,10 +73,10 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("consumer cost cards adapt without project costs", async ({ page, api }, info) => {
-  const report = usageReport("30d");
+  const report = usageReport("today");
   report.breakdown.api_keys = [{ id: "key_ui_cost", ...report.summary }];
   api.define("GET", "/api/admin/usage/report", () => ({ json: report }), query => {
-    expect(Object.fromEntries(query)).toEqual({ range: "30d" });
+    expect(Object.fromEntries(query)).toEqual({ range: "today" });
   });
   api.respond("GET", "/api/admin/consumer/wallet", { balance_cents: 5000 });
   api.respond("GET", "/api/admin/wallet", { balance_micros: 50000000, available_micros: 50000000 });
@@ -86,7 +86,7 @@ test("consumer cost cards adapt without project costs", async ({ page, api }, in
   await expect(page.locator(".cost-details").getByText("已支付", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "项目成本", exact: true })).toHaveCount(0);
   await expect(page.locator(".cost-details-grid .cost-panel")).toHaveCount(2);
-  const costAmount = "USD 21.50";
+  const costAmount = "USD 1.50";
   await expect(page.locator(".cost-kpi.is-balance strong")).toHaveText("US$50.00");
   await expect(page.locator(".cost-kpi.is-purple strong")).toHaveText(costAmount);
   await expect(page.locator(".cost-details-grid .cost-money")).toHaveText([costAmount, costAmount]);

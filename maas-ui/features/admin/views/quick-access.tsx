@@ -540,6 +540,6 @@ function ModelDetail({ model, data }: { model: Model; data: AppData }) {
 }
 
 function maskedKey(key?: APIKey) {
-  if (!key) return "YOUR_TOKENHUB_API_KEY";
+  if (!key) return "YOUR_TOKENSTATION_API_KEY";
   return `${key.key_prefix}...${key.key_suffix}`;
 }

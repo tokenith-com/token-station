@@ -17,11 +17,15 @@ import { adminFetch, isAuthExpiredError } from "../resources/payloads";
 import { DataSection, SimpleTable, StatusPill } from "../shared/ui";
 import { PaginationControls, type PaginationState } from "../shared/pagination";
 
+function memberRequestLogViewFor(user: AdminUser) {
+  return ["team_leader", "user", "consumer"].includes(appRole(user.role));
+}
+
 export function AuditView({ api, data, user }: { api: ApiContext; data: AppData; user: AdminUser }) {
   const [activeAuditTab, setActiveAuditTab] = useState<"requests" | "admin">("requests");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<AuditRequestStatus>("all");
-  const [timeRange, setTimeRange] = useState<AuditRequestTimeRange>("all");
+  const [timeRange, setTimeRange] = useState<AuditRequestTimeRange>(() => memberRequestLogViewFor(user) ? "today" : "all");
   const [modelFilter, setModelFilter] = useState("");
   const [requestLogs, setRequestLogs] = useState<RequestLogPage["data"]>([]);
   const [requestPage, setRequestPage] = useState(1);
@@ -35,7 +39,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const showAdminAudit = canViewAdminAudit(user);
-  const memberRequestLogView = ["team_leader", "user", "consumer"].includes(appRole(user.role));
+  const memberRequestLogView = memberRequestLogViewFor(user);
   const availableModels = useMemo(
     () => [...new Set([...data.models.map((model) => model.name), ...data.logs.map((log) => log.model)].filter(Boolean))].sort((left, right) => left.localeCompare(right)),
     [data.logs, data.models],
@@ -181,6 +185,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
   ] as const;
   const timeFilters = [
     { key: "all", label: tx("全部时间") },
+    { key: "today", label: tx("今日") },
     { key: "15m", label: tx("最近 15 分钟") },
     { key: "1h", label: tx("最近 1 小时") },
     { key: "24h", label: tx("最近 24 小时") },

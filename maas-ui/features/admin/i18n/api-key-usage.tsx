@@ -1,5 +1,6 @@
 export const apiKeyUsageTranslations = {
   en: {
+    "今日按系统统计时区计算；自定义日期以 UTC 为准": "Today uses the system reporting timezone; custom dates use UTC",
     "Key 用量加载失败": "Failed to load API key usage",
     "Key 用量详情": "API Key Usage Details",
     "API Key 用量": "API Key Usage",
@@ -51,6 +52,7 @@ export const apiKeyUsageTranslations = {
     "暂无 API Key 成本数据": "No API key cost data",
   },
   ja: {
+    "今日按系统统计时区计算；自定义日期以 UTC 为准": "今日の集計はシステムの統計タイムゾーン、カスタム日付は UTC を使用します",
     "Key 用量加载失败": "API Key の利用量を読み込めませんでした",
     "Key 用量详情": "API Key 利用量の詳細",
     "API Key 用量": "API Key 利用量",

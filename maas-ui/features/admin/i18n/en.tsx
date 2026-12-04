@@ -527,6 +527,7 @@ export const enTranslations: Record<string, string> = {
     "对象 ID": "Object ID",
     "来源 IP": "Source IP",
     "成功": "Success",
+    "偏慢": "Slow",
     "失败": "Failed",
     "成功率": "Success Rate",
     "失败请求": "Failed Requests",

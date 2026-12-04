@@ -54,10 +54,23 @@ func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 			activeRoutes++
 		}
 	}
-	summary, err := s.usageSummaryForUser(r.Context(), user)
-	if err != nil {
-		writeError(w, r, err)
-		return
+	metadataOnly := false
+	if value := r.URL.Query().Get("metadata_only"); value != "" {
+		var err error
+		metadataOnly, err = strconv.ParseBool(value)
+		if err != nil {
+			writeError(w, r, NewHTTPError(http.StatusBadRequest, "invalid_request", "metadata_only must be a boolean"))
+			return
+		}
+	}
+	summary := usageSummaryPayload(UsageSummary{})
+	if !metadataOnly {
+		var err error
+		summary, err = s.usageSummaryForUser(r.Context(), user)
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
 	}
 	summary["api_key_count"] = len(s.filterAPIKeysForUser(user, s.store.ListAPIKeys()))
 	summary["route_count"] = len(routes)

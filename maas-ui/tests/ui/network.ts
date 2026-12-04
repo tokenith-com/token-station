@@ -21,7 +21,9 @@ export class MockAPI {
     });
   }
   respond(method: string, pathname: string, json: unknown) {
-    this.define(method, pathname, () => ({ json: structuredClone(json) }));
+    this.define(method, pathname, () => ({ json: structuredClone(json) }), method === "GET" && pathname === "/api/admin/overview" ? query => {
+      if (query.size && (query.size !== 1 || query.get("metadata_only") !== "true")) throw new Error("Overview only accepts metadata_only=true");
+    } : undefined);
   }
   replaceResponse(method: string, pathname: string, json: unknown) {
     const key = `${method} ${pathname}`;

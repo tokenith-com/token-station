@@ -923,28 +923,28 @@
   .model-create-template-metrics { display: none !important; }
 }
 
-/* Card layout for the available-models page. */
+/* Compact cards keep the model directory scannable without hiding pricing. */
 .model-directory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
   gap: 14px;
 }
 
 .model-directory-card {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   align-content: start;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 16px;
+  padding: 18px;
   background: var(--surface);
-  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 
 .model-directory-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-md, 0 4px 14px rgba(20,20,32,.07));
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm, 0 3px 12px rgba(20, 20, 32, .06));
 }
 
 .model-directory-card-head {
@@ -954,34 +954,66 @@
   min-width: 0;
 }
 
+.model-directory-card-head > .model-brand-icon {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.model-directory-card-head > .model-brand-icon img {
+  display: block;
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+}
+
 .model-directory-card-title {
   display: grid;
-  gap: 2px;
+  flex: 1;
+  gap: 3px;
   min-width: 0;
 }
 
 .model-directory-card-title .model-detail-trigger {
-  text-align: left;
-  font-size: calc(14 * var(--content-font-unit, 1px));
-  font-weight: 700;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  display: block;
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
+  color: var(--ink);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: calc(16 * var(--content-font-unit, 1px));
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
 }
 
 .model-directory-card-title > span {
+  overflow: hidden;
   color: var(--muted);
   font-size: calc(11 * var(--content-font-unit, 1px));
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .model-directory-card-meta {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  padding-top: 2px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .model-directory-card-meta > div {
@@ -1000,25 +1032,25 @@
 
 .model-directory-card-meta dd {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
   min-width: 0;
   margin: 0;
-  font-size: calc(12 * var(--content-font-unit, 1px));
+  gap: 6px;
+  align-items: baseline;
   overflow: hidden;
+  color: var(--muted-strong);
+  font-size: calc(12 * var(--content-font-unit, 1px));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .model-directory-card-meta dd strong {
-  color: var(--text);
-  font-weight: 640;
   overflow: hidden;
+  color: var(--ink);
+  font-weight: 650;
   text-overflow: ellipsis;
 }
 
 .model-directory-card-meta dd span {
-  color: var(--muted-strong);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1035,34 +1067,55 @@
 
 .model-directory-card-price {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-top: 1px solid var(--border);
-  padding-top: 11px;
+  min-width: 0;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding-top: 1px;
+  color: var(--muted-strong);
   font-size: calc(12 * var(--content-font-unit, 1px));
 }
 
-.model-directory-card-price > span {
+.model-directory-card-price-label {
+  flex: 0 0 auto;
   color: var(--muted);
-  font-size: calc(11 * var(--content-font-unit, 1px));
+}
+
+.model-directory-card-price strong {
+  color: var(--ink);
+  font-size: calc(12 * var(--content-font-unit, 1px));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.model-directory-card-price span:not(.model-directory-card-price-label) {
+  color: var(--muted-strong);
+  font-size: calc(12 * var(--content-font-unit, 1px));
+  overflow-wrap: anywhere;
+}
+
+.model-directory-card-price.is-rerank strong {
+  font-size: calc(12 * var(--content-font-unit, 1px));
 }
 
 .model-directory-card-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-height: 22px;
   flex-wrap: wrap;
 }
 
 .model-directory-card-foot .model-management-status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 680px) {
   .model-directory-grid { grid-template-columns: 1fr; }
+  .model-directory-card { padding: 14px; }
 }
