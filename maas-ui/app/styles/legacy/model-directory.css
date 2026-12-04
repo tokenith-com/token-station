@@ -1073,7 +1073,7 @@
   flex-wrap: wrap;
   padding-top: 1px;
   color: var(--muted-strong);
-  font-size: calc(11 * var(--content-font-unit, 1px));
+  font-size: calc(12 * var(--content-font-unit, 1px));
 }
 
 .model-directory-card-price-label {
@@ -1083,20 +1083,20 @@
 
 .model-directory-card-price strong {
   color: var(--ink);
-  font-size: calc(16 * var(--content-font-unit, 1px));
-  font-weight: 720;
+  font-size: calc(12 * var(--content-font-unit, 1px));
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
 .model-directory-card-price span:not(.model-directory-card-price-label) {
   color: var(--muted-strong);
-  font-size: calc(11 * var(--content-font-unit, 1px));
+  font-size: calc(12 * var(--content-font-unit, 1px));
   overflow-wrap: anywhere;
 }
 
 .model-directory-card-price.is-rerank strong {
-  font-size: calc(14 * var(--content-font-unit, 1px));
+  font-size: calc(12 * var(--content-font-unit, 1px));
 }
 
 .model-directory-card-foot {

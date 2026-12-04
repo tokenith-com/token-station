@@ -68,7 +68,18 @@ for (const mobile of [false, true]) {
     await expect(cards.getByRole("button", { name: `查看模型详情：${published.name}` })).toBeVisible();
     const card = cards.getByRole("article").first();
     await expect(card).toHaveCSS("min-width", "0px");
-    await expect(card.locator(".model-directory-card-price strong")).toBeVisible();
+    // Input and output prices are both emphasized and share one font size, so
+    // the card does not bold only the input price.
+    const priceValues = card.locator(".model-directory-card-price strong");
+    await expect(priceValues).toHaveCount(2);
+    const priceStyles = await priceValues.evaluateAll(nodes => nodes.map(node => ({
+      text: node.textContent,
+      size: getComputedStyle(node).fontSize,
+      weight: Number(getComputedStyle(node).fontWeight),
+    })));
+    expect(priceStyles.every(item => item.text && item.text.includes("/Mt"))).toBe(true);
+    expect(new Set(priceStyles.map(item => item.size)).size).toBe(1);
+    expect(priceStyles.every(item => item.weight >= 600)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await capture(page, info, page.locator(".model-directory"), `models-cards-${mobile ? "mobile" : "desktop"}`, "可用模型：紧凑卡片与清晰价格", "viewport");
     await page.locator('.model-layout-toggle button[data-layout="table"]').click();
