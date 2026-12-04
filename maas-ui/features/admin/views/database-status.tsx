@@ -93,8 +93,8 @@ function DatabaseOverview({ database, schema }: Pick<StatusSnapshot, "database" 
         ? <StatusBadge tone={schema.ready ? "success" : "warning"}>{schema.ready ? tx("就绪") : tx("未就绪")}</StatusBadge>
         : <StatusBadge>{tx("暂不可用")}</StatusBadge>
       } />
-      <MetricCard label={tx("数据库类型")} value={database.database_type === "postgres" ? "PostgreSQL" : "SQLite"} />
-      <MetricCard label={tx("运行环境")} value={database.is_docker ? tx("Docker 容器") : tx("本地进程")} />
+      <MetricCard compactValue label={tx("数据库类型")} value={database.database_type === "postgres" ? "PostgreSQL" : "SQLite"} />
+      <MetricCard compactValue label={tx("运行环境")} value={database.is_docker ? tx("Docker 容器") : tx("本地进程")} />
     </MetricGrid>
   );
 }

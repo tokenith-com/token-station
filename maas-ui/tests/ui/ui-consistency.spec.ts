@@ -1519,15 +1519,15 @@ for (const theme of ["light", "dark"] as const) {
     await expect(panel.getByText(/^上次检测：\d{2}:\d{2}:\d{2}$/)).toBeVisible();
     const refresh = panel.getByRole("button", { name: "刷新" });
     await expect(refresh).toHaveCSS("height", "32px");
-    for (const width of [1440, 1093, 390]) {
+    for (const width of [1440, 1093, 390, 360]) {
       await page.setViewportSize({ width, height: 844 });
       const cards = await overview.locator('[data-ui="metric-card"]').evaluateAll(items => items.map(item => {
         const { top, height } = item.getBoundingClientRect();
         return { top, height };
       }));
       expect(cards).toHaveLength(4);
-      expect(new Set(cards.map(card => card.top)).size).toBe(width === 390 ? 2 : 1);
-      expect(Math.max(...cards.map(card => card.height))).toBeLessThanOrEqual(80);
+      expect(new Set(cards.map(card => card.top)).size).toBe(width <= 390 ? 2 : 1);
+      expect(Math.max(...cards.map(card => card.height)), `Metric card height at ${width}px`).toBeLessThanOrEqual(80);
       if (width === 390) {
         const versions = panel.getByRole("region", { name: "数据库演进与兼容状态" });
         const positions = await versions.locator("dl > div").evaluateAll(items => items.map(item => item.getBoundingClientRect().top));

@@ -14,18 +14,19 @@ export function MetricGrid({ description, compact, children, ...props }: Compone
 type MetricCardProps = ComponentPropsWithoutRef<"article"> & {
   label: ReactNode;
   value: ReactNode;
+  compactValue?: boolean;
   valueTitle?: string;
   detail?: ReactNode;
   badge?: ReactNode;
 };
 
-export function MetricCard({ label, value, valueTitle, detail, badge, ...props }: MetricCardProps) {
+export function MetricCard({ label, value, compactValue, valueTitle, detail, badge, ...props }: MetricCardProps) {
   return <article {...props} data-ui="metric-card">
     <div className="ui-metric-heading">
       <span className="ui-metric-label">{label}</span>
       {badge != null && <span className="ui-metric-badge">{badge}</span>}
     </div>
-    <strong className="ui-metric-value" title={valueTitle}>{value}</strong>
+    <strong className="ui-metric-value" data-compact={compactValue || undefined} title={valueTitle}>{value}</strong>
     <div className="ui-metric-detail">{detail}</div>
   </article>;
 }

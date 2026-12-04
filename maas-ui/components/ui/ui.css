@@ -665,6 +665,8 @@ dialog[data-ui="modal"][data-placement="end"] {
   overflow-wrap: anywhere;
 }
 
+.ui-metric-value[data-compact] { font-size: var(--text-lg); }
+
 .ui-metric-detail {
   min-block-size: 1lh;
   color: var(--ink-3);
