@@ -19,17 +19,13 @@ type CompatibilityManifest struct {
 }
 
 // CurrentCompatibilityManifest declares the schema required by this release.
-// Versions 12–14 retain the payment branch history; consumer and team wallet
-// expansions follow at versions 15–21, with project model access at version 22,
-// postpaid wallet settlement at version 23, team wallet call snapshots at
-// version 24, team wallet micros at version 25, and canonical administrator
-// roles at version 26 and customer report snapshots at version 27.
-// Database preparation applies pending expansions.
+// Versions 12–27 retain the release payment, wallet, and reconciliation history;
+// overview projection and backfill migrations follow at versions 28–36.
 func CurrentCompatibilityManifest() CompatibilityManifest {
 	return CompatibilityManifest{
-		TargetVersion: 27,
-		MinCompatible: 27,
-		MaxCompatible: 27,
+		TargetVersion: 36,
+		MinCompatible: 36,
+		MaxCompatible: 36,
 	}
 }
 

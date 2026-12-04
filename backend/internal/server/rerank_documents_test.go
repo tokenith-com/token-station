@@ -68,10 +68,7 @@ func newRerankCompletionFixture(t *testing.T, handler http.HandlerFunc) (*Server
 	t.Helper()
 	upstream := httptest.NewServer(handler)
 	t.Cleanup(upstream.Close)
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddProvider(Provider{ID: "rank-complete", Type: ProviderOpenAICompatible, BaseURL: upstream.URL, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "jina"}})
 	store.AddModel(Model{Name: "rank-complete", Modality: "rerank", Status: StatusActive, InputPriceUSDPer1M: 1, Metadata: map[string]string{"retrieval_pricing_confirmed": "true"}})
 	store.AddProviderModel(ProviderModel{ProviderID: "rank-complete", UpstreamModel: "upstream", Modality: "rerank", InputPriceUSDPer1M: 1})

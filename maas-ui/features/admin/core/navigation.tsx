@@ -624,16 +624,3 @@ export function topQuickActionsForUser(user: AdminUser): NavLeafItem[] {
   };
   return candidates[role].filter((item) => canAccessView(user, item.view));
 }
-
-export function roleScopeDescription(user: AdminUser) {
-  switch (appRole(user.role)) {
-    case "admin":
-      return "全局平台范围";
-    case "team_leader":
-      return "团队和项目范围";
-    case "consumer":
-      return "个人账户范围";
-    default:
-      return "个人可见范围";
-  }
-}

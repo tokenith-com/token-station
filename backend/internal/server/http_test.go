@@ -72,10 +72,7 @@ func TestGatewayModelsAndChatCompletion(t *testing.T) {
 }
 
 func TestGatewayModelsOnlyListPublishedRoutedModels(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddModel(Model{Name: "catalog-only-model", Modality: "chat", Status: StatusActive})
 	store.AddModel(Model{Name: "disabled-route-model", Modality: "chat", Status: StatusActive})
 	store.AddRoute(ModelRoute{
@@ -288,10 +285,7 @@ func TestGatewayStreamingChatCompletion(t *testing.T) {
 }
 
 func TestAdminPlaygroundChatBillsSelectedAPIKey(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := New(store).Handler()
 	keyID := createPlaygroundTestKey(t, store, "prj_demo", "")
 	usageBefore := len(store.ListUsageRecords())

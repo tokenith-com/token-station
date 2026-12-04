@@ -383,13 +383,30 @@ export function compactNumber(value: number) {
 }
 
 export function formatMoney(value: number) {
-  return (value || 0).toFixed(value >= 1 ? 2 : 6);
+  const amount = Number.isFinite(value) ? value : 0;
+  const magnitude = Math.abs(amount);
+  return new Intl.NumberFormat(languageLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: magnitude > 0 && magnitude < 0.01 ? 4 : 2,
+  }).format(amount);
 }
 
-// Cost KPIs must keep the same precision as the wallet balance card, otherwise
-// an aggregated amount renders shorter than the balance it is compared against.
 export function formatDashboardMoney(value: number) {
-  return new Intl.NumberFormat(languageLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Math.max(0, value || 0));
+  return formatMoney(Math.max(0, value));
+}
+
+export function formatPercentOrDash(rate: number, samples: number, digits = rate >= 99 ? 1 : 2) {
+  if (samples <= 0 || !Number.isFinite(rate)) return "—";
+  return new Intl.NumberFormat(languageLocale(), {
+    style: "percent",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(rate / 100);
+}
+
+export function formatLatencyOrDash(milliseconds: number | undefined, samples = 1) {
+  if (samples <= 0 || milliseconds == null || !Number.isFinite(milliseconds)) return "—";
+  return `${formatNumber(Math.round(milliseconds))} ms`;
 }
 
 export function modelCapabilities(model: ProviderCatalogModel) {

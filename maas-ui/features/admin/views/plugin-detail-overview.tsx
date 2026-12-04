@@ -1,5 +1,6 @@
+import { Button } from "@/components/ui";
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
-import { ArrowRight, Braces, ChevronDown, CircleGauge, LayoutPanelTop, Play, Puzzle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, Braces, CircleGauge, LayoutPanelTop, Play, Puzzle, RefreshCw, ShieldCheck } from "lucide-react";
 import { type ReactNode } from "react";
 import {
   type AdminUIContribution,
@@ -104,10 +105,10 @@ export function PluginOverview({
         <SectionTitle icon={<CircleGauge size={18} />} title={tx("在哪里使用")} id="plugin-location-title" />
         <p className="plugin-overview-description">{pluginUsageLocation(plugin, contributions)}</p>
         {plugin.kinds.includes("provider") && onOpenProviders ? (
-          <button className="secondary-button plugin-overview-provider-link" onClick={onOpenProviders} type="button">
+          <Button variant="secondary" size="md" className="secondary-button plugin-overview-provider-link" onClick={onOpenProviders} type="button">
             <span>{tx("前往 Provider 管理")}</span>
             <ArrowRight size={15} aria-hidden="true" />
-          </button>
+          </Button>
         ) : null}
       </section>
 
@@ -138,7 +139,6 @@ export function PluginOverview({
         <summary>
           <Braces size={17} aria-hidden="true" />
           <span><strong>{tx("开发者信息")}</strong><small>{tx("供插件开发和故障排查使用，普通使用无需展开。")}</small></span>
-          <ChevronDown size={17} aria-hidden="true" />
         </summary>
         <div className="plugin-technical-content">
           <dl className="plugin-technical-facts">

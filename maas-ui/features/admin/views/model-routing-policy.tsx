@@ -1,5 +1,6 @@
+import { Alert, UnstyledButton, Button, Input, FilterBar, Select } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { Activity, AlertTriangle, BarChart3, CircleDollarSign, CircleHelp, Gauge, GripVertical, ListOrdered, Save, Scale, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleHelp, GripVertical, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { type AppData, type Model, type ModelRoute, type ModelRoutePolicy, type ModelRoutePolicyRoute, type ModelRouteStrategy } from "../core/types";
 import { priceMetric } from "../domain/catalog";
@@ -14,7 +15,6 @@ import { readSemanticRoutingPolicy, initialJevPolicy, validJevPolicy, SemanticRo
 const strategyOptions: Array<{
   value: ModelRouteStrategy;
   summary: string;
-  icon: typeof Gauge;
   badge: string;
   useCase: string;
   behavior: string;
@@ -24,7 +24,6 @@ const strategyOptions: Array<{
   {
     value: "jev",
     summary: "根据请求内容选择合适的候选模型",
-    icon: Activity,
     badge: "语义选模",
     useCase: "希望不同任务自动使用不同模型",
     behavior: "Jev 按适用条件选择模型，TokenStation 再调用目标模型",
@@ -34,7 +33,6 @@ const strategyOptions: Array<{
   {
     value: "priority_weighted",
     summary: "按 Provider 权重形成目标流量比例",
-    icon: BarChart3,
     badge: "最常用",
     useCase: "需要稳定控制供应商份额、合同配额或灰度流量",
     behavior: "按相对权重分流；当前 Provider 失败时自动尝试其他可用线路",
@@ -44,7 +42,6 @@ const strategyOptions: Array<{
   {
     value: "adaptive",
     summary: "基于近期响应质量自动调整基础权重",
-    icon: Activity,
     badge: "自动优化",
     useCase: "Provider 的延迟或稳定性经常变化，希望系统自动调节流量",
     behavior: "以基础权重起步，根据近 15 分钟成功率和成功请求延迟动态调整",
@@ -54,7 +51,6 @@ const strategyOptions: Array<{
   {
     value: "quality",
     summary: "优先选择质量评分更高的 Provider",
-    icon: Gauge,
     badge: "固定排序",
     useCase: "已有人工评测或业务质量分，希望最佳结果优先",
     behavior: "每次先调用质量分最高的 Provider，失败后再按分数从高到低回退",
@@ -64,7 +60,6 @@ const strategyOptions: Array<{
   {
     value: "cost",
     summary: "优先选择成本评分更高的 Provider",
-    icon: CircleDollarSign,
     badge: "固定排序",
     useCase: "有明确的成本等级，希望更经济的线路始终优先",
     behavior: "每次先调用成本分最高的 Provider，失败后再按分数从高到低回退",
@@ -74,7 +69,6 @@ const strategyOptions: Array<{
   {
     value: "priority_only",
     summary: "主 Provider 失败后按顺序切换备用 Provider",
-    icon: ListOrdered,
     badge: "主备模式",
     useCase: "需要明确的主线路和备用线路，不希望正常情况下分流",
     behavior: "每次都从列表第一条开始，只有失败时才尝试下一条",
@@ -84,7 +78,6 @@ const strategyOptions: Array<{
   {
     value: "balanced",
     summary: "按权重、质量分和成本分形成综合分流权重",
-    icon: Scale,
     badge: "兼容模式",
     useCase: "已有配置同时使用权重、质量分和成本分，需要保持原有行为",
     behavior: "将权重 + 质量分 + 成本分作为有效权重，再按结果进行概率分流",
@@ -188,7 +181,7 @@ export function ModelRoutingPolicyEditor({
         <div>
           <div className="model-route-policy-title">
             <strong>{tx("模型路由策略")}</strong>
-            {!needsStrategyChoice ? <button
+            {!needsStrategyChoice ? <UnstyledButton
               aria-controls={`route-strategy-panel-${strategy}`}
               aria-expanded={guideOpen}
               aria-label={guideToggleLabel}
@@ -198,45 +191,31 @@ export function ModelRoutingPolicyEditor({
               type="button"
             >
               <CircleHelp aria-hidden="true" size={15} />
-            </button> : null}
+            </UnstyledButton> : null}
           </div>
           {!needsStrategyChoice ? <span>{tx(selectedOption.summary)}</span> : null}
         </div>
-        <button className="button route-policy-save" disabled={loading || !dirty || invalid} onClick={savePolicy} type="button">
+        <Button variant="primary" size="md" className="button route-policy-save" disabled={loading || !dirty || invalid} onClick={savePolicy} type="button">
           <Save size={15} />
           {tx("应用策略")}
-        </button>
+        </Button>
       </div>
 
-      <div className="route-strategy-tabs" role="tablist" aria-label={tx("模型路由策略")}>
-        {strategyOptions.map((option) => {
-          const Icon = option.icon;
-          return (
-            <button
-              aria-selected={!needsStrategyChoice && strategy === option.value}
-              aria-controls={`route-strategy-panel-${option.value}`}
-              className={!needsStrategyChoice && strategy === option.value ? "route-strategy-tab active" : "route-strategy-tab"}
-              disabled={loading}
-              id={`route-strategy-tab-${option.value}`}
-              key={option.value}
-              onClick={() => { setStrategy(option.value); setStrategyChosen(true); }}
-              role="tab"
-              type="button"
-            >
-              <Icon size={15} />
-              <span>{routeStrategyLabel(option.value)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <FilterBar>
+        <Select aria-label={tx("模型路由策略")} value={needsStrategyChoice ? "" : strategy} disabled={loading}
+          onChange={event => { setStrategy(event.target.value as ModelRouteStrategy); setStrategyChosen(true); }}>
+          {needsStrategyChoice && <option value="" disabled>{tx("请选择")}</option>}
+          {strategyOptions.map(option => <option key={option.value} value={option.value}>{routeStrategyLabel(option.value)}</option>)}
+        </Select>
+      </FilterBar>
 
       <div
-        aria-labelledby={`route-strategy-tab-${strategy}`}
+        aria-label={routeStrategyLabel(strategy)}
         aria-live="polite"
         className="route-strategy-guide"
         hidden={!guideOpen || needsStrategyChoice}
         id={`route-strategy-panel-${strategy}`}
-        role="tabpanel"
+        role="region"
       >
         <div className="route-strategy-guide-head">
           <div>
@@ -266,19 +245,19 @@ export function ModelRoutingPolicyEditor({
       </div>
 
       {mixedStrategies ? (
-        <div className="route-policy-warning">
+        <Alert variant="warning" compact>
           <AlertTriangle size={15} />
           <span>{tx("当前 Provider 线路策略不一致，应用后将统一为所选模型策略。")}</span>
-        </div>
+        </Alert>
       ) : null}
 
       {!needsStrategyChoice && (strategy === "priority_weighted" || strategy === "adaptive") ? (
-        <div className="route-policy-share-note">{ui("项目作用域过滤后将按可用 Provider 重新计算占比。")}</div>
+        <Alert variant="info" compact>{ui("项目作用域过滤后将按可用 Provider 重新计算占比。")}</Alert>
       ) : null}
       {!needsStrategyChoice && (strategy === "quality" || strategy === "cost" || strategy === "balanced") ? (
-        <div className="route-policy-share-note">{tx("质量和成本评分由管理员维护，不会自动读取实时价格或模型评测。")}</div>
+        <Alert variant="info" compact>{tx("质量和成本评分由管理员维护，不会自动读取实时价格或模型评测。")}</Alert>
       ) : null}
-      {needsStrategyChoice ? <p className="route-policy-warning">{formatTranslationTemplate(tx("此模型包含未知路由策略：{strategy}。请选择受支持的策略后再保存。"), { strategy: unknownStrategies.join(", ") })}</p> : null}
+      {needsStrategyChoice ? <Alert variant="warning" compact>{formatTranslationTemplate(tx("此模型包含未知路由策略：{strategy}。请选择受支持的策略后再保存。"), { strategy: unknownStrategies.join(", ") })}</Alert> : null}
 
       {legacySemantic ? <p className="muted">{tx("此模型仍使用旧版 Jev 附加配置。应用当前策略后将替换旧配置；选择 Jev 智能路由可配置明确的候选模型。")}</p> : null}
       {!needsStrategyChoice && strategy === "jev" ? <SemanticRoutingFields value={semantic} routes={routes} data={data} disabled={loading} onChange={setSemantic} /> : null}
@@ -370,9 +349,9 @@ function ModelRoutePolicyRow({
         onDrop();
       }}
     >
-      <button className="route-drag-handle" disabled={!canReorder || loading} title={tx(canReorder ? "拖动调整调用顺序" : "顺序故障转移策略下可拖动排序")} type="button">
+      <UnstyledButton className="route-drag-handle" disabled={!canReorder || loading} title={tx(canReorder ? "拖动调整调用顺序" : "顺序故障转移策略下可拖动排序")} type="button">
         <GripVertical size={15} />
-      </button>
+      </UnstyledButton>
       <div className="route-order-badge">{routeBadge(strategy, index, share, draft)}</div>
       <div className="route-provider-main">
         <strong>{provider?.name || route.provider_id}</strong>
@@ -386,10 +365,10 @@ function ModelRoutePolicyRow({
       <RouteParameterControl strategy={strategy} draft={draft} share={share} disabled={loading} onChange={onChange} />
       <StatusPill status={route.status} />
       <div className="route-row-actions">
-        <button className="text-button" onClick={onEdit} type="button">{tx("编辑")}</button>
-        <button className="danger-button" onClick={onDelete} title={tx("删除")} type="button">
-          <Trash2 size={15} />
-        </button>
+        <Button variant="ghost" size="sm" className="text-button" disabled={loading} onClick={onEdit} type="button">{tx("编辑")}</Button>
+        <Button variant="ghost" size="sm" className="text-button danger" disabled={loading} onClick={onDelete} title={tx("删除")} type="button">
+          {tx("删除")}
+        </Button>
       </div>
     </div>
   );
@@ -425,7 +404,7 @@ function RouteParameterControl({
       {fields.map((field) => (
         <label key={field.key}>
           <span>{ui(field.label)}</span>
-          <input
+          <Input size="md"
             aria-label={ui(field.label)}
             disabled={disabled}
             max={field.max}

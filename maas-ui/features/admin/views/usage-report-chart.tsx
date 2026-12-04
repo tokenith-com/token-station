@@ -1,3 +1,5 @@
+import { formatMoney } from "../domain/formatting";
+import { DataTableFrame, EmptyState, SummaryPanel, UnstyledButton } from "@/components/ui";
 import { useState } from "react";
 import type { UsagePoint } from "../core/types";
 import type { UsageReport } from "../core/usage-report-types";
@@ -5,25 +7,6 @@ import { formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
 
 function count(value: number, compact = false) {
   return new Intl.NumberFormat(languageLocale(), compact ? { notation: "compact", maximumFractionDigits: 1 } : {}).format(value);
-}
-
-export function UsageReportMetrics({ report }: { report: UsageReport }) {
-  const { summary } = report;
-  const cached = summary.cached_input_tokens ?? 0;
-  const hitRate = new Intl.NumberFormat(languageLocale(), { style: "percent", maximumFractionDigits: 1 }).format(summary.input_tokens > 0 ? Math.min(1, Math.max(0, cached / summary.input_tokens)) : 0);
-  const metrics = [
-    { label: tx("Token 消耗"), value: summary.total_tokens, detail: formatTranslationTemplate(tx("输入 {input} · 输出 {output}"), { input: count(summary.input_tokens, true), output: count(summary.output_tokens, true) }) },
-    { label: tx("缓存读取"), value: cached, detail: formatTranslationTemplate(tx("缓存命中率 {rate}"), { rate: hitRate }) },
-    { label: tx("推理 Token"), value: summary.reasoning_output_tokens ?? 0, detail: tx("已计入输出 Token") },
-    { label: tx("请求数"), value: summary.request_count, detail: formatTranslationTemplate(tx("错误 {count} 次"), { count: count(summary.errors) }) },
-  ];
-  return <section className="global-usage-metrics global-usage-stats" aria-label={tx("用量概览")}>
-    {metrics.map((metric) => <div className="global-usage-metric" key={metric.label} role="group" aria-label={metric.label}>
-      <strong title={count(metric.value)}>{count(metric.value, true)}</strong>
-      <span>{metric.label}</span>
-      <small>{metric.detail}</small>
-    </div>)}
-  </section>;
 }
 
 function pointLabel(point: UsagePoint, report: UsageReport, compact: boolean) {
@@ -37,7 +20,7 @@ function pointLabel(point: UsagePoint, report: UsageReport, compact: boolean) {
 }
 
 function money(value: number) {
-  return new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(value);
+  return "$" + formatMoney(value);
 }
 
 function niceMax(value: number) {
@@ -68,25 +51,24 @@ export function UsageReportChart({ report }: { report: UsageReport }) {
   const totalCost = points.reduce((sum, point) => sum + (point.estimated_cost_usd ?? 0), 0);
   const totalTokens = points.reduce((sum, point) => sum + point.input_tokens + point.output_tokens, 0);
   const totalRequests = points.reduce((sum, point) => sum + point.request_count, 0);
-  return <section className="global-usage-chart" aria-label={tx("Token 用量趋势")}>
-    <header className="global-usage-chart-head">
-      <div>
-        <h2>{tx("Token 用量趋势")}</h2>
-        <p>{formatTranslationTemplate(tx("统计时区：{timezone}"), { timezone: report.timezone })}</p>
-      </div>
-      <div className="global-usage-chart-totals">
+  return <SummaryPanel
+    className="global-usage-chart"
+    aria-label={tx("Token 用量趋势")}
+    heading={tx("Token 用量趋势")}
+    description={formatTranslationTemplate(tx("统计时区：{timezone}"), { timezone: report.timezone })}
+    actions={<div className="global-usage-chart-totals">
         <span><small>{tx("Token 合计")}</small><b>{count(totalTokens, true)}</b></span>
         <span><small>{tx("调用次数")}</small><b>{count(totalRequests)}</b></span>
         <span><small>{tx("预估费用")}</small><b>{money(totalCost)}</b></span>
-      </div>
-    </header>
+      </div>}
+  >
     <div className="global-usage-legend">
       <span><i className="cached" />{tx("缓存输入")}</span>
       <span><i className="input" />{tx("未缓存输入")}</span>
       <span><i className="output" />{tx("输出")}</span>
       <span><i className="requests" />{tx("调用次数")}</span>
     </div>
-    {!hasRequests ? <div className="global-usage-chart-empty">{tx("此时间范围内暂无用量")}</div> : <>
+    {!hasRequests ? <EmptyState compact title={tx("此时间范围内暂无用量")} /> : <>
       <div className="global-usage-plot">
       <div className="global-usage-axis" aria-hidden="true">
         <em>Token</em>
@@ -112,11 +94,11 @@ export function UsageReportChart({ report }: { report: UsageReport }) {
                 <span><i className="cost" />{tx("预估费用")}<b>{money(point.estimated_cost_usd ?? 0)}</b></span>
               </div> : null}
               {showTotals || active ? <span className="global-usage-bar-total" aria-hidden="true" style={{ bottom: `calc(${total / tokenMax * 100}% + 4px)` }}>{count(total, true)}</span> : null}
-              <button type="button" className="global-usage-bar" aria-label={pointDescription(point, report)} aria-pressed={active} onFocus={() => setActiveDate(point.date)} onMouseEnter={() => setActiveDate(point.date)} onClick={() => setActiveDate(point.date)}>
+              <UnstyledButton type="button" className="global-usage-bar" aria-label={pointDescription(point, report)} aria-pressed={active} onFocus={() => setActiveDate(point.date)} onMouseEnter={() => setActiveDate(point.date)} onClick={() => setActiveDate(point.date)}>
                 <span className="global-usage-bar-output" aria-hidden="true" style={{ height: `${point.output_tokens / tokenMax * 100}%` }} />
                 <span className="global-usage-bar-input" aria-hidden="true" style={{ height: `${(point.input_tokens - cached) / tokenMax * 100}%` }} />
                 <span className="global-usage-bar-cached" aria-hidden="true" style={{ height: `${cached / tokenMax * 100}%` }} />
-              </button>
+              </UnstyledButton>
               <span className="global-usage-dot" aria-hidden="true" style={{ bottom: `${point.request_count / requestMax * 100}%` }} />
               <span className="global-usage-bar-label" aria-hidden="true">{index % labelInterval === 0 || index === points.length - 1 ? pointLabel(point, report, true) : ""}</span>
             </div>;
@@ -131,12 +113,12 @@ export function UsageReportChart({ report }: { report: UsageReport }) {
       <p className="global-usage-chart-selection" aria-live="polite">{activePoint ? pointDescription(activePoint, report) : tx("悬停或聚焦柱形可查看用量明细")}</p>
       <details open className="global-usage-chart-data">
         <summary>{tx("查看趋势数据")}</summary>
-        <div className="global-usage-chart-table"><table>
+        <DataTableFrame label={tx("查看数据表")} className="global-usage-chart-table"><table>
           <caption>{tx("Token 用量趋势")}</caption>
           <thead><tr><th scope="col">{tx("时间")}</th><th scope="col">{tx("输入 Token")}</th><th scope="col">{tx("缓存输入")}</th><th scope="col">{tx("输出 Token")}</th><th scope="col">{tx("总 Token")}</th><th scope="col">{tx("调用次数")}</th><th scope="col">{tx("预估费用")}</th></tr></thead>
           <tbody>{[...points].reverse().map((point) => <tr key={point.date}><th scope="row">{pointLabel(point, report, false)}</th><td>{count(point.input_tokens)}</td><td>{count(point.cached_input_tokens ?? 0)}</td><td>{count(point.output_tokens)}</td><td>{count(point.total_tokens)}</td><td>{count(point.request_count)}</td><td>{money(point.estimated_cost_usd ?? 0)}</td></tr>)}</tbody>
-        </table></div>
+        </table></DataTableFrame>
       </details>
     </>}
-  </section>;
+  </SummaryPanel>;
 }

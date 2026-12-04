@@ -79,14 +79,14 @@ test("team-wallet funding posts once and displays the immutable ledger", async (
   await page.getByRole("button", { name: "入账", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("textbox", { name: "团队名称", exact: true })).toHaveValue(team.name);
+  await expect(dialog.getByRole("textbox", { name: "客户团队名称", exact: true })).toHaveValue(team.name);
   await expect(dialog.getByRole("option", { name: "线下收款", exact: true })).toBeAttached();
   await expect(dialog.getByRole("option", { name: "授信入账", exact: true })).toBeAttached();
   expect(api.calls.filter(call => call.method === "POST" && call.path === `${walletPath}/credits`)).toHaveLength(0);
   await expect(dialog.getByRole("button", { name: "确认入账", exact: true })).toBeDisabled();
   await capture(page, testInfo, dialog, "team-wallet-funding", "团队钱包线下入账表单");
   await dialog.getByRole("textbox", { name: "入账金额（USD）", exact: true }).fill("25.50");
-  await dialog.getByRole("textbox", { name: "备注（必填，最多1000字）", exact: true }).fill("Synthetic offline receipt UI-001");
+  await dialog.getByRole("textbox", { name: "备注（最多1000字）", exact: true }).fill("Synthetic offline receipt UI-001");
   await dialog.getByRole("checkbox").check();
   let recorded: Record<string, unknown> | undefined;
   api.define("POST", `${walletPath}/credits`, (call: MockRequest) => {
@@ -130,7 +130,7 @@ test("team-wallet balance recovery enables a confirmed credit with zero balance"
   await page.getByRole("button", { name: "入账", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "入账金额（USD）", exact: true }).fill("1.00");
-  await dialog.getByRole("textbox", { name: "备注（必填，最多1000字）", exact: true }).fill("Synthetic recovered receipt");
+  await dialog.getByRole("textbox", { name: "备注（最多1000字）", exact: true }).fill("Synthetic recovered receipt");
   await expect(dialog.getByText("请等待余额成功加载后再确认入账", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "确认入账", exact: true })).toBeDisabled();
   recovered = true;
@@ -151,10 +151,10 @@ test("team-wallet uncertain response reconciles the original request after reope
   await page.getByRole("button", { name: "入账", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "入账金额（USD）", exact: true }).fill("1.00");
-  await dialog.getByRole("textbox", { name: "备注（必填，最多1000字）", exact: true }).fill("Synthetic uncertain receipt");
+  await dialog.getByRole("textbox", { name: "备注（最多1000字）", exact: true }).fill("Synthetic uncertain receipt");
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "确认入账", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("结果尚未确认");
+  await expect(dialog.getByRole("alert").filter({ hasText: "请求 ID" })).toContainText("结果尚未确认");
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   await page.getByRole("button", { name: "入账", exact: true }).click();
   dialog = page.getByRole("dialog");

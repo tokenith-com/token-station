@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, Button, Input } from "@/components/ui";
 import { Play } from "lucide-react";
 import { type FormEvent, type ReactNode } from "react";
 import { type PluginActionDescriptor, type PluginBackgroundJobDescriptor } from "../core/types";
@@ -96,11 +97,11 @@ function PluginInputRunner<TDescriptor extends PluginInputRunnerDescriptor>({
           onChange={(name, value) => onChange(descriptor, name, value)}
         />
       ))}
-      <button className="secondary-button plugin-action-button" disabled={draft.busy || Boolean(unsupported)} type="submit">
+      <Button variant="secondary" size="md" className="secondary-button plugin-action-button" disabled={draft.busy || Boolean(unsupported)} type="submit">
         <Play size={14} />
         <span>{draft.busy ? labels.submitting : labels.submit}</span>
-      </button>
-      {draft.error ? <p className="provider-quota-error">{draft.error}</p> : null}
+      </Button>
+      {draft.error ? <Alert compact>{draft.error}</Alert> : null}
       {draft.result ? <pre className="plugin-action-result">{draft.result}</pre> : null}
     </form>
   );
@@ -117,7 +118,7 @@ function PluginInputFieldView({
 }) {
   return (
     <label className="plugin-action-field">
-      <span>{field.name}{field.required ? " *" : ""}</span>
+      <span>{field.name}{field.required && <RequiredMark />}</span>
       {field.type === "boolean" ? (
         <input
           checked={Boolean(draft.values[field.name])}
@@ -125,7 +126,7 @@ function PluginInputFieldView({
           type="checkbox"
         />
       ) : (
-        <input
+        <Input size="md"
           onChange={(event) => onChange(field.name, event.currentTarget.value)}
           required={field.required}
           type={field.type === "number" || field.type === "integer" ? "number" : "text"}

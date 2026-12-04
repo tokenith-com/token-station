@@ -13,8 +13,8 @@ test("typesafe decision modality and input-only pricing can be configured", asyn
     return { json: { data: model } };
   });
   await page.goto("/models");
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
-  await page.getByRole("group", { name: "发布状态" }).getByRole("button", { name: "全部", exact: true }).click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
+  await page.getByRole("combobox", { name: "发布状态" }).selectOption("all");
   const row = page.getByRole("row").filter({ hasText: model.name });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "编辑", exact: true }).click();
@@ -22,9 +22,9 @@ test("typesafe decision modality and input-only pricing can be configured", asyn
   await dialog.getByRole("combobox", { name: "能力", exact: true }).selectOption({ label: "决策" });
   await expect(dialog.getByRole("combobox", { name: "能力", exact: true })).toHaveValue("decision");
   await dialog.getByRole("combobox", { name: "模型类型", exact: true }).selectOption("custom");
-  await dialog.getByLabel("系列", { exact: true }).fill("jev");
-  await dialog.getByLabel("能力标签，逗号分隔", { exact: true }).fill("systemone");
-  await dialog.getByLabel("显示名称", { exact: true }).fill("Jev Support Decisions");
+  await dialog.getByRole("textbox", { name: "系列", exact: true }).fill("jev");
+  await dialog.getByRole("textbox", { name: "能力标签，逗号分隔", exact: true }).fill("systemone");
+  await dialog.getByRole("textbox", { name: "显示名称", exact: true }).fill("Jev Support Decisions");
   await dialog.getByLabel(/^对外输入价 \$\/1M/).fill("0.042");
   await dialog.getByLabel("对外输出价 $/1M", { exact: true }).fill("0");
   await expect(dialog.getByLabel("对外输出价 $/1M", { exact: true })).toHaveValue("0");

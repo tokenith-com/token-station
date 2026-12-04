@@ -23,14 +23,15 @@ describe("PluginTemplateSettings", () => {
   it("shows only editable settings with human-readable labels", () => {
     render(<PluginTemplateSettings overrides={{}} pluginID="example.sim" registry={registry()} themeMode="light" />);
 
-    expect(screen.getByRole("tab", { name: "Example Light" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "主题方案" }).querySelector("option:checked")).toHaveTextContent("Example Light");
     expect(screen.getByText("品牌与强调")).toBeInTheDocument();
     expect(screen.getByText("主题色")).toBeInTheDocument();
     expect(screen.getByText("用于按钮、选中项和重点信息。")).toBeInTheDocument();
     expect(screen.queryByText("导航栏")).not.toBeInTheDocument();
     expect(screen.queryByText(/contribution_id/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Example Dark" }));
+    const theme = screen.getByRole("combobox", { name: "主题方案" });
+    fireEvent.change(theme, { target: { value: screen.getByRole<HTMLOptionElement>("option", { name: "Example Dark" }).value } });
     expect(screen.getByRole("textbox", { name: "主题色 当前值" })).toHaveValue("#60a5fa");
   });
 
@@ -58,6 +59,16 @@ describe("PluginTemplateSettings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "恢复默认" }));
     expect(onChange).toHaveBeenLastCalledWith(themeKey, {});
+  });
+
+  it("uses saved values that arrive after the theme is displayed", () => {
+    const themeKey = "example.sim:theme_tokens:light";
+    const props = { activeThemeKey: themeKey, pluginID: "example.sim", registry: registry() };
+    const { rerender } = render(<PluginTemplateSettings {...props} overrides={{}} />);
+    const accent = screen.getByRole("textbox", { name: "主题色 当前值" });
+
+    rerender(<PluginTemplateSettings {...props} overrides={{ [themeKey]: { accent: "#16a34a" } }} />);
+    expect(accent).toHaveValue("#16a34a");
   });
 
   it("renders ARIA labels from complete Japanese templates", () => {

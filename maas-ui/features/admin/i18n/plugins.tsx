@@ -1,5 +1,6 @@
 export const pluginTranslations: Record<"en" | "ja", Record<string, string>> = {
   en: {
+    "没有匹配的插件": "No matching plugins",
     "插件管理": "Plugin Management",
     "插件详情": "Plugin Details",
     "查看插件详情": "View plugin details",
@@ -506,6 +507,7 @@ export const pluginTranslations: Record<"en" | "ja", Record<string, string>> = {
     "舒适": "Comfortable",
   },
   ja: {
+    "没有匹配的插件": "一致するプラグインがありません",
     "插件管理": "プラグイン管理",
     "插件详情": "プラグイン詳細",
     "查看插件详情": "プラグイン詳細を表示",

@@ -53,7 +53,7 @@ it("restores master key issuance for a team leader", async () => {
   await browser.click(screen.getByRole("button", { name: "下一步" }));
   expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
   expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
-  await browser.type(screen.getByLabelText("Key 名称"), "New app key");
+  await browser.type(screen.getByLabelText(/^Key 名称\*?$/), "New app key");
   for (let step = 0; step < 3; step++) await browser.click(screen.getByRole("button", { name: "下一步" }));
   await browser.click(screen.getByRole("button", { name: "生成 Key" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "生成 Key" })).not.toBeInTheDocument());
@@ -74,7 +74,7 @@ it("gives a member the personal key list and a name-only create dialog", async (
   const dialog = await screen.findByRole("dialog", { name: "创建 API Key" });
   expect(within(dialog).getByPlaceholderText("请输入")).toBeInTheDocument();
   expect(within(dialog).queryByLabelText("归属项目")).not.toBeInTheDocument();
-  expect(within(dialog).queryByLabelText("Key 名称")).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/^Key 名称\*?$/)).not.toBeInTheDocument();
 });
 
 it("opens key access instructions and requires confirmation before rotation", async () => {
@@ -97,7 +97,7 @@ it("opens the project workspace and closes it when its save API fails", async ()
   await browser.click(await screen.findByRole("button", { name: "查看与配置" }));
   const workspace = screen.getByRole("dialog", { name: project.name });
   await browser.click(within(workspace).getByRole("button", { name: "编辑项目" }));
-  expect(within(workspace).getByLabelText("项目名称")).toHaveValue(project.name);
+  expect(within(workspace).getByLabelText(/^项目名称\*?$/)).toHaveValue(project.name);
   await browser.click(within(workspace).getByRole("button", { name: "保存更改" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(fetcher).toHaveBeenCalledWith(`${baseURL}/api/admin/projects/project`, expect.objectContaining({ method: "PATCH" }));

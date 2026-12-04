@@ -36,7 +36,7 @@ describe("PluginsView lifecycle controls", () => {
     expect(screen.getByText("回滚版本：1.0.0")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "回滚" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "更新" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "卸载" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "删除" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "启用" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "禁用" })).toBeInTheDocument();
   });
@@ -129,7 +129,7 @@ describe("PluginsView lifecycle controls", () => {
     expect(screen.queryByRole("button", { name: "回滚" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "禁用" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "更新" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "卸载" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "删除" })).not.toBeInTheDocument();
   });
 });
 
@@ -167,9 +167,6 @@ describe("PluginsView lifecycle state updates", () => {
     return data;
   }
 
-  function statusFilterCount(label: string) {
-    return screen.getByRole("button", { name: label }).querySelector("strong")?.textContent;
-  }
 
   function stubStateFetch(status: string) {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
@@ -205,15 +202,12 @@ describe("PluginsView lifecycle state updates", () => {
     const pending = await screen.findByRole("button", { name: "更新中" });
     expect(pending).toBeDisabled();
     expect(screen.getAllByText("已禁用").some((element) => element.matches(".pill"))).toBe(true);
-    expect(statusFilterCount("已禁用")).toBe("1");
-    expect(statusFilterCount("已启用")).toBe("0");
 
     await act(async () => {
       settle({ ok: true, status: "disabled" });
     });
 
     expect(screen.getByRole("button", { name: "启用" })).toBeInTheDocument();
-    expect(statusFilterCount("已禁用")).toBe("1");
   });
 
   it("rolls the row back to the server status when the state request fails", async () => {
@@ -230,16 +224,13 @@ describe("PluginsView lifecycle state updates", () => {
 
     expect(screen.getByRole("button", { name: "禁用" })).toBeEnabled();
     expect(screen.getAllByText("已启用").some((element) => element.matches(".pill"))).toBe(true);
-    expect(statusFilterCount("已启用")).toBe("1");
-    expect(statusFilterCount("已禁用")).toBe("0");
     expect(screen.getByText("plugin state update rejected")).toBeInTheDocument();
   });
 
-  it("reflects an accepted disable in the row and in the status filter counts", async () => {
+  it("reflects an accepted disable in the row and in the status filters", async () => {
     const fetchMock = stubStateFetch("disabled");
 
     render(<PluginsView api={api} data={dataWith(enabledPlugin())} />);
-    expect(statusFilterCount("已启用")).toBe("1");
     fireEvent.click(screen.getByRole("button", { name: "禁用" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -248,8 +239,10 @@ describe("PluginsView lifecycle state updates", () => {
     expect(init.method).toBe("PATCH");
     expect(await screen.findByRole("button", { name: "启用" })).toBeInTheDocument();
     expect(screen.getAllByText("已禁用").some((element) => element.matches(".pill"))).toBe(true);
-    expect(statusFilterCount("已禁用")).toBe("1");
-    expect(statusFilterCount("已启用")).toBe("0");
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "enabled" } });
+    expect(screen.queryByRole("button", { name: "启用" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "disabled" } });
+    expect(screen.getByRole("button", { name: "启用" })).toBeVisible();
   });
 
   it("keeps the lifecycle button busy until the reload settles", async () => {
@@ -281,7 +274,6 @@ describe("PluginsView lifecycle state updates", () => {
     rerender(<PluginsView api={api} data={dataWith(enabledPlugin())} onReload={onReload} />);
 
     expect(screen.getByRole("button", { name: "启用" })).toBeInTheDocument();
-    expect(statusFilterCount("已禁用")).toBe("1");
   });
 
   it("hands the row back to the server list once the reload reports the same status", async () => {
@@ -297,6 +289,5 @@ describe("PluginsView lifecycle state updates", () => {
 
     rerender(<PluginsView api={api} data={dataWith(enabledPlugin("enabled"))} onReload={onReload} />);
     expect(screen.getByRole("button", { name: "禁用" })).toBeInTheDocument();
-    expect(statusFilterCount("已启用")).toBe("1");
   });
 });

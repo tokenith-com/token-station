@@ -21,10 +21,10 @@ it("displays arbitrary parameters, zero and false without interpreting them as a
 it("switches response content and exposes real raw usage", () => {
   render(<RequestPayloadViewer payload={payload} />);
   fireEvent.click(screen.getByText("展开报文内容"));
-  fireEvent.click(screen.getByRole("tab", { name: "响应内容" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "response" } });
   fireEvent.click(screen.getByText("展开报文内容"));
   fireEvent.click(screen.getByRole("button", { name: "原始内容" }));
-  expect(screen.getByRole("tabpanel")).toHaveTextContent("Synthetic response");
+  expect(screen.getByRole("region", { name: /^响应内容$/ })).toHaveTextContent("Synthetic response");
   fireEvent.click(screen.getByText("查看原始 usage"));
   expect(screen.getByText("查看原始 usage").parentElement).toHaveTextContent('"prompt_tokens": 10');
 });
@@ -40,19 +40,19 @@ it("copies the saved body even while search filters the display and reports fail
 });
 it("labels historical uncaptured streams and malformed truncated text", () => {
   const view = render(<RequestPayloadViewer payload={{ ...payload, response_body: '{"stream":true,"captured":false}' }} />);
-  fireEvent.click(screen.getByRole("tab", { name: "响应内容" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "response" } });
   fireEvent.click(screen.getByText("展开报文内容"));
   expect(screen.getByText("此历史流仅保存状态摘要，未采集响应正文。")).toBeInTheDocument();
   view.rerender(<RequestPayloadViewer payload={{ ...payload, response_body: '{"broken": ... truncated', response_truncated: true }} />);
   expect(screen.getByText("内容已截断，仅展示已保存的部分。")).toBeInTheDocument();
-  expect(screen.getByRole("tabpanel")).toHaveTextContent("非完整 JSON");
+  expect(screen.getByRole("region", { name: /^响应内容$/ })).toHaveTextContent("非完整 JSON");
 });
 it("keeps request and response content collapsed until explicitly opened", () => {
   const view = render(<RequestPayloadViewer payload={payload} />);
   expect(view.container.querySelector(".diagnostic-content-disclosure")).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("展开报文内容"));
   expect(view.container.querySelector(".diagnostic-content-disclosure")).toHaveAttribute("open");
-  fireEvent.click(screen.getByRole("tab", { name: "响应内容" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "response" } });
   expect(view.container.querySelector(".diagnostic-content-disclosure")).not.toHaveAttribute("open");
 });
 
@@ -60,13 +60,13 @@ it("shows raw usage only in response content and removes it when returning to re
   render(<RequestPayloadViewer payload={payload} />);
   fireEvent.click(screen.getByText("展开报文内容"));
   expect(screen.queryByText("查看原始 usage")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "响应内容" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "response" } });
   fireEvent.click(screen.getByText("展开报文内容"));
   const usage = screen.getByText("查看原始 usage");
   expect(usage.parentElement).not.toHaveAttribute("open");
   fireEvent.click(usage);
   expect(usage.parentElement).toHaveTextContent('"prompt_tokens": 10');
-  fireEvent.click(screen.getByRole("tab", { name: "请求参数" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "request" } });
   expect(screen.queryByText("查看原始 usage")).not.toBeInTheDocument();
 });
 

@@ -18,7 +18,7 @@ describe("Jev model routing strategy", () => {
   it("selects Jev as a strategy and saves explicit model criteria", () => {
     const save = renderEditor();
     expect(screen.queryByLabelText("模型选择指令")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Jev 智能路由" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "模型路由策略" }), { target: { value: "jev" } });
     expect(screen.getByLabelText("模型选择指令")).toHaveValue(defaultJevInstructions);
     expect(screen.getByRole("button", { name: "应用策略" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("upstream-0 · p0 的适用条件"), { target: { value: "Simple extraction" } });
@@ -29,7 +29,7 @@ describe("Jev model routing strategy", () => {
   });
   it("loads a saved strategy and validates criteria, instructions, and confidence", () => {
     renderEditor({ ...model, metadata: { tokenhub_semantic_routing: JSON.stringify(policy) } }, routes.map(route => ({ ...route, strategy: "jev" })));
-    expect(screen.getByRole("tab", { name: "Jev 智能路由" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "模型路由策略" })).toHaveValue("jev");
     expect(screen.getByLabelText("默认模型")).toHaveValue("r1");
     for (const invalid of ["", "1.5", "-0.1"]) {
       fireEvent.change(screen.getByLabelText("最低置信度"), { target: { value: invalid } });
@@ -42,7 +42,7 @@ describe("Jev model routing strategy", () => {
   });
   it("keeps provider accounts grouped and restricts the default to selected candidates", () => {
     renderEditor(model, [...routes, { ...routes[0], id: "duplicate-account" }]);
-    fireEvent.click(screen.getByRole("tab", { name: "Jev 智能路由" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "模型路由策略" }), { target: { value: "jev" } });
     const panel = screen.getByRole("group", { name: "Jev 智能路由设置" });
     expect(within(panel).getAllByRole("checkbox")).toHaveLength(2);
     fireEvent.click(within(panel).getByRole("checkbox", { name: "upstream-0 · p0" }));
@@ -67,7 +67,7 @@ describe("Jev model routing strategy", () => {
   it("switches to another strategy and disables Jev even after an invalid edit", () => {
     const save = renderEditor({ ...model, metadata: { tokenhub_semantic_routing: JSON.stringify(policy) } }, routes.map(route => ({ ...route, strategy: "jev" })));
     fireEvent.change(screen.getByLabelText("最低置信度"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("tab", { name: "固定比例" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "模型路由策略" }), { target: { value: "priority_weighted" } });
     fireEvent.click(screen.getByRole("button", { name: "应用策略" }));
     expect(save.mock.calls[0][1]).toMatchObject({ strategy: "priority_weighted", semantic_routing: { mode: "off" } });
     expect(screen.queryByLabelText("模型选择指令")).not.toBeInTheDocument();

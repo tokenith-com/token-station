@@ -19,8 +19,8 @@ test("billing price preview and shadow publication are separate actions", async 
   await openBilling(page);
   await page.getByRole("tab", { name: "计费管理", exact: true }).click();
   const form = section(page, "精确计价与影子核对");
-  await form.getByLabel("计价对象").selectOption(model.name);
-  await form.getByLabel("价格依据", { exact: true }).fill("ui-fixture");
+  await form.getByRole("combobox", { name: "计价对象", exact: true }).selectOption(model.name);
+  await form.getByRole("textbox", { name: "价格依据", exact: true }).fill("ui-fixture");
   await form.getByLabel("普通输入", { exact: true }).fill("2");
   await form.getByLabel("缓存读取", { exact: true }).fill("0.5");
   await form.getByLabel("输出", { exact: true }).fill("6");
@@ -82,7 +82,7 @@ test("billing exact pricing layout stays usable on a phone", async ({ page }, te
   const form = section(page, "精确计价与影子核对");
   await form.getByRole("button", { name: "添加时段" }).click();
   const purpose = await form.getByLabel("价目用途").boundingBox();
-  const target = await form.getByLabel("计价对象").boundingBox();
+  const target = await form.getByRole("combobox", { name: "计价对象", exact: true }).boundingBox();
   expect(purpose && target, "identity fields render").toBeTruthy();
   expect(target!.y, "pricing fields stack into one column on a phone").toBeGreaterThan(purpose!.y + purpose!.height - 1);
   await expect(form.getByRole("checkbox", { name: "周一" })).toBeChecked();
@@ -100,8 +100,8 @@ test("billing invalid token counts fail before a request", async ({ page, api },
   await openBilling(page);
   await page.getByRole("tab", { name: "计费管理", exact: true }).click();
   const form = section(page, "精确计价与影子核对");
-  await form.getByLabel("计价对象").selectOption(model.name);
-  await form.getByLabel("价格依据", { exact: true }).fill("ui-fixture");
+  await form.getByRole("combobox", { name: "计价对象", exact: true }).selectOption(model.name);
+  await form.getByRole("textbox", { name: "价格依据", exact: true }).fill("ui-fixture");
   await form.getByLabel("总输入 Token", { exact: true }).fill("-1");
   await form.getByRole("button", { name: "预览费用" }).click();
   await expect(form.getByRole("alert")).toContainText("Token 数必须是非负安全整数");

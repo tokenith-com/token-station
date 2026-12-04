@@ -1,4 +1,5 @@
 import { test, expect, capture } from "./harness";
+import { consumerOperator } from "./fixtures/role-accounts";
 import { user } from "./fixtures/shell";
 
 test.use({ sessionUser: { ...user, role: "consumer" } });
@@ -65,6 +66,49 @@ test("merchant return displays a verified receipt and can start another recharge
   await page.getByRole("button", { name: "继续充值", exact: true }).click();
   await expect(page).not.toHaveURL(/payment_order/);
   await expect(page.getByRole("button", { name: "创建充值订单" })).toBeVisible();
+});
+
+test.describe("consumer order recovery", () => {
+  test.use({ sessionUser: consumerOperator });
+
+  test("recovers from a payment lookup timeout and starts a new checkout after expiry", async ({ page, api }) => {
+    const path = "/api/admin/recharge/orders";
+    const pending = { ...paid, order_no: "TS-expires-first", status: "pending", channel: "wechat" };
+    let checkoutCount = 0;
+    let expired = false;
+    api.define("POST", path, ({ body }) => {
+      expect(body).toEqual({ plan_id: "ten", channel: "wechat" });
+      return { status: 201, json: ++checkoutCount === 1 ? pending : { ...pending, order_no: "TS-replacement" } };
+    });
+    api.define("GET", `${path}/${pending.order_no}`, () => expired
+      ? { json: { ...pending, status: "closed" } }
+      : { status: 504, json: { error: { message: "Payment lookup timed out" } } });
+    await page.goto("/balance-recharge/");
+    const checkout = page.getByRole("button", { name: "创建充值订单", exact: true });
+    const createOrder = async () => {
+      const submitting = page.waitForRequest(request => new URL(request.url()).pathname === path && request.method() === "POST");
+      await checkout.click();
+      return (await (await submitting).allHeaders())["idempotency-key"];
+    };
+    const originalKey = await createOrder();
+    expect(originalKey).toBeTruthy();
+    const result = page.locator(".payment-result");
+    await expect(result.getByRole("status")).toHaveText("待支付");
+    const refresh = result.getByRole("button", { name: "刷新订单状态", exact: true });
+    await refresh.click();
+    const timeout = page.getByRole("alert").filter({ hasText: "Payment lookup timed out (HTTP 504)" });
+    await expect(timeout).toBeVisible();
+    await expect(result).toContainText(pending.order_no);
+    expired = true;
+    await refresh.click();
+    await expect(result.getByRole("status")).toHaveText("订单已关闭");
+    await expect(timeout).toHaveCount(0);
+    await result.getByRole("button", { name: "继续充值", exact: true }).click();
+    const replacementKey = await createOrder();
+    expect(replacementKey).toBeTruthy();
+    expect(replacementKey).not.toBe(originalKey);
+    await expect(result).toContainText("TS-replacement");
+  });
 });
 
 test("recharge history pages and custom amount stays inside the form", async ({ page, api }, info) => {

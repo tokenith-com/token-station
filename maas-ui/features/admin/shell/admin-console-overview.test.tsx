@@ -7,12 +7,9 @@ import type { AdminUser, RequestLog } from "../core/types";
 import { emptySummary } from "../domain/catalog";
 import { AdminConsole } from "./admin-console";
 
-const navigation = vi.hoisted(() => ({ pathname: "/overview", push: vi.fn(), replace: vi.fn() }));
-
 vi.mock("next/navigation", () => ({
-  usePathname: () => navigation.pathname,
-  useSearchParams: () => new URLSearchParams(),
-  useRouter: () => navigation,
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const baseURL = "https://backend.example";
@@ -31,9 +28,7 @@ const logs: RequestLog[] = Array.from({ length: 20 }, (_, index) => ({
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  navigation.pathname = "/overview";
-  navigation.push.mockImplementation((path: string) => { navigation.pathname = path; });
-  navigation.replace.mockImplementation((path: string) => { navigation.pathname = path; });
+  window.history.replaceState(null, "", "/overview/");
   vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal("ResizeObserver", class {
     observe() {}
@@ -47,7 +42,7 @@ it.each([
   ["team_leader", "/overview"],
   ["user", "/overview"],
 ])("mounts one API key dialog for %s on %s", async (role, pathname) => {
-  navigation.pathname = pathname;
+  window.history.replaceState(null, "", pathname);
   const user: AdminUser = { id: role, username: role, name: "Dialog User", email: "dialog@example.com", role, status: "active" };
   saveSession({ baseURL, token: "dialog-token", user, expiresAt: "2099-01-01T00:00:00Z" });
   vi.stubGlobal("fetch", vi.fn().mockImplementation(async (path: string) => {
@@ -61,6 +56,7 @@ it.each([
   } })));
   expect(screen.getAllByRole("dialog", { name: "使用 API Key" })).toHaveLength(1);
   expect(screen.getAllByLabelText("接入地址（Base URL）")).toHaveLength(1);
+  if (role === "admin") fireEvent.click(screen.getByText("请求示例（cURL）"));
   await userEvent.setup().type(screen.getByLabelText("模型 ID"), "test-model");
   expect(screen.getByLabelText("模型 ID")).toHaveValue("test-model");
   fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
@@ -69,21 +65,22 @@ it.each([
   expect(screen.getAllByRole("dialog", { name: "使用 API Key" })).toHaveLength(1);
   expect(screen.getByLabelText("完整 Key")).toHaveValue("sk_synthetic_dialog_key_for_regression_only");
   if (role === "admin" && pathname === "/overview") {
-    navigation.pathname = "/models";
+    const administratorContent = document.querySelector(".source-admin-content");
+    window.history.pushState(null, "", "/models/");
     page.rerender(<StrictMode><AdminConsole defaultBaseURL={baseURL} /></StrictMode>);
-    await waitFor(() => expect(document.querySelector(".source-admin-content")).not.toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector(".source-admin-content")).toHaveClass("view-models"));
+    expect(document.querySelector(".source-admin-content")).toBe(administratorContent);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   }
 });
 
 function requestMetric(role: string) {
   if (role === "admin") {
-    // The admin overview uses the source console metric cards.
-    const label = screen.getByText("累计请求", { selector: ".metric-label" });
-    return label.closest("article")!.querySelector(".metric-value");
+    const summary = screen.getByRole("group", { name: "请求数" });
+    return summary.querySelector(".ui-metric-value");
   }
-  const label = screen.getByText("请求量", { selector: ".dashboard-kpi-label" });
-  return label.closest("article")!.querySelector(".dashboard-kpi-value");
+  const label = screen.getByText("请求量", { selector: ".ui-metric-label" });
+  return label.closest("article")!.querySelector(".ui-metric-value");
 }
 
 it.each(["admin", "team_leader", "user"])("loads %s overview on first mount and refresh without visiting request logs", async role => {
@@ -115,7 +112,8 @@ it.each(["admin", "team_leader", "user"])("loads %s overview on first mount and 
   });
   vi.stubGlobal("fetch", fetcher);
 
-  const mount = () => render(<StrictMode><AdminConsole defaultBaseURL={baseURL} /></StrictMode>);
+  const console = <StrictMode><AdminConsole defaultBaseURL={baseURL} /></StrictMode>;
+  const mount = () => render(console);
   const firstPage = mount();
   await waitFor(() => expect(requestMetric(role)).toHaveTextContent("134"));
   expect(screen.queryByText("连接失败")).not.toBeInTheDocument();
@@ -123,10 +121,10 @@ it.each(["admin", "team_leader", "user"])("loads %s overview on first mount and 
     expect(screen.getByText("Overview ranking key (sk_test...1234)")).toBeInTheDocument();
     expect(screen.queryByText("key_ranked")).not.toBeInTheDocument();
   }
-  if (role !== "admin") expect(screen.getByText("100", { selector: ".dashboard-kpi-value" })).toHaveTextContent("100ms");
+  if (role !== "admin") expect(screen.getByText("100 ms", { selector: ".ui-metric-value" })).toBeVisible();
   firstPage.unmount();
 
-  mount();
+  const nextPage = mount();
   await waitFor(() => expect(requestMetric(role)).toHaveTextContent("134"));
   if (role !== "admin") {
     expect(screen.getByText("Overview ranking key (sk_test...1234)")).toBeInTheDocument();
@@ -139,8 +137,8 @@ it.each(["admin", "team_leader", "user"])("loads %s overview on first mount and 
 
   if (role === "admin") {
     expect(screen.getByRole("navigation", { name: "当前位置" })).toHaveTextContent("平台总览");
-    expect(screen.getAllByText("全部历史（不受趋势时间范围影响）")).toHaveLength(3);
-    await userEvent.setup().click(screen.getByRole("button", { name: /^30 天$/ }));
+    expect(screen.getByRole("region", { name: "用量概览" })).toHaveTextContent("全部历史（不受趋势时间范围影响）");
+    await userEvent.setup().selectOptions(screen.getByRole("combobox", { name: "趋势时间范围" }), "30d");
     expect(requestMetric(role)).toHaveTextContent("134");
     expect(fetcher.mock.calls.some(([path]) => new URL(path).pathname === "/api/admin/overview")).toBe(true);
     return;
@@ -148,8 +146,11 @@ it.each(["admin", "team_leader", "user"])("loads %s overview on first mount and 
   expect(fetcher.mock.calls.some(([path]) => new URL(path).pathname === "/api/admin/usage/report" && new URL(path).searchParams.get("range") === "all")).toBe(false);
   const browserUser = userEvent.setup();
   await browserUser.click(screen.getByRole("button", { name: "请求日志" }));
-  await waitFor(() => expect(navigation.pathname).toBe("/audit"));
+  expect(window.location.pathname).toBe("/audit/");
+  nextPage.rerender(<StrictMode><AdminConsole defaultBaseURL={baseURL} /></StrictMode>);
   await browserUser.click(screen.getByRole("button", { name: role === "team_leader" ? "团队总览" : "总览" }));
+  expect(window.location.pathname).toBe("/overview/");
+  nextPage.rerender(<StrictMode><AdminConsole defaultBaseURL={baseURL} /></StrictMode>);
   await waitFor(() => expect(requestMetric(role)).toHaveTextContent("134"));
-  expect(screen.getByText("100", { selector: ".dashboard-kpi-value" })).toHaveTextContent("100ms");
+  expect(screen.getByText("100 ms", { selector: ".ui-metric-value" })).toBeVisible();
 });

@@ -69,7 +69,7 @@ describe("Account provider creation retries", () => {
     await user.click(screen.getByText("高级连接设置"));
     expect(screen.getByLabelText("Provider ID")).toHaveValue(explicitID || "prv_generated");
     expect(screen.getByLabelText("Provider ID")).toHaveAttribute("readonly");
-    fireEvent.change(screen.getByLabelText("通道名称"), { target: { value: "Corrected Account Provider" } });
+    fireEvent.change(screen.getByLabelText(/^通道名称\*?$/), { target: { value: "Corrected Account Provider" } });
     fireEvent.change(screen.getByLabelText(/^账号资源名称/), { target: { value: "Corrected Account Resource" } });
     await submitAccount(user);
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());

@@ -1,0 +1,15 @@
+{
+  "cssFiles": [
+    "app/styles/audit-playground.css",
+    "app/styles/auth-login.css",
+    "app/styles/base-shell.css",
+    "app/styles/billing-wallet.css",
+    "app/styles/keys-accounts.css",
+    "app/styles/models-routes.css",
+    "app/styles/overview-usage.css",
+    "app/styles/plugins-settings.css",
+    "app/styles/providers.css",
+    "app/styles/tokens.css"
+  ],
+  "violations": {}
+}

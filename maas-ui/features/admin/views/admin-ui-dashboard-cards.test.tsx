@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { type AdminUIContribution } from "../core/types";
@@ -91,12 +89,13 @@ describe("AdminUIDashboardCards", () => {
     render(<AdminUIDashboardCards data={data} />);
 
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Requests", "Cost"]);
-    expect(screen.getByRole("heading", { name: "Requests" }).closest("article")).toHaveAttribute("data-dashboard-region", "main");
-    expect(screen.getByRole("heading", { name: "Requests" }).closest("article")).toHaveAttribute("data-dashboard-size", "wide");
-    expect(screen.getByRole("heading", { name: "Cost" }).closest("article")).toHaveAttribute("data-dashboard-region", "side");
-    expect(pluginStyles()).toContain(".overview-plugin-cards[data-dashboard-composition]");
-    expect(pluginStyles()).toContain('.admin-ui-dashboard-card[data-dashboard-size="wide"]');
-    expect(pluginStyles()).toContain('.admin-ui-dashboard-card[data-dashboard-region="side"]');
+    const requests = screen.getByRole("heading", { name: "Requests" }).closest("article");
+    const cost = screen.getByRole("heading", { name: "Cost" }).closest("article");
+    expect(requests).toHaveAttribute("data-dashboard-region", "main");
+    expect(requests).toHaveAttribute("data-dashboard-size", "wide");
+    expect(requests).toHaveAttribute("data-wide", "true");
+    expect(cost).toHaveAttribute("data-dashboard-region", "side");
+    expect(cost).toHaveAttribute("data-align-start", "true");
   });
 
   it("ignores unknown card ids in dashboard composition metadata", () => {
@@ -169,8 +168,4 @@ function dashboardCard(id: string, title: string, value: number): AdminUIContrib
       fields: [{ name: id, type: "metric", label: title, value }],
     },
   };
-}
-
-function pluginStyles() {
-  return readFileSync(resolve("app/styles/redesign/plugins.css"), "utf8");
 }

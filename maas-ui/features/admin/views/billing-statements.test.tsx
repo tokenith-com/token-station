@@ -10,20 +10,27 @@ beforeEach(() => { setActiveLanguage("zh-CN"); window.localStorage.clear(); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", originalShowModal); else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"); });
 describe("BillingStatements", () => {
   it("invalidates a preview when filters change", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: "project", name: "Example" }] }))).mockImplementationOnce((_url, options) => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ id: "project", name: "Example" }] }))).mockResolvedValueOnce(Response.json({ data: [{ name: "Customer" }, { name: "Another customer" }] })).mockImplementationOnce((_url, options) => {
       const query = JSON.parse(options.body);
       return Promise.resolve(new Response(JSON.stringify({ query, generated_at: "2020-02-02T00:00:00Z", from: "2020-01-01T00:00:00Z", to: "2020-02-01T00:00:00Z", time_basis: "request_admission", rows: [], totals: {}, unknown_count: 0, incomplete_count: 0, estimated_margin_usd: null })));
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<BillingStatements api={api} />);
-    await screen.findByRole("checkbox", { name: /Example/ });
+    fireEvent.click(screen.getByRole("combobox", { name: "搜索项目" }));
+    await screen.findByRole("option", { name: /Example/ });
     expect(screen.queryByRole("button", { name: "导出当前预览 CSV" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("客户名称"), { target: { value: "Customer" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Example/ }));
-    fireEvent.submit(screen.getByRole("button", { name: "预览对账单" }).closest("form")!);
+    fireEvent.click(screen.getByRole("option", { name: /Example/ }));
+    const customer = screen.getByRole("combobox", { name: "客户名称" });
+    fireEvent.change(customer, { target: { value: "Customer" } });
+    fireEvent.click(await screen.findByRole("option", { name: /^Customer$/ }));
+    fireEvent.change(screen.getByLabelText(/^开始日期\*?$/), { target: { value: "2026-02-28" } });
+    fireEvent.change(screen.getByLabelText(/^结束日期\*?$/), { target: { value: "2026-02-28" } });
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "预览对账单" }).form!);
     await screen.findByRole("button", { name: "导出当前预览 CSV" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    fireEvent.change(screen.getByLabelText("客户名称"), { target: { value: "Another customer" } });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({ from: "2026-02-28", to: "2026-03-01", customer: "Customer" });
+    fireEvent.change(customer, { target: { value: "Another customer" } });
+    fireEvent.click(screen.getByRole("option", { name: /^Another customer$/ }));
     expect(screen.queryByRole("button", { name: "导出当前预览 CSV" })).not.toBeInTheDocument();
   });
   it("reports project-loading failures", async () => {
@@ -40,7 +47,7 @@ describe("BillingStatements", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "preview unavailable" } }), { status: 500 })));
     render(<ModalErrorProvider onClose={close}><BillingStatements api={api} side="provider" onClose={close} /></ModalErrorProvider>);
     await waitFor(() => expect(screen.getByRole("button", { name: "预览对账单" })).toBeEnabled());
-    fireEvent.submit(screen.getByRole("button", { name: "预览对账单" }).closest("form")!);
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "预览对账单" }).form!);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("preview unavailable"));
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "预览对账单" })).toBeEnabled();
@@ -59,7 +66,7 @@ describe("BillingStatements", () => {
     ];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }))).mockImplementationOnce((_url, options) => Promise.resolve(new Response(JSON.stringify({ query: JSON.parse(options.body), generated_at: "2020-02-02T00:00:00Z", from: "2020-01-01T00:00:00Z", to: "2020-02-01T00:00:00Z", time_basis: "upstream_attempt_start", rows, totals: {}, unknown_count: 0, incomplete_count: 0, estimated_margin_usd: null })))));
     render(<BillingStatements api={api} side="provider" />);
-    fireEvent.submit(screen.getByRole("button", { name: preview }).closest("form")!);
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: preview }).form!);
     expect(await screen.findByText(`${label}: 12.5`, { exact: true })).toBeInTheDocument();
     expect(screen.getByText(`${label}: 0`, { exact: true })).toBeInTheDocument();
     expect(screen.getByText(`${label}: 12.5 × ${currency}0.02 = ${currency}0.25`, { exact: true })).toBeInTheDocument();
@@ -77,7 +84,7 @@ describe("BillingStatements", () => {
     render(<BillingStatements api={api} side="provider" />);
     fireEvent.change(screen.getByLabelText("对账单币种"), { target: { value: "JPY" } });
     fireEvent.change(screen.getByLabelText("手动汇率：1 USD 兑目标币种"), { target: { value: "7.25" } });
-    fireEvent.submit(screen.getByRole("button", { name: "预览对账单" }).closest("form")!);
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "预览对账单" }).form!);
     expect(await screen.findByText("换算金额：JP¥1.8125", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("换算金额：JP¥0.00", { exact: true })).toBeInTheDocument();
     expect(screen.getByText("音频秒数: 12.5 × US$0.02 = US$0.25", { exact: true })).toBeInTheDocument();
@@ -94,7 +101,7 @@ it("portal preview does not submit the parent provider form", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }))).mockResolvedValueOnce(new Response(JSON.stringify({ query: { side: "provider", customer: "", timezone: "UTC" }, generated_at: "2020-02-02T00:00:00Z", from: "2020-01-01T00:00:00Z", to: "2020-02-01T00:00:00Z", time_basis: "upstream_attempt_start", rows: [], totals: {}, unknown_count: 0, incomplete_count: 0, estimated_margin_usd: null }))));
   render(<form onSubmit={parentSubmit}><StatementLauncher api={api} side="provider" /></form>);
   fireEvent.click(screen.getByRole("button", { name: "上游费用对账单" }));
-  fireEvent.submit(screen.getByRole("button", { name: "预览对账单" }).closest("form")!);
+  fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "预览对账单" }).form!);
   await screen.findByRole("button", { name: "导出当前预览 CSV" });
   expect(parentSubmit).not.toHaveBeenCalled();
 });

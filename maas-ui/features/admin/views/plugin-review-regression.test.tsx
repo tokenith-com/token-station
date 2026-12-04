@@ -41,7 +41,7 @@ describe("Plugin review regressions", () => {
 
   it("classifies channel-index provider categories without descriptor kinds", () => {
     const { container } = render(<PluginsView api={api} data={marketplaceData()} />);
-    fireEvent.click(screen.getByRole("tab", { name: "浏览插件" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "插件管理模块" }), { target: { value: "install" } });
     const row = container.querySelector('[data-plugin-id="tokenhub.openai-codex"]') ?? screen.getByText("Codex Marketplace").closest("article");
     expect(row).toBeTruthy();
     expect(within(row as HTMLElement).getByText("Provider 集成")).toBeVisible();

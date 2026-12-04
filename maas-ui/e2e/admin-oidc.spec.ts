@@ -77,7 +77,8 @@ test("OIDC provider errors remain visible and users can retry sign-in", async ({
     await page.goto("/overview/");
     await openLogin(page);
     await page.getByRole("link", { name: "使用 E2E Retry Login 登录" }).click();
-    await expect(page.locator(".login-error")).toHaveText("OAuth 登录失败（provider_error），请重试或联系管理员。");
+    const alert = page.getByRole("region", { name: "TokenStation", exact: true }).getByRole("alert");
+    await expect(alert).toHaveText("OAuth 登录失败（provider_error），请重试或联系管理员。");
     await expect(page).toHaveURL(/\/overview\/?$/);
     expect(await page.evaluate(() => window.sessionStorage.getItem("tokenhub.admin.session.b"))).toBeNull();
 
@@ -104,7 +105,8 @@ for (const scenario of [
       if (/\/api\/admin\/auth\/oauth\/(?:callback|exchange)/.test(request.url())) authenticationRequests.push(request.url());
     });
     await page.goto(`/overview/${scenario.suffix}`);
-    await expect(page.locator(".login-error")).toHaveText("OAuth 登录失败");
+    const alert = page.getByRole("region", { name: "TokenStation", exact: true }).getByRole("alert");
+    await expect(alert).toHaveText("OAuth 登录失败");
     await expect(page).toHaveURL(/\/overview\/?$/);
     expect(await page.evaluate(() => window.sessionStorage.getItem("tokenhub.admin.session.b"))).toBeNull();
     expect(authenticationRequests).toEqual([]);

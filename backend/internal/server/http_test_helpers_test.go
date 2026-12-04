@@ -18,10 +18,7 @@ import (
 
 func newTestServer(t testing.TB) http.Handler {
 	t.Helper()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	return newManagedTestServer(t, store).Handler()
 }
 

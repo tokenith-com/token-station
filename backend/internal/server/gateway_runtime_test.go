@@ -9,10 +9,7 @@ import (
 )
 
 func TestMonitorRunUpdatesResourceAndCreatesAlert(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	monitor := store.CreateResource("monitors", AdminResource{
 		Name:   "Mock resource monitor",
 		Status: StatusActive,
@@ -56,10 +53,7 @@ func TestMonitorRunUpdatesResourceAndCreatesAlert(t *testing.T) {
 }
 
 func TestMonitorRunInfersLegacyModelMonitor(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	monitor := store.CreateResource("monitors", AdminResource{
 		Name:   "Legacy model monitor",
 		Status: StatusActive,
@@ -77,10 +71,7 @@ func TestMonitorRunInfersLegacyModelMonitor(t *testing.T) {
 }
 
 func TestDefaultMonitorsAreAutoDiscovered(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	provider := store.AddProvider(Provider{
 		ID:       "prv_health_default",
 		Name:     "Health Default Provider",

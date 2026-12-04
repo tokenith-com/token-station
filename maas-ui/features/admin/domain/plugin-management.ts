@@ -4,7 +4,7 @@ export type PluginManagerTabKey = "installed" | "install";
 
 export type PluginExtensionCategoryKey = "provider" | "chain" | "ui" | "jobs";
 
-export type PluginStatusFilterKey = "all" | "enabled" | "disabled" | "setup" | "updates";
+export type PluginStatusFilterKey = "managed" | "adapters" | "all" | "enabled" | "disabled" | "updates";
 
 export const defaultPluginMarketplaceWebsiteURL = "";
 
@@ -21,10 +21,11 @@ export const pluginExtensionCategories: Array<{ key: PluginExtensionCategoryKey;
 ];
 
 export const pluginStatusFilters: Array<{ key: PluginStatusFilterKey; label: string }> = [
+  { key: "managed", label: "已部署与系统插件" },
+  { key: "adapters", label: "内置适配器（未配置）" },
   { key: "all", label: "全部插件" },
   { key: "enabled", label: "已启用" },
   { key: "disabled", label: "已禁用" },
-  { key: "setup", label: "待配置" },
   { key: "updates", label: "可更新" },
 ];
 

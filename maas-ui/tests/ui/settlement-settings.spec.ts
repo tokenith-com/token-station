@@ -1,4 +1,5 @@
 import { test, expect, capture } from "./harness";
+import { inspectUI } from "./ui-inspection";
 import type { TeamWalletExchangeRate } from "../../features/admin/core/usage-report-types";
 
 const ratePath = "/api/admin/team-wallet/exchange-rate";
@@ -35,6 +36,8 @@ test.describe("settlement-settings configuration", () => {
       await expect(input).toHaveValue("");
       await expect(save).toBeDisabled();
       await expect(panel.getByText("汇率未配置", { exact: true })).toBeVisible();
+      await expect(panel.locator('[data-ui="summary-panel"]')).toHaveCount(3);
+      await inspectUI(panel);
       expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       const rules = panel.locator(".settlement-rules-body");
       const note = await rules.getByRole("note").boundingBox();

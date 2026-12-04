@@ -28,7 +28,7 @@ test("super admin credits a team wallet once and reads its exact USD ledger", as
   await expect(submit).toBeDisabled();
   await dialog.getByRole("textbox", { name: "入账金额（USD）", exact: true }).fill("25.50");
   await expect(submit).toBeDisabled();
-  await dialog.getByRole("textbox", { name: "备注（必填，最多1000字）", exact: true }).fill("Synthetic E2E offline receipt");
+  await dialog.getByRole("textbox", { name: "备注（最多1000字）", exact: true }).fill("Synthetic E2E offline receipt");
   await expect(submit).toBeDisabled();
   await dialog.getByRole("checkbox").check();
   await expect(submit).toBeEnabled();

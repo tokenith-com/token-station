@@ -12,10 +12,7 @@ import (
 )
 
 func TestAdminCreatesAPIKeyUnderDefaultProject(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	resp := doJSON(t, app, http.MethodPost, "/api/admin/projects/"+defaultProjectID+"/keys", map[string]any{
@@ -49,10 +46,7 @@ func TestAdminCreatesAPIKeyUnderDefaultProject(t *testing.T) {
 }
 
 func TestAdminCanClearAllAPIKeyLimits(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	_, _, err := store.CreateAPIKey(defaultProjectID, APIKey{
 		ID:   "key_clear_limits",
 		Name: "Clear Limits",
@@ -101,10 +95,7 @@ func TestAdminCanClearAllAPIKeyLimits(t *testing.T) {
 }
 
 func TestAdminCanClearAllAPIKeyLimitsAfterApproval(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	key, _, err := store.CreateAPIKey(defaultProjectID, APIKey{
 		Name:   "Clear Limits After Approval",
 		Limits: QuotaLimits{DailyRequests: 1000},
@@ -146,10 +137,7 @@ func TestAdminCanClearAllAPIKeyLimitsAfterApproval(t *testing.T) {
 }
 
 func TestUserCreatesPersonalAPIKeyWithoutProjectMembership(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	user, err := store.CreateAdminUser(AdminUser{
 		Username: "personal-key-user",
 		Name:     "Personal Key User",
@@ -247,8 +235,8 @@ func TestUserCanReadRoutedAdminModels(t *testing.T) {
 		t.Fatalf("expected only active routed models: %s", models.Body)
 	}
 	overview := doJSON(t, app, http.MethodGet, "/api/admin/overview", nil, payload.Token)
-	if overview.Code != http.StatusOK || !strings.Contains(overview.Body, `"name":"gpt-4.1-mini"`) {
-		t.Fatalf("expected overview to include accessible models, got %d: %s", overview.Code, overview.Body)
+	if overview.Code != http.StatusOK || !strings.Contains(overview.Body, `"active_model_count":1`) || strings.Contains(overview.Body, `"models":`) {
+		t.Fatalf("expected overview to count accessible models without details, got %d: %s", overview.Code, overview.Body)
 	}
 	create := doJSON(t, app, http.MethodPost, "/api/admin/models", map[string]any{
 		"name":   "viewer-created-model",
@@ -422,10 +410,7 @@ func TestSeedRoleConfigsCanonicalizesLegacyConsumer(t *testing.T) {
 }
 
 func TestAdminImportsUsersFromExistingSystemCSV(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	messages := configureTestSMTPChannel(t, store)
 	app := newManagedTestServer(t, store).Handler()
 
@@ -486,10 +471,7 @@ func TestBootstrapUsesConfiguredAdminPassword(t *testing.T) {
 }
 
 func TestAdminImportsUsersFromHeaderlessCSV(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	store.CreateResource("teams", AdminResource{ID: "team_UK8jwEcIIoFmNVmJ", Name: "Imported Team", Status: StatusActive})
 	messages := configureTestSMTPChannel(t, store)
 	app := newManagedTestServer(t, store).Handler()
@@ -824,10 +806,7 @@ func TestAdminProjectCreateRequiresExistingActivePrimaryTeam(t *testing.T) {
 }
 
 func TestAPIKeyGenerationUsesSystemSettings(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	store.CreateResource("settings", AdminResource{
 		ID:          "cfg_gateway",
 		Name:        "Gateway Base Settings",

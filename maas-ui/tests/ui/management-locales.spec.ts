@@ -68,25 +68,28 @@ for (const locale of locales) {
     await expect(connected).toContainText(locale.connected);
     await expect(connected).toBeEnabled();
     await capture(page, info, editor, `management-picker-${locale.language}`, "多语言：供应商品牌入口", "viewport");
-    const categories = editor.getByRole("group", { name: locale.categories, exact: true });
-    await expect(categories.getByRole("button", { name: new RegExp(`^${locale.all}`) })).toHaveAttribute("aria-pressed", "true");
-    await expect(categories.getByRole("button", { name: new RegExp(`^${locale.aggregators}`) })).toBeVisible();
-    await expect(categories.getByRole("button", { name: new RegExp(`^${locale.local}`) })).toBeVisible();
-    await categories.getByRole("button", { name: new RegExp(`^${locale.accounts}`) }).click();
+    const categories = editor.getByRole("combobox", { name: locale.categories, exact: true });
+    await expect(categories).toHaveValue("all");
+    for (const label of [locale.all, locale.aggregators, locale.local, locale.accounts, locale.apis]) {
+      await expect(categories.getByRole("option", { name: new RegExp(`^${label}`) })).toBeAttached();
+    }
+    await categories.selectOption("account");
     await expect(editor.getByRole("button", { name: /UI Locale Subscription/ })).toBeVisible();
     await expect(connected).toHaveCount(0);
     const search = editor.getByPlaceholder(locale.search, { exact: true });
     await search.fill("UI Locale");
-    await categories.getByRole("button", { name: new RegExp(`^${locale.apis}`) }).click();
+    await categories.selectOption("provider");
     await expect(search).toHaveValue("UI Locale");
-    await expect(categories.getByRole("button", { name: new RegExp(`^${locale.apis}`) })).toHaveAttribute("aria-pressed", "true");
+    await expect(categories).toHaveValue("provider");
     await expect(connected).toBeVisible();
     await expect(editor.getByRole("button", { name: /UI Locale Subscription/ })).toHaveCount(0);
     await expect(editor.getByRole("button", { name: new RegExp(locale.custom) })).toBeEnabled();
-    expect(await categories.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(categories).toHaveCSS("height", "32px");
+    await expect(categories).toBeInViewport({ ratio: 1 });
+    expect(await categories.evaluate(element => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
     await capture(page, info, editor, `management-picker-filtered-${locale.language}`, "多语言：供应商分类与搜索组合筛选", "viewport");
     await connected.click();
-    await expect(editor.getByLabel("API Key", { exact: true })).toBeVisible();
+    await expect(editor.getByLabel(/^API Key\*?$/)).toBeVisible();
     await expect(editor.getByRole("switch")).toHaveCount(1);
     await expect(editor.getByText(locale.advanced, { exact: true })).toBeVisible();
     await expect(editor.locator("details.provider-onboarding-advanced")).not.toHaveAttribute("open", "");
@@ -95,7 +98,7 @@ for (const locale of locales) {
     await editor.getByTitle(locale.close, { exact: true }).click();
 
     await openLocalizedPage(page, "/models", locale);
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
     const models = page.locator(".model-directory-table");
     await expect(models.getByRole("columnheader")).toHaveCount(6);
     await expect(models.getByRole("columnheader", { name: locale.price, exact: true })).toHaveCount(1);
@@ -126,8 +129,9 @@ for (const locale of locales) {
     await routes.getByRole("button", { name: locale.configure, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: locale.routeDialog, exact: true });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("tab")).toHaveCount(7);
-    await expect(dialog.getByRole("tab", { name: locale.fixedRatio, exact: true })).toHaveAttribute("aria-selected", "true");
+    const strategy = dialog.locator(".model-route-policy select").filter({ has: page.getByRole("option", { name: locale.fixedRatio, exact: true }) });
+    await expect(strategy.getByRole("option")).toHaveCount(7);
+    await expect(strategy).toHaveValue("priority_weighted");
     await capture(page, info, dialog, `management-route-editor-${locale.language}`, "多语言：路由编辑与全部策略", "viewport");
   });
 }

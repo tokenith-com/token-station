@@ -93,6 +93,7 @@ services:
         NEXT_PUBLIC_TOKENHUB_API_BASE_URL: ${NEXT_PUBLIC_TOKENHUB_API_BASE_URL:-http://localhost:8080}
         NEXT_PUBLIC_TOKENHUB_BASE_PATH: ${NEXT_PUBLIC_TOKENHUB_BASE_PATH:-}
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+        TOKENHUB_FRONTEND_BASE_PATH: ${TOKENHUB_FRONTEND_BASE_PATH:-}
     restart: unless-stopped
     environment:
       TOKENHUB_INSTALL_ROOT: /opt/tokenhub

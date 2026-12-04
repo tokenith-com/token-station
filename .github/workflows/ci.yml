@@ -179,7 +179,7 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql://tokenhub:tokenhub-e2e-password@localhost:5432/tokenhub_e2e?sslmode=disable
         run: |
-          go test -tags=integration ./internal/server -run '^(TestMultiInstancePostgresE2E|TestPostgresBaselineSQLIsCurrent|TestPostgresFreshStoreAdoptsFromBaselineSQL|TestPostgresMeteringSchemaVerification|TestPostgresStartupSchemaLockWaitHonorsContext|TestQuotaBucketMigrationPostgresAddsAttributionColumnBeforeBackfill|TestUserQuotaIsAtomicAcrossPostgresInstances|TestSemanticRoutingPostgresPolicy|TestSemanticRoutingPostgresConcurrentModelEdit|TestJevPostgresResponseBinding|TestPostgresWalletUsageMigrationAndSettlement|TestPostgresCanonicalAdminRoleMigration)$' -count=1 -v
+          go test -tags=integration ./internal/server -run '^(TestMultiInstancePostgresE2E|TestPostgresBaselineSQLIsCurrent|TestPostgresFreshStoreAdoptsFromBaselineSQL|TestPostgresMeteringSchemaVerification|TestPostgresSubscriptionOAuthRegistrationMigration|TestPostgresStartupSchemaLockWaitHonorsContext|TestPostgresProviderMonitoringAggregation|TestPostgresOverviewProjection|TestPostgresOverviewAmountCorrectionsPreservePrecision|TestPostgresOverviewOverflowPreservesSourceRecords|TestPostgresOverviewBackfillConcurrency|TestPostgresOverviewIndexPostconditions|TestPostgresOverviewTransactionShards|TestQuotaBucketMigrationPostgresAddsAttributionColumnBeforeBackfill|TestUserQuotaIsAtomicAcrossPostgresInstances|TestSemanticRoutingPostgresPolicy|TestSemanticRoutingPostgresConcurrentModelEdit|TestJevPostgresResponseBinding|TestPostgresWalletUsageMigrationAndSettlement|TestPostgresCanonicalAdminRoleMigration)$' -count=1 -v
           go test -tags=integration ./internal/dbschema -run '^TestPostgres' -count=1 -v
 
       - name: Test PostgreSQL reconciliation persistence contract
@@ -457,6 +457,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.directory == 'maas-ui' && '0' || '1' }}
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -468,17 +469,68 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check MaaS UI source line limits
+        if: matrix.directory == 'maas-ui'
+        run: npm run check:lines
+
       - name: Lint
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check MaaS UI rules and compare the baseline
+        if: matrix.directory == 'maas-ui'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          args=()
+          previous_baseline=
+          previous_checker=
+          trap 'rm -f -- "$previous_baseline" "$previous_checker"' EXIT
+          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
+            git cat-file -e "$BASE_SHA^{commit}"
+            baseline_path=maas-ui/ui-rules-baseline.json
+            if git cat-file -e "$BASE_SHA:$baseline_path" 2>/dev/null; then
+              previous_baseline="$(mktemp)"
+              git show "$BASE_SHA:$baseline_path" > "$previous_baseline"
+              args+=(-- --previous-baseline "$previous_baseline")
+
+              checker_path=maas-ui/scripts/check-ui-rules.mjs
+              if git cat-file -e "$BASE_SHA:$checker_path" 2>/dev/null; then
+                # Resolve dependencies and the workspace root as the normal checker does.
+                previous_checker="$(mktemp ./scripts/.base-ui-rules.XXXXXXXX)"
+                mv -- "$previous_checker" "$previous_checker.mjs"
+                previous_checker="$previous_checker.mjs"
+                git show "$BASE_SHA:$checker_path" > "$previous_checker"
+                node "$previous_checker" --previous-baseline "$previous_baseline"
+              fi
+            fi
+          fi
+          npm run check:ui-rules "${args[@]}"
+
       - name: Test
         run: npm test
 
       - name: Build
         run: npm run build
+
+      - name: Install Chromium system dependencies for MaaS UI
+        if: matrix.directory == 'maas-ui'
+        run: npx playwright install-deps chromium
+
+      - name: Install Chromium for MaaS UI
+        if: matrix.directory == 'maas-ui'
+        run: npx playwright install chromium
+
+      - name: Run MaaS UI browser suite
+        if: matrix.directory == 'maas-ui'
+        run: npm run test:ui
+
+      - name: Run MaaS same-origin browser scenarios
+        if: matrix.directory == 'maas-ui'
+        run: npm run test:ui -- --same-origin same-origin-
 
       # There is deliberately no post-build check on next-env.d.ts. Next.js rewrites
       # its routes import to match the build mode — the committed file references

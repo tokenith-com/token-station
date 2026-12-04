@@ -8,7 +8,7 @@ test("resource-account usage explains unassigned records in Chinese", async ({ p
     return { json: report };
   });
   await page.goto("/usage/");
-  const section = page.locator("section.section").filter({ has: page.getByRole("heading", { name: "资源账号用量", exact: true }) });
+  const section = page.getByRole("region", { name: "资源账号用量", exact: true });
   await expect(section.getByRole("cell", { name: "未关联资源账号", exact: true })).toBeVisible();
   await expect(section.getByText("未关联资源账号：包含使用供应商直接凭证或未记录资源账号归属的用量。", { exact: true })).toBeVisible();
   await expect(section.getByRole("cell", { name: "unknown", exact: true })).toHaveCount(0);

@@ -25,9 +25,9 @@ describe("BillingRateCards", () => {
     const { container } = render(<BillingRateCards api={{ baseURL: "http://localhost:8080", adminToken: "admin-token" }} data={emptyData()} />);
     expect(container.querySelectorAll(".form-grid").length).toBeGreaterThan(1);
     expect(container.querySelector(".rate-card-form")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "预览费用" })).toHaveClass("button");
-    expect(screen.getByRole("button", { name: "发布影子价目" })).toHaveClass("secondary-button");
-    expect(screen.getByRole("button", { name: "添加时段" })).toHaveClass("secondary-button");
+    expect(screen.getByRole("button", { name: "预览费用" })).toHaveAttribute("data-variant", "primary");
+    expect(screen.getByRole("button", { name: "发布影子价目" })).toHaveAttribute("data-variant", "secondary");
+    expect(screen.getByRole("button", { name: "添加时段" })).toHaveAttribute("data-variant", "secondary");
     await userEvent.click(screen.getByRole("button", { name: "添加时段" }));
     expect(screen.getByRole("checkbox", { name: "周一" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "周日" })).not.toBeChecked();
@@ -37,7 +37,7 @@ describe("BillingRateCards", () => {
   it("keeps tenant shadow prices in USD and provider prices in their original currency", async () => {
     setActiveLanguage("en");
     render(<BillingRateCards api={{ baseURL: "http://localhost:8080", adminToken: "admin-token" }} data={emptyData()} />);
-    const currency = screen.getByLabelText("Currency");
+    const currency = screen.getByLabelText(/^Currency\*?$/);
     expect(currency).toHaveValue("USD");
     expect(currency).toHaveAttribute("readonly");
     await userEvent.selectOptions(screen.getByLabelText("Price purpose"), "provider");

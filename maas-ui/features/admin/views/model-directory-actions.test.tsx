@@ -141,28 +141,31 @@ describe("Model directory action overflow", () => {
   it("preserves an open billing draft across both layout changes and restores current focus", async () => {
     const resize = layout(300);
     Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: function(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ data: [] }))));
+    const fetchMock = vi.fn(async (path: string) => Response.json({ data: path.endsWith("/teams")
+      ? [{ name: "Fixture Customer" }, { name: "Another Fixture Customer" }] : [] }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole("button", { name: "下游费用对账单" }));
-    const draft = screen.getByLabelText("客户名称");
+    const draft = screen.getByLabelText(/^客户名称\*?$/);
     await user.type(draft, "Fixture Customer");
+    await user.click(await screen.findByRole("option", { name: /^Fixture Customer$/ }));
     resize(160, true);
     expect(screen.getByRole("dialog", { name: "费用对账单" })).toBeVisible();
-    expect(screen.getByLabelText("客户名称")).toBe(draft);
+    expect(screen.getByLabelText(/^客户名称\*?$/)).toBe(draft);
     expect(draft).toHaveValue("Fixture Customer");
     await user.click(screen.getByRole("button", { name: "关闭" }));
     expect(more()).toHaveFocus();
     await user.click(more());
     await user.click(screen.getByRole("button", { name: "下游费用对账单" }));
-    const nextDraft = screen.getByLabelText("客户名称");
+    const nextDraft = screen.getByLabelText(/^客户名称\*?$/);
     await user.type(nextDraft, "Another Fixture Customer");
+    await user.click(await screen.findByRole("option", { name: /^Another Fixture Customer$/ }));
     resize(300, true);
-    expect(screen.getByLabelText("客户名称")).toBe(nextDraft);
+    expect(screen.getByLabelText(/^客户名称\*?$/)).toBe(nextDraft);
     expect(nextDraft).toHaveValue("Another Fixture Customer");
     await user.click(screen.getByRole("button", { name: "关闭" }));
     expect(screen.getByRole("button", { name: "下游费用对账单" })).toHaveFocus();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

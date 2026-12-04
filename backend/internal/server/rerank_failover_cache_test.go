@@ -22,10 +22,7 @@ func TestRerankFailoverCacheProbesEligibleRoutesInOrder(t *testing.T) {
 		writeJSON(w, 200, map[string]any{"results": []any{map[string]any{"index": 0, "relevance_score": 0.8}}, "meta": map[string]any{"billed_units": map[string]any{"search_units": 1}}})
 	}))
 	defer second.Close()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddModel(Model{Name: "cached-rank", Modality: "rerank", Status: StatusActive, InputPriceUSDPer1M: 0.5, Metadata: map[string]string{retrievalSearchUnitPriceKey: "0.003"}})
 	for i, p := range []Provider{
 		{ID: "rank-first", Type: ProviderOpenAICompatible, BaseURL: first.URL, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "jina"}},

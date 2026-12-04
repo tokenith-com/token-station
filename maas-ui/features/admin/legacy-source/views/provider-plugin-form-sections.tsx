@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
 import { ExternalLink, Play } from "lucide-react";
@@ -174,13 +175,13 @@ function ProviderPluginFormAction({
   return (
     <div className="field provider-plugin-action-field" data-field-key={field.name}>
       <span>{ui(field.label)}</span>
-      <button className="secondary-button" disabled={busy || !registered} onClick={onRun} type="button">
+      <Button variant="secondary" disabled={busy || !registered} onClick={onRun} type="button">
         <Icon size={14} />
         {tx(busy ? "执行中" : field.label)}
-      </button>
+      </Button>
       {field.help ? <small>{ui(field.help)}</small> : null}
       {!registered ? <small>{tx("该插件动作尚未注册。")}</small> : null}
-      {error ? <small className="provider-quota-error">{error}</small> : null}
+      {error ? <Alert compact>{error}</Alert> : null}
       {result && result !== "{}" ? <pre className="plugin-action-result">{result}</pre> : null}
     </div>
   );

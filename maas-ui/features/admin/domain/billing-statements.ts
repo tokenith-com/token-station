@@ -43,6 +43,14 @@ export function statementMonth(now = new Date()) {
   return { from: date(year, month), to: date(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1) };
 }
 
+// Date inputs represent calendar days in the selected timezone.
+export function shiftStatementDate(value: string, days: number) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return value;
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().split("T")[0];
+}
+
 // Keep decimal strings exact: Number(amount) would lose precision before Intl
 // formats large invoices or token prices.
 export function formatStatementAmount(amount: string, currency: string, locale: string): string {

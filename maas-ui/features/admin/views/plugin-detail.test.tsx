@@ -119,7 +119,7 @@ describe("PluginDetailView", () => {
     expect(screen.getByText("导航搜索")).toBeVisible();
     expect(screen.getByText("refresh")).toBeVisible();
     expect(screen.queryByText('{"internal":"raw"}')).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "设置" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "设置" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /导航搜索/ })).not.toBeInTheDocument();
     expect(onNavigate).not.toHaveBeenCalled();
   });
@@ -222,6 +222,28 @@ describe("PluginDetailView", () => {
     expect(screen.queryByText("在模型请求通过网关时自动执行这个插件提供的处理逻辑。")).not.toBeInTheDocument();
   });
 
+  it("shows settings contributions for the selected plugin in its settings view", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(detailPayload()), { status: 200 })));
+    const data = appData();
+    data.pluginUI.push(
+      { plugin_id: "example.detail", id: "inspect", slot: "settings.panel", title: "Detail Settings", action: "inspect" },
+      { plugin_id: "example.other", id: "inspect", slot: "settings.panel", title: "Other Settings", action: "inspect" },
+    );
+    const onNavigate = vi.fn();
+    const detail = (section: "overview" | "settings") => (
+      <PluginDetailView api={api} data={data} pluginID="example.detail" section={section} onBack={vi.fn()} onNavigate={onNavigate} />
+    );
+    const { rerender } = render(detail("overview"));
+    const menu = screen.getByRole("combobox", { name: "插件详情页面" });
+    fireEvent.change(menu, { target: { value: "settings" } });
+    expect(onNavigate).toHaveBeenCalledWith("example.detail", "settings");
+    rerender(detail("settings"));
+
+    expect(await screen.findByRole("heading", { name: "Detail Settings" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "执行插件面板" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Other Settings" })).toBeNull();
+  });
+
   it("keeps the plugin manager header available on secondary pages", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(detailPayload()), { status: 200 })));
     const onBack = vi.fn();
@@ -240,13 +262,13 @@ describe("PluginDetailView", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "Detail Example" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "已安装插件" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "插件管理模块" })).toHaveValue("installed");
     expect(screen.queryByRole("link", { name: "插件市场" })).not.toBeInTheDocument();
     expect(container.querySelector(".plugin-detail-surface")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "浏览插件" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "插件管理模块" }), { target: { value: "install" } });
     expect(onSelectManagerTab).toHaveBeenCalledWith("install");
-    fireEvent.click(screen.getByRole("tab", { name: "已安装插件" }));
+    fireEvent.click(screen.getByRole("button", { name: "返回插件列表" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -308,7 +330,7 @@ describe("PluginDetailView", () => {
 
     expect(await screen.findByRole("heading", { name: "Detail Example" })).toBeInTheDocument();
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("example.detail", "overview"));
-    expect(screen.queryByRole("tab", { name: "设置" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "设置" })).not.toBeInTheDocument();
     expect(screen.queryByText("权限声明")).not.toBeInTheDocument();
     expect(screen.queryByText(/placeholder/)).not.toBeInTheDocument();
   });
@@ -323,8 +345,30 @@ describe("PluginDetailView", () => {
 
     render(<PluginDetailView api={api} data={data} pluginID="example.detail" section="settings" onBack={vi.fn()} onNavigate={vi.fn()} />);
 
-    expect(await screen.findByRole("tab", { name: "设置" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("主题色")).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "插件详情页面" })).toHaveValue("settings");
+    expect(await screen.findByText("主题色")).toBeInTheDocument();
+  });
+
+  it("keeps direct links to settings contributed by the plugin while the manifest loads", async () => {
+    const fetchDetail = vi.fn().mockResolvedValue(new Response(JSON.stringify(detailPayload()), { status: 200 }));
+    vi.stubGlobal("fetch", fetchDetail);
+    const onNavigate = vi.fn();
+    const data = emptyData();
+    const detail = (loadedData: typeof data, loadingRegistry: boolean) => (
+      <PluginDetailView api={api} data={loadedData} loadingRegistry={loadingRegistry} pluginID="example.detail" section="settings" onBack={vi.fn()} onNavigate={onNavigate} />
+    );
+    const { rerender } = render(detail(data, true));
+    expect(await screen.findByRole("heading", { name: "Detail Example" })).toBeVisible();
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    rerender(detail({ ...data, pluginUI: [
+      { plugin_id: "example.detail", id: "preferences", slot: "settings.panel", title: "Loaded Settings", schema: {
+        fields: [{ name: "state", type: "text", value: "Ready" }],
+      } },
+    ] }, false));
+
+    expect(await screen.findByRole("heading", { name: "Loaded Settings" })).toBeVisible();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it("keeps a direct settings link while registry data is still loading", async () => {
@@ -334,8 +378,8 @@ describe("PluginDetailView", () => {
 
     render(<PluginDetailView api={api} data={emptyData()} pluginID="example.detail" section="settings" onBack={vi.fn()} onNavigate={onNavigate} />);
 
-    expect(await screen.findByRole("tab", { name: "设置" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("主题色")).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "插件详情页面" })).toHaveValue("settings");
+    expect(await screen.findByText("主题色")).toBeInTheDocument();
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
@@ -347,7 +391,7 @@ describe("PluginDetailView", () => {
 
     expect(await screen.findByRole("heading", { name: "Detail Example" })).toBeInTheDocument();
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("example.detail", "overview"));
-    expect(screen.queryByRole("tab", { name: "文件" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "文件" })).not.toBeInTheDocument();
     expect(screen.queryByText("该内置插件没有独立安装包。")).not.toBeInTheDocument();
   });
 });

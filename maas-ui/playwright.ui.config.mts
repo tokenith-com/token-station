@@ -21,6 +21,9 @@ export default defineConfig({
     baseURL: frontendOrigin,
     browserName: "chromium",
     headless: true,
+    launchOptions: process.env.TOKENHUB_UI_STATIC === "1" && process.platform === "darwin"
+      ? { args: ["--single-process", "--no-zygote", "--disable-gpu"] }
+      : undefined,
     locale: "zh-CN",
     timezoneId: "Asia/Shanghai",
     colorScheme: "light",
@@ -29,7 +32,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: process.env.TOKENHUB_UI_STATIC === "1" ? undefined : {
     command: "node tests/ui/start-frontend.mjs",
     url: frontendOrigin,
     env: { TOKENHUB_NEXT_DIST_DIR: distDirectory },

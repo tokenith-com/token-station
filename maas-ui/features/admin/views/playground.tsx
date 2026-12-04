@@ -1,3 +1,4 @@
+import { Alert, Textarea, Button, Input, Select, UnstyledButton, FilterBar } from "@/components/ui";
 import { formatWalletMicros, getPlaygroundWallet, type Wallet } from "../resources/wallet";
 import { providerBlockedAddressMessage } from "../resources/provider-network-errors";
 import {
@@ -13,7 +14,6 @@ import {
   Send,
   Sparkles,
   Square,
-  Trash2,
   X,
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -737,7 +737,7 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
     <div className="playground-shell">
       <aside className="playground-config" aria-label={tx("模型配置")}>
         <label className="playground-model-select">
-          <select value={pendingModelName || modelName} onChange={(event) => requestModelChange(event.target.value)} disabled={models.length === 0 || loading}>
+          <Select aria-label={tx("选择模型")} value={pendingModelName || modelName} onChange={(event) => requestModelChange(event.target.value)} disabled={models.length === 0 || loading}>
             {models.length === 0 ? <option value="">{tx("暂无聊天模型")}</option> : null}
             {models.map((model) => {
               const routeCount = canViewRoutes ? activeRouteCount(model.name, data) : 0;
@@ -747,17 +747,17 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
                 </option>
               );
             })}
-          </select>
+          </Select>
         </label>
 
         <div className="playground-config-body">
           <h2>{tx("模型配置")}</h2>
           <label className="playground-field">
             <span>{tx("选择 API Key")}</span>
-            <select value={apiKeyID} onChange={(event) => setAPIKeyID(event.target.value)} disabled={keys.length === 0 || loading}>
+            <Select value={apiKeyID} onChange={(event) => setAPIKeyID(event.target.value)} disabled={keys.length === 0 || loading}>
               {keys.length === 0 ? <option value="">{tx("暂无可用 API Key")}</option> : null}
               {keys.map((key) => <option key={key.id} value={key.id}>{`${key.name} · ${key.key_prefix}…${key.key_suffix}`}</option>)}
-            </select>
+            </Select>
           </label>
           {keys.length === 0 ? (
             <div className="playground-key-empty" role="note">
@@ -767,10 +767,10 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
                 <p>{tx("请先创建 API Key 才能使用模型演练场，演练产生的用量将计入所选 Key。")}</p>
               </div>
               {onCreateKey ? (
-                <button type="button" className="playground-key-empty-action" onClick={onCreateKey}>
+                <Button variant="primary" size="md" type="button" className="playground-key-empty-action" onClick={onCreateKey}>
                   <span>{tx("去创建 API Key")}</span>
                   <ArrowRight size={15} aria-hidden="true" />
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : (
@@ -778,26 +778,26 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
           )}
           <label className="playground-field">
             <span>{tx("系统提示")}</span>
-            <textarea value={systemPrompt} onChange={(event) => setSystemPrompt(event.target.value)} disabled={loading} />
+            <Textarea value={systemPrompt} onChange={(event) => setSystemPrompt(event.target.value)} disabled={loading} />
           </label>
           <PlaygroundConfigSlider label="max_tokens" value={maxTokens} onChange={setMaxTokens} min={maxTokenMinimum} max={maxTokenLimit} step={maxTokenStep} />
           {supports("temperature") ? <PlaygroundConfigSlider label="temperature" value={temperature} onChange={setTemperature} min={0} max={2} step={0.1} /> : null}
           {supportsReasoningEffort ? (
             <label className="playground-field">
               <span>{tx("推理强度")}</span>
-              <select value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>
+              <Select value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>
                 <option value="">{tx("模型默认")}</option>
                 {reasoningEfforts.map((effort) => <option key={effort} value={effort}>{effort}</option>)}
-              </select>
+              </Select>
             </label>
           ) : null}
           {supports("response_format") ? (
             <label className="playground-field">
               <span>{tx("响应格式")}</span>
-              <select value={responseFormat} onChange={(event) => setResponseFormat(event.target.value)}>
+              <Select value={responseFormat} onChange={(event) => setResponseFormat(event.target.value)}>
                 <option value="text">text</option>
                 <option value="json_object">json_object</option>
-              </select>
+              </Select>
             </label>
           ) : null}
           {advancedParameterCount > 0 ? (
@@ -822,10 +822,10 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
       <section className="playground-main" aria-label={tx("模型演练对话")}>
         <div className="playground-model-bar">
           <div className="playground-model-title">
-            <button type="button" className="playground-copy-model" title={tx("复制模型名")} onClick={() => void copyText(modelName)}>
+            <UnstyledButton type="button" className="playground-copy-model" title={tx("复制模型名")} onClick={() => void copyText(modelName)}>
               <strong>{modelName || tx("选择模型")}</strong>
               <Copy size={13} />
-            </button>
+            </UnstyledButton>
             <span>
               {contextWindow ? `${formatPlaygroundInteger(contextWindow)} ${tx("上下文")}` : `${tx("上下文")} -`}
               <em />{formatPlaygroundUSD(inputPrice)}/Mt {tx("输入")}<em />{formatPlaygroundUSD(outputPrice)}/Mt {tx("输出")}
@@ -833,33 +833,33 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
             </span>
           </div>
           <div className="playground-actions">
-            <button type="button" className={showModelDetails ? "secondary-button compact active" : "secondary-button compact"} onClick={() => setShowModelDetails((value) => !value)}>
+            <Button size="sm" className={showModelDetails ? "secondary-button compact active" : "secondary-button compact"} onClick={() => setShowModelDetails((value) => !value)}>
               <Sparkles size={14} />{tx("模型详情")}
-            </button>
-            <button type="button" className={showCode ? "secondary-button compact active" : "secondary-button compact"} onClick={() => setShowCode((value) => !value)}>
+            </Button>
+            <Button size="sm" className={showCode ? "secondary-button compact active" : "secondary-button compact"} onClick={() => setShowCode((value) => !value)}>
               <Code2 size={14} />{tx("查看代码")}
-            </button>
-            <button type="button" className="secondary-button compact" onClick={exportSession} disabled={turns.length === 0}>
+            </Button>
+            <Button size="sm" className="secondary-button compact" onClick={exportSession} disabled={turns.length === 0}>
               <Download size={14} />{tx("导出演练")}
-            </button>
-            <button type="button" className="secondary-button compact" onClick={clearHistory} disabled={turns.length === 0}>
-              <Trash2 size={14} />{tx("清空历史")}
-            </button>
+            </Button>
+            <Button size="sm" className="secondary-button compact" onClick={clearHistory} disabled={turns.length === 0}>
+              {tx("清空历史")}
+            </Button>
           </div>
         </div>
 
         {pendingModelName ? (
           <div className="playground-model-change">
             <span>{tx("切换模型会改变后续请求的路由与参数能力。")}</span>
-            <button type="button" className="primary-button compact" onClick={() => applyModelChange(false)}>{tx("新建会话并切换")}</button>
-            <button
+            <Button variant="primary" size="sm" type="button" className="primary-button compact" onClick={() => applyModelChange(false)}>{tx("新建会话并切换")}</Button>
+            <Button variant="secondary" size="sm"
               type="button"
               className="secondary-button compact"
               onClick={() => applyModelChange(true)}
               disabled={hasConversationImages && !modelSupportsPlaygroundImages(models.find((model) => model.name === pendingModelName))}
               title={hasConversationImages ? tx("包含图片的上下文只能由视觉模型继续。") : undefined}
-            >{tx("保留上下文继续")}</button>
-            <button type="button" className="text-button" onClick={() => setPendingModelName("")}>{tx("取消")}</button>
+            >{tx("保留上下文继续")}</Button>
+            <Button variant="ghost" size="sm" type="button" className="text-button" onClick={() => setPendingModelName("")}>{tx("取消")}</Button>
           </div>
         ) : null}
 
@@ -874,7 +874,7 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
         ) : null}
 
         {showCode ? <div className="playground-code-drawer"><PlaygroundAPIExamples baseURL={api.baseURL} modelName={modelName || "gpt-4.1-mini"} supportsImages={supportsImages} /></div> : null}
-        {error ? <div className="status-line error playground-error">{error}</div> : null}
+        {error ? <Alert className="playground-error">{error}</Alert> : null}
 
         <div className="playground-chat" ref={chatRef} onScroll={handleChatScroll}>
           {turns.length === 0 ? (
@@ -901,13 +901,13 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
                   <span>{tx("助手")} · {candidate.model} · {formatClock(candidate.startedAt)}</span>
                   <div>
                     {turn.candidates.length > 1 ? turn.candidates.map((item, index) => (
-                      <button type="button" className={item.id === turn.selectedCandidateID ? "active" : ""} key={item.id} onClick={() => selectCandidate(turn.id, item.id)} disabled={loading}>
+                      <UnstyledButton type="button" className={item.id === turn.selectedCandidateID ? "active" : ""} key={item.id} onClick={() => selectCandidate(turn.id, item.id)} disabled={loading}>
                         {formatPlaygroundInteger(index + 1)}
-                      </button>
+                      </UnstyledButton>
                     )) : null}
-                    <button type="button" onClick={() => rerunTurn(turn.id)} disabled={loading || !apiKeyID || walletBlocked} title={tx("从这一轮重新生成，并移除后续分支")}>
+                    <Button variant="secondary" size="sm" type="button" onClick={() => rerunTurn(turn.id)} disabled={loading || !apiKeyID || walletBlocked} title={tx("从这一轮重新生成，并移除后续分支")}>
                       <RotateCcw size={13} />{tx("重跑")}
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 <PlaygroundCandidateCard candidate={candidate} nowMS={nowMS} canViewRoutes={canViewRoutes} turnIndex={turnIndex} />
@@ -917,9 +917,9 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
         </div>
 
         {showNewContent ? (
-          <button type="button" className="playground-new-content" onClick={scrollToLatest}>
+          <Button variant="secondary" size="md" type="button" className="playground-new-content" onClick={scrollToLatest}>
             <ArrowDown size={14} />{tx("查看新内容")}
-          </button>
+          </Button>
         ) : null}
 
         <form className="playground-composer" onSubmit={sendMessage}>
@@ -929,26 +929,29 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
                 <div className="playground-image-preview" key={image.id}>
                   <img alt={image.name} src={image.dataURL} />
                   <span><strong>{image.name}</strong><small>{formatBytes(image.sizeBytes)}</small></span>
-                  <button type="button" onClick={() => updateImages((current) => current.filter((item) => item.id !== image.id))} title={tx("移除图片")}><X size={13} /></button>
+                  <UnstyledButton type="button" onClick={() => updateImages((current) => current.filter((item) => item.id !== image.id))} title={tx("移除图片")}><X size={13} /></UnstyledButton>
                 </div>
               ))}
             </div>
           ) : null}
-          <textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (!shouldSendOnKeyDown(event, sendMode)) return;
-              event.preventDefault();
-              if (!event.repeat) sendMessage();
-            }}
-            placeholder={tx("输入用于诊断模型的消息...")}
-            disabled={loading || models.length === 0 || keys.length === 0}
-          />
+          <label className="field playground-message-field">
+            <span>{tx("消息")}</span>
+            <Textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (!shouldSendOnKeyDown(event, sendMode)) return;
+                event.preventDefault();
+                if (!event.repeat) sendMessage();
+              }}
+              placeholder={tx("输入用于诊断模型的消息...")}
+              disabled={loading || models.length === 0 || keys.length === 0}
+            />
+          </label>
           {personal && <div className="playground-wallet" aria-live="polite">
-            {walletError ? <><span>{tx("暂时无法读取余额")}</span><button type="button" className="secondary-button compact" onClick={() => void refreshWallet()}>{tx("重试")}</button></> : null}
+            {walletError ? <><span>{tx("暂时无法读取余额")}</span><Button variant="secondary" size="sm" type="button" className="secondary-button compact" onClick={() => void refreshWallet()}>{tx("重试")}</Button></> : null}
             {prepaid && <><span>{tx("可用余额")} {formatWalletMicros(wallet.available_micros)}</span><span>{tx("演练场按实际用量扣费")}</span></>}
-            {prepaid && (walletBlocked || walletRejected) && <><span role="status">{walletRejected ? tx("当前余额不足以发送这条消息") : tx("余额不足，请充值后继续")}</span><button type="button" className="secondary-button compact" onClick={onRecharge}>{tx("去充值")}</button></>}
+            {prepaid && (walletBlocked || walletRejected) && <><span role="status">{walletRejected ? tx("当前余额不足以发送这条消息") : tx("余额不足，请充值后继续")}</span><Button variant="secondary" size="sm" type="button" className="secondary-button compact" onClick={onRecharge}>{tx("去充值")}</Button></>}
           </div>}
           <div className="playground-composer-actions">
             <div className="playground-composer-tools">
@@ -965,13 +968,13 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
                   void addImages(selected);
                 }}
               />
-              <button
+              <UnstyledButton
                 type="button"
                 className="playground-image-button"
                 disabled={loading || imageUploadPending || models.length === 0 || !supportsImages || images.length >= playgroundMaxImagesPerMessage}
                 onClick={() => imageInputRef.current?.click()}
                 title={supportsImages ? tx("上传图片") : tx("当前模型未声明图片输入能力。")}
-              ><ImagePlus size={17} /></button>
+              ><ImagePlus size={17} /></UnstyledButton>
               <span className="playground-ephemeral">{supportsImages ? tx("支持图片输入，会话仅保存在当前页面") : tx("当前模型仅支持文本输入")}</span>
             </div>
             <div className="playground-foot">
@@ -980,9 +983,9 @@ export function PlaygroundPanel({ api, data, canViewRoutes, currentUserID, onCre
               <PlaygroundSendModeMenu mode={sendMode} onChange={setSendMode} />
             </div>
             {loading ? (
-              <button className="playground-stop-button" type="button" onClick={() => activeRequestRef.current?.abort()} title={tx("停止生成")}><Square size={16} /></button>
+              <Button className="playground-stop-button" variant="danger" onClick={() => activeRequestRef.current?.abort()} title={tx("停止生成")}><Square size={16} /></Button>
             ) : (
-              <button className="playground-send-button" disabled={walletBlocked || imageUploadPending || (!draft.trim() && images.length === 0) || models.length === 0 || !apiKeyID} type="submit" title={tx("发送")}><Send size={18} /></button>
+              <Button className="playground-send-button" variant="primary" disabled={walletBlocked || imageUploadPending || (!draft.trim() && images.length === 0) || models.length === 0 || !apiKeyID} type="submit" title={tx("发送")}><Send size={18} /></Button>
             )}
           </div>
         </form>
@@ -1114,10 +1117,10 @@ export function PlaygroundConfigSlider({ label, value, onChange, min, max, step 
   const numeric = Number(value);
   const rangeValue = Number.isFinite(numeric) ? Math.min(max, Math.max(min, numeric)) : min;
   return (
-    <label className="playground-slider">
-      <div><span>{label}</span><input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(event.target.value)} /></div>
-      <input type="range" value={rangeValue} min={min} max={max} step={step} onChange={(event) => onChange(event.target.value)} />
-    </label>
+    <div className="playground-slider">
+      <div><span>{label}</span><Input aria-label={label} type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(event.target.value)} /></div>
+      <input aria-label={label} type="range" value={rangeValue} min={min} max={max} step={step} onChange={(event) => onChange(event.target.value)} />
+    </div>
   );
 }
 
@@ -1135,13 +1138,13 @@ export function PlaygroundAPIExamples({ baseURL, modelName, supportsImages = fal
     <section className="api-example-panel">
       <div className="api-example-header">
         <div><strong>{tx("API 使用")}</strong><span>{tx("使用以下代码示例集成 TokenStation 模型接口")}</span></div>
-        <button className="icon-button subtle" onClick={() => void copyCurrent()} type="button" title={tx("复制代码")}>{copied ? <Check size={15} /> : <Copy size={15} />}</button>
+        <UnstyledButton className="icon-button subtle" onClick={() => void copyCurrent()} type="button" title={tx("复制代码")}>{copied ? <Check size={15} /> : <Copy size={15} />}</UnstyledButton>
       </div>
-      <div className="api-example-tabs" role="tablist" aria-label={tx("API 调用语言")}>
-        {apiExampleLanguages.map((item) => (
-          <button aria-selected={language === item.key} className={language === item.key ? "api-example-tab active" : "api-example-tab"} key={item.key} onClick={() => { setLanguage(item.key); setCopied(false); }} role="tab" type="button">{item.label}</button>
-        ))}
-      </div>
+      <FilterBar>
+        <Select aria-label={tx("API 调用语言")} value={language} onChange={event => { setLanguage(event.target.value as ApiExampleLanguage); setCopied(false); }}>
+          {apiExampleLanguages.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </Select>
+      </FilterBar>
       <div className="api-example-meta"><span>Chat Completions</span><em>{modelName || tx("未选择模型")}</em></div>
       <pre className="api-code-block"><code>{current}</code></pre>
     </section>

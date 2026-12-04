@@ -5,6 +5,20 @@ const settings = { plans: [{ id: "ten", name: "Standard", amount_fen: 1000, disa
 
 test.describe("recharge administration", () => {
   test.use({ sessionUser: { ...user, role: "admin" } });
+  test("disabled payments show setup guidance without save or retry", async ({ page, api }, info) => {
+    api.define("GET", "/api/admin/recharge/settings", () => ({
+      status: 503, json: { error: { code: "payments_disabled", message: "Payments are disabled" } },
+    }));
+    await page.goto("/billing/");
+    await page.getByRole("tab", { name: "充值设置", exact: true }).click();
+    const panel = page.getByRole("region", { name: "充值设置" });
+    await expect(panel).toContainText("支付与充值未启用");
+    await expect(panel).toContainText("TOKENHUB_PAYMENT_CONFIG_FILE");
+    await expect(panel).not.toContainText(/Payments are disabled|payments_disabled/);
+    await expect(panel.getByRole("button", { name: /保存充值设置|重试/ })).toHaveCount(0);
+    await capture(page, info, panel, "recharge-disabled", "支付与充值未启用及配置指引");
+  });
+
   test("administrators configure recharge plans and custom limits", async ({ page, api }, info) => {
     api.respond("GET", "/api/admin/recharge/settings", settings);
     let saved = false;
@@ -16,7 +30,7 @@ test.describe("recharge administration", () => {
     await page.goto("/billing/");
     await page.getByRole("tab", { name: "充值设置", exact: true }).click();
     await page.getByLabel("允许自定义充值金额").check();
-    await page.getByLabel("最低金额（元）", { exact: true }).fill("1.23");
+    await page.getByLabel(/^最低金额（元）\*?$/).fill("1.23");
     await page.getByRole("button", { name: "保存充值设置" }).click();
     await expect(page.getByRole("status").filter({ hasText: "充值设置已保存" })).toBeVisible();
     expect(saved).toBe(true);

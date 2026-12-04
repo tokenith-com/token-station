@@ -13,6 +13,11 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
       const response = scenario === "historical" ? { stream: true, captured: false } : { stream: true, captured: true, capture_kind: "bounded_sse_events", terminal_observed: scenario !== "error", truncated: false, events: [{ event: "message", data: { choices: [{ delta: { content: "Synthetic diagnostic response" } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } } }, ...(scenario === "error" ? [] : [{ event: "message", data: "[DONE]" }])] };
       api.respond("GET", "/api/admin/audit/requests/diagnostic-request", { log, usage: [], attempts: [], error_detail: scenario === "error" ? { message: "Synthetic upstream timeout", stage: "upstream_read" } : null, payload: { id: "diagnostic-body", request_id: log.request_id, request_body: JSON.stringify(request), response_body: scenario === "truncated" ? '{"partial": "... truncated' : JSON.stringify(response), request_truncated: false, response_truncated: scenario === "truncated", created_at: log.created_at } });
       await page.goto("/audit/");
+      const detail = page.getByRole("dialog", { name: scenario === "english" ? "Request Details" : "请求详情" });
+      await expect(detail).toHaveCount(0);
+      const trigger = page.locator(".request-log-link").first();
+      await trigger.click();
+      await expect(detail).toBeVisible();
       const viewer = page.locator(".request-diagnostics");
       await expect(viewer).toBeVisible();
       const english = scenario === "english";
@@ -21,7 +26,7 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
       await viewer.getByText(english ? "Expand payload content" : "展开报文内容", { exact: true }).click();
       await viewer.getByRole("searchbox").fill("fixture_tool");
       await expect(viewer.getByText('"fixture_tool"', { exact: true })).toBeVisible();
-      await viewer.getByRole("tab", { name: english ? "Response content" : "响应内容", exact: true }).click();
+      await viewer.getByRole("combobox").selectOption("response");
       await viewer.getByText(english ? "Expand payload content" : "展开报文内容", { exact: true }).click();
       await expect(viewer.getByText(rawUsageLabel, { exact: true })).toBeVisible();
       await expect(viewer.locator(".diagnostic-usage")).not.toHaveAttribute("open");
@@ -29,7 +34,7 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
       else if (scenario === "truncated") await expect(viewer).toContainText("内容已截断");
       else {
         await viewer.getByRole("button", { name: english ? "Raw content" : "原始内容", exact: true }).click();
-        await expect(viewer.getByRole("tabpanel")).toContainText("Synthetic diagnostic response");
+        await expect(viewer.locator(".diagnostic-body")).toContainText("Synthetic diagnostic response");
       }
       const usageDetails = page.locator(".response-usage-details");
       await expect(usageDetails).toBeVisible();
@@ -38,10 +43,13 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
         await expect(usageDetails.getByText("completion_tokens", { exact: true })).toBeVisible();
         await expect(usageDetails.getByText("input_audio_tokens", { exact: true })).toHaveCount(0);
       }
-      if (scenario === "error") await expect(page.locator(".request-error-box")).toContainText("upstream_read");
+      if (scenario === "error") await expect(page.getByRole("alert").filter({ hasText: "upstream_read" })).toContainText("upstream_read");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await viewer.scrollIntoViewIfNeeded();
       await capture(page, info, page.locator(".request-detail-panel"), `diagnostics-${scenario}`, `请求诊断：${scenario}`, "viewport");
+      await page.keyboard.press("Escape");
+      await expect(detail).toHaveCount(0);
+      await expect(trigger).toBeFocused();
     });
   });
 }

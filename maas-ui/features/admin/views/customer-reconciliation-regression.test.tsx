@@ -42,11 +42,11 @@ describe("reconciliation review regressions", () => {
    if (path.endsWith("/jobs/saved")) return Response.json(snapshot);
    throw new Error(`Undeclared request: ${path}`);
   }));
-  render(<CustomerReconciliationView api={api} user={{ id: "admin", username: "admin", name: "Synthetic admin", email: "admin@example.test", role: "admin", status: "active" }} />);
+  render(<CustomerReconciliationView api={api} data={{ models: [], keys: [] }} user={{ id: "admin", username: "admin", name: "Synthetic admin", email: "admin@example.test", role: "admin", status: "active" }} />);
   fireEvent.click(await screen.findByRole("button", { name: "恢复预览" }));
   await screen.findByText("消费预览：Synthetic customer");
-  expect(screen.getByLabelText("开始日期")).toHaveValue("2026-08-01");
-  expect(screen.getByLabelText("模型 ID（留空为全部）")).toHaveValue("saved-model");
+  expect(screen.getByLabelText(/^开始日期\*?$/)).toHaveValue("2026-08-01");
+  expect(screen.getByLabelText("模型 ID")).toHaveValue("saved-model");
   expect(screen.getByRole("button", { name: "导出对账包" })).toBeEnabled();
  });
 });

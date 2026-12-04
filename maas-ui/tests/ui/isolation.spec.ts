@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { browserTest as test, expect } from "./harness";
 import { MockAPI } from "./network";
 import configuration from "./config.cjs";
 

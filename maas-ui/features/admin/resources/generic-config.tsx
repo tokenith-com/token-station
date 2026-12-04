@@ -21,7 +21,7 @@ export function genericResourceConfig(kind: string, title: string, description: 
     ],
     fields: [
       { key: "name", label: "名称", required: true },
-      { key: "description", label: "说明", type: "textarea" },
+      { key: "description", label: "说明", type: "text" },
       { key: "status", label: "状态", type: "select", options: ["active", "disabled", "draft", "archived"], required: true },
       ...fields,
     ],

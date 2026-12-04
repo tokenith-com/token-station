@@ -1,3 +1,4 @@
+import { DataTableFrame, EmptyTableRow } from "@/components/ui";
 import { Boxes } from "lucide-react";
 import { useState } from "react";
 import type { AdminUser, AppData, Provider, ProviderCatalogEntry, ResourceAction, ResourceConfig } from "../core/types";
@@ -23,7 +24,9 @@ function ProviderManagementIcon({ provider, data, label }: { provider: Provider;
   </span>;
 }
 
-export function ProviderManagementTable({ rows, data, config, currentUser, onAction, onEdit, onDelete }: {
+export function ProviderManagementTable({ footer, empty, rows, data, config, currentUser, onAction, onEdit, onDelete }: {
+  footer?: React.ReactNode;
+  empty?: React.ReactNode;
   rows: ProviderMonitorRow[];
   data: AppData;
   config: ResourceConfig<Provider>;
@@ -34,10 +37,12 @@ export function ProviderManagementTable({ rows, data, config, currentUser, onAct
 }) {
   const accountTypes = new Set(accountProviderCatalogOptionsFromPlugins(data.providerCatalog, data.plugins, data.providerAdapters).map((entry) => entry.type));
   return (
-    <div className="provider-management-table-wrap">
+    <DataTableFrame label={tx("供应商管理")} footer={footer}>
       <table className="provider-management-table">
         <thead><tr><th>{tx("供应商")}</th><th>{tx("接入方式")}</th><th>{tx("已引入模型")}</th><th>{tx("状态")}</th><th>{tx("操作")}</th></tr></thead>
-        <tbody>{rows.map((row) => {
+        <tbody>
+          {rows.length === 0 && <EmptyTableRow columns={5}>{empty}</EmptyTableRow>}
+          {rows.map((row) => {
           const provider = row.provider;
           const name = providerDisplayName(provider, row.resources);
           const snapshot = data.providerMonitoring.find((item) => item.provider.id === provider.id);
@@ -68,6 +73,6 @@ export function ProviderManagementTable({ rows, data, config, currentUser, onAct
           );
         })}</tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }

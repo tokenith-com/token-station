@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { browserTest as test, expect } from "./harness";
+import { fulfillStaticExport } from "./static-export";
 
 // Run against a static build with NEXT_PUBLIC_TOKENHUB_API_BASE_URL=/.
 test("same-origin-login: password login avoids the legacy proxy", async ({ page }) => {
@@ -7,7 +8,9 @@ test("same-origin-login: password login avoids the legacy proxy", async ({ page 
   await page.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (!url.pathname.startsWith("/api/")) {
+      return process.env.TOKENHUB_UI_STATIC === "1" ? fulfillStaticExport(route, url.pathname) : route.continue();
+    }
     requests.push(`${request.method()} ${url.pathname}`);
     if (request.method() === "GET" && url.pathname === "/api/admin/auth/identity-providers") return route.fulfill({ json: { data: [] } });
     if (request.method() === "POST" && url.pathname === "/api/admin/auth/login") {

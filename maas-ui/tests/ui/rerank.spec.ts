@@ -26,7 +26,7 @@ test(`providers rerank-settings-${mobile ? "mobile" : "desktop"}`, async ({ page
   await page.goto("/providers");
   await page.getByRole("row").filter({hasText:"UI Rerank"}).getByRole("button",{name:"编辑",exact:true}).click();
   const editor=page.locator(".provider-modal");
-  await editor.getByRole("tab",{name:"高级",exact:true}).click();
+  await editor.getByRole("combobox", { name: "Provider 编辑区" }).selectOption("advanced");
   await editor.getByText("文本重排配置",{exact:true}).click();
   const section = editor.locator("details").filter({ has: page.locator("summary", { hasText: "文本重排配置" }) });
   await expect(section.locator(".retrieval-endpoint-preview code")).toHaveText("http://inference.example.test/v2/rerank");

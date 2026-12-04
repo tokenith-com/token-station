@@ -38,7 +38,7 @@ describe("APIKeyWizardModal", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "下一步" }));
-    await user.type(screen.getByLabelText("Key 名称"), "quality-smoke-key");
+    await user.type(screen.getByLabelText(/^Key 名称\*?$/), "quality-smoke-key");
     const groupInput = screen.getByLabelText("用途/环境");
     await user.clear(groupInput);
     await user.type(groupInput, "ci");
@@ -99,7 +99,7 @@ describe("APIKeyWizardModal", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "下一步" }));
-    await user.type(screen.getByLabelText("Key 名称"), "restricted-key");
+    await user.type(screen.getByLabelText(/^Key 名称\*?$/), "restricted-key");
     await user.click(screen.getByRole("button", { name: "下一步" }));
     await user.click(screen.getByRole("button", { name: /指定模型白名单/ }));
 

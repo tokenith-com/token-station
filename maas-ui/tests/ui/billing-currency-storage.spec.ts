@@ -1,9 +1,9 @@
 import { statementCurrencyStorageKey } from "../../features/admin/domain/billing-currency";
-import { test, expect, section, openBilling, capture } from "./harness";
+import { test, expect, openBilling, capture } from "./harness";
 
 test("billing currency edits in separate tabs preserve other saved rates", async ({ page, context }, testInfo) => {
   await openBilling(page);
-  const first = section(page, "费用对账单");
+  const first = page.getByRole("region", { name: "费用对账单", exact: true });
   await first.getByLabel("对账单币种").selectOption("CNY");
   await first.getByLabel("手动汇率：1 USD 兑目标币种").fill("7.1");
   await first.getByLabel("对账单币种").selectOption("JPY");
@@ -11,7 +11,7 @@ test("billing currency edits in separate tabs preserve other saved rates", async
   await first.getByLabel("对账单币种").selectOption("CNY");
   const otherPage = await context.newPage();
   await openBilling(otherPage);
-  const second = section(otherPage, "费用对账单");
+  const second = otherPage.getByRole("region", { name: "费用对账单", exact: true });
   await expect(second.getByLabel("手动汇率：1 USD 兑目标币种")).toHaveValue("7.1");
   await first.getByLabel("手动汇率：1 USD 兑目标币种").fill("7.3");
   await second.getByLabel("对账单币种").selectOption("JPY");

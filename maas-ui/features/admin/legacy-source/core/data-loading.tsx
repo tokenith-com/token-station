@@ -1,8 +1,10 @@
 import { appRole, canAccessView, canViewAdminAudit } from "../../core/navigation";
+import { loadPlanForView as sharedLoadPlanForView } from "../../core/data-loading";
 import { type AdminResource, type AdminUser, type AppData, type ViewKey } from "./types";
 
 export type LoadPlan = {
   overview: boolean;
+  models: boolean;
   providers: boolean;
   providerResources: boolean;
   providerModels: boolean;
@@ -42,6 +44,7 @@ export type LoadedData = Partial<Omit<AppData, "resources">> & {
 export function emptyLoadPlan(): LoadPlan {
   return {
     overview: false,
+    models: false,
     providers: false,
     providerResources: false,
     providerModels: false,
@@ -104,11 +107,10 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       addResourceDependency(plan, "announcements");
       break;
     case "playground":
-      plan.overview = true;
-      plan.routes = can("routes");
-      break;
+      return sharedLoadPlanForView(user, view);
     case "gateway":
       plan.overview = true;
+      plan.models = true;
       plan.keys = can("api-keys");
       plan.routes = can("routes");
       plan.logs = can("audit");
@@ -117,23 +119,17 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       }
       break;
     case "usage":
-      plan.overview = true;
+      return sharedLoadPlanForView(user, view);
+    case "customer-reconciliation":
+      plan.models = can("models");
       plan.keys = can("api-keys");
-      // The usage view loads one range-scoped report for all displayed metrics.
-      plan.users = can("users") || appRole(user.role) === "team_leader";
-      if (appRole(user.role) !== "user") {
-        plan.pluginUI = true;
-        plan.pluginActions = true;
-        plan.pluginBackgroundJobs = true;
-        addResourceDependency(plan, "teams");
-        addResourceDependency(plan, "cost-centers");
-      }
       break;
     case "billing":
       plan.breakdown = true;
       plan.users = appRole(user.role) === "team_leader";
 		if (appRole(user.role) === "admin") {
 			plan.overview = true;
+			plan.models = true;
 			plan.providerModels = true;
 			plan.billingConnectors = true;
 			plan.billingRecords = true;
@@ -144,10 +140,12 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "audit":
       plan.overview = true;
+      plan.models = can("models") || appRole(user.role) === "security";
       plan.keys = can("api-keys");
       plan.auditEvents = canViewAdminAudit(user);
       break;
     case "providers":
+      plan.models = true;
       plan.providers = true;
       plan.plugins = true;
       plan.pluginUI = true;
@@ -177,13 +175,10 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       addResourceDependency(plan, "settings");
       break;
     case "models":
-      plan.overview = true;
-      plan.routes = can("routes");
-      plan.providerModels = can("routes");
-      plan.providerCatalog = can("routes");
-      break;
+      return sharedLoadPlanForView(user, view);
     case "routes":
       plan.overview = true;
+      plan.models = true;
       plan.routes = true;
       plan.providerModels = true;
       plan.pluginUI = true;
@@ -192,6 +187,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "routing-policies":
       plan.overview = true;
+      plan.models = true;
       plan.keys = true;
       plan.routes = true;
       plan.providerResources = true;
@@ -199,6 +195,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "projects":
       plan.overview = true;
+      plan.models = can("models");
       plan.logs = true;
       plan.users = can("users") || appRole(user.role) === "team_leader";
       plan.approvals = can("approvals");
@@ -215,6 +212,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "api-keys":
       plan.overview = true;
+      plan.models = ["admin", "team_leader"].includes(appRole(user.role));
       plan.keys = true;
       plan.users = can("users") || appRole(user.role) === "team_leader";
       addResourceDependency(plan, "teams");
@@ -232,12 +230,6 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "settings":
       plan.providers = true;
-      plan.plugins = true;
-      plan.pluginMarketplace = true;
-      plan.pluginChain = true;
-      plan.pluginUI = true;
-      plan.pluginActions = true;
-      plan.pluginBackgroundJobs = true;
       addResourceDependency(plan, "settings");
       addResourceDependency(plan, "role-configs");
       addResourceDependency(plan, "identity-providers");
@@ -254,8 +246,8 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       addResourceDependency(plan, view);
       break;
     case "user-model-access":
-      // The form needs the member list; models arrive with the overview payload.
       plan.overview = true;
+      plan.models = true;
       plan.users = true;
       addResourceDependency(plan, view);
       break;

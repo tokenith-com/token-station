@@ -1,4 +1,4 @@
-import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { languageStorageKey, maasSessionStorageKey, type AdminUser } from "../../features/admin/core/types";
 import type { AppLanguage } from "../../features/admin/i18n/runtime";
 import configuration from "./config.cjs";
@@ -6,7 +6,20 @@ import { fixedTime, shellResponses, user } from "./fixtures/shell";
 import { MockAPI } from "./network";
 const { apiOrigin, frontendOrigin } = configuration;
 
-export const test = base.extend<{ api: MockAPI; sessionUser: AdminUser | null; sessionLanguage: AppLanguage }>({
+export const browserTest = process.env.TOKENHUB_UI_STATIC === "1" && process.platform === "darwin"
+  ? base.extend<{ context: BrowserContext }>({
+    context: async ({ playwright, launchOptions }, runWithContext) => {
+      // Single-process Chromium cannot create another context after the first one closes.
+      const browser = await playwright.chromium.launch({ ...launchOptions, headless: true });
+      try {
+        await runWithContext(await browser.newContext());
+      } finally {
+        await browser.close();
+      }
+    },
+  }) : base;
+
+export const test = browserTest.extend<{ api: MockAPI; sessionUser: AdminUser | null; sessionLanguage: AppLanguage }>({
   sessionUser: [user, { option: true }],
   sessionLanguage: ["zh-CN", { option: true }],
   api: [async ({ context, page, sessionUser, sessionLanguage }, runScenario) => {
@@ -41,12 +54,14 @@ export const test = base.extend<{ api: MockAPI; sessionUser: AdminUser | null; s
 export { expect };
 
 export function section(page: Page, title: string): Locator {
-  return page.locator("section.section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  const sections = page.locator("section.section");
+  const labelled = sections.and(page.getByRole("region", { name: title, exact: true }));
+  return labelled.or(sections.filter({ has: page.getByRole("heading", { name: title, exact: true }) }));
 }
 export async function openBilling(page: Page) {
   await page.goto("/billing");
   await expect(page.locator(".app-shell")).toBeVisible();
-  await expect(section(page, "费用对账单").getByRole("checkbox", { name: /UI Review Project/ })).toBeAttached();
+  await expect(section(page, "费用对账单").getByRole("combobox", { name: /^搜索(?:客户)?项目$/ })).toBeAttached();
 }
 export async function capture(page: Page, testInfo: TestInfo, subject: Locator, id: string, title: string, mode: "section" | "viewport" = "section") {
   testInfo.annotations.push({ type: "ui-capture", description: JSON.stringify({ id, title }) });

@@ -119,7 +119,7 @@ for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: 
     await edit.getByLabel("最大并发", { exact: true }).fill("3");
     await expect(edit.getByLabel("权重", { exact: true })).toHaveValue("75");
     await expect(edit.getByLabel("最大并发", { exact: true })).toHaveValue("3");
-    await edit.locator("legend").evaluate(element => element.scrollIntoView({ block: "start" }));
+    await edit.getByText("编辑 API Key 资源", { exact: true }).evaluate(element => element.scrollIntoView({ block: "start" }));
     await expect(edit.getByLabel("API Key 名称", { exact: true })).toBeInViewport();
     await capture(page, testInfo, edit, `provider-key-pool-editor-top-${viewport.name}`, "密钥编辑与展开的调度设置顶部", "viewport");
     await edit.getByRole("button", { name: "保存 API Key 资源", exact: true }).evaluate(element => element.scrollIntoView({ block: "end" }));
@@ -138,7 +138,14 @@ for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: 
     expect(api.calls.filter(call => call.path === "/api/admin/provider-resources/bulk").map(call => call.body)).toEqual([
       { action: "disable", ids: ["rsrc_ui_key_1"] }, { action: "enable", ids: ["rsrc_ui_key_1"] },
     ]);
-    await first.getByRole("button", { name: "删除", exact: true }).click();
+    const remove = first.getByRole("button", { name: "删除", exact: true });
+    await expect(remove).toHaveText("删除");
+    await expect(remove.locator("svg")).toHaveCount(0);
+    await expect(remove).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await remove.hover();
+    await expect(remove).toHaveCSS("background-color", /^(rgba|color)\(/);
+    await expect(remove).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await remove.click();
     const confirmation = pool.getByRole("group", { name: "删除 API Key 资源", exact: true });
     await expect(confirmation).toContainText("绑定它的路由将改为自动选择其他资源或 Provider 默认连接");
     expect(api.calls.filter(call => call.method === "DELETE")).toHaveLength(0);

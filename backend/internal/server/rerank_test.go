@@ -87,10 +87,7 @@ func TestRerankGatewayAuthenticatesRoutesAndCharges(t *testing.T) {
 		writeJSON(w, 200, map[string]any{"results": []any{map[string]any{"index": 0, "relevance_score": 0.8}}, "meta": map[string]any{"billed_units": map[string]any{"search_units": 1}}})
 	}))
 	defer upstream.Close()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddProvider(Provider{ID: "rerank-provider", Name: "Rerank fixture", Type: ProviderOpenAICompatible, BaseURL: upstream.URL, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "cohere"}})
 	store.AddModel(Model{Name: "public-rerank", Modality: "rerank", Status: StatusActive, Metadata: map[string]string{retrievalSearchUnitPriceKey: "0.003"}})
 	store.AddProviderModel(ProviderModel{ProviderID: "rerank-provider", UpstreamModel: "upstream-rerank", Modality: "rerank", Metadata: map[string]string{retrievalSearchUnitPriceKey: "0.001"}})
@@ -153,10 +150,7 @@ func TestRetrievalPublicationPreservesExistingRoutes(t *testing.T) {
 }
 
 func TestAdminRerankPriceMetadataPersistsWithoutAffectingTokenPrices(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{ID: "price-provider", Type: ProviderOpenAICompatible, Status: StatusActive})
 	model := store.AddProviderModel(ProviderModel{ProviderID: provider.ID, UpstreamModel: "reranker", Modality: "rerank", InputPriceUSDPer1M: 2})
 	app := newManagedTestServer(t, store).Handler()

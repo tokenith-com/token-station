@@ -1,6 +1,7 @@
-import { Activity, Coins, Receipt, RefreshCw, Wallet } from "lucide-react";
-import type { KeyboardEvent, ReactNode } from "react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { Alert, RefreshButton, FilterBar, Select } from "@/components/ui";
+import { Activity, Coins, Receipt, Wallet } from "lucide-react";
+import type { ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ApiContext, AppData, UsageBreakdownRow } from "../core/types";
 import type { UsageRange } from "../core/usage-report-types";
 import { apiKeyAuditLabel } from "../domain/entities";
@@ -50,7 +51,6 @@ export function GuestCostDetailsView({ api, data }: { api: ApiContext; data: App
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [walletError, setWalletError] = useState("");
   const [historyTab, setHistoryTab] = useState<HistoryTab>("orders");
-  const historyId = useId();
   const orderHistory = usePaymentHistory<PaymentOrder>(api, "/api/admin/recharge/orders", historyTab === "orders");
   const usageHistory = usePaymentHistory<WalletUsage>(api, "/api/admin/wallet/usage", historyTab === "usage");
   const refreshUsage = usageHistory.refresh;
@@ -78,39 +78,20 @@ export function GuestCostDetailsView({ api, data }: { api: ApiContext; data: App
     else refreshUsage();
   }, [historyTab, loadOrders, loadWallet, refresh, refreshUsage]);
 
-  function handleHistoryKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    let nextTab: HistoryTab;
-    if (event.key === "Home") nextTab = "orders";
-    else if (event.key === "End") nextTab = "usage";
-    else nextTab = historyTab === "orders" ? "usage" : "orders";
-    setHistoryTab(nextTab);
-    document.getElementById(`${historyId}-${nextTab}-tab`)?.focus();
-  }
-
   const summary = report?.summary;
   return (
     <section className="cost-details" aria-label={tx("费用明细")}>
       <header className="cost-header">
-        <div>
-          <h1>{tx("费用明细")}</h1>
-          <p>{tx("查看您的余额、费用与充值记录")}</p>
-        </div>
-        <div className="cost-toolbar">
-          <div className="cost-ranges" role="group" aria-label={tx("费用时间范围")}>
-            {ranges.map(value => (
-              <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)}>{rangeLabel(value)}</button>
-            ))}
-          </div>
-          <button className="cost-refresh" type="button" disabled={refreshing} onClick={refreshAll} aria-label={tx("刷新")} title={tx("刷新")}>
-            <RefreshCw size={15} className={refreshing ? "is-spinning" : undefined} />
-          </button>
-        </div>
+        <FilterBar>
+          <Select aria-label={tx("费用时间范围")} value={range} onChange={event => setRange(event.target.value as UsageRange)}>
+            {ranges.map(value => <option key={value} value={value}>{rangeLabel(value)}</option>)}
+          </Select>
+          <RefreshButton onClick={refreshAll} refreshing={refreshing} />
+        </FilterBar>
       </header>
 
-      {error ? <div className="recharge-alert error" role="alert">{tx("费用明细加载失败")}</div> : null}
-      {walletError ? <div className="recharge-alert error" role="alert">{walletError}</div> : null}
+      {error ? <Alert>{tx("费用明细加载失败")}</Alert> : null}
+      {walletError ? <Alert>{walletError}</Alert> : null}
 
       <div className="cost-kpis">
         <Kpi tone="balance" icon={<Wallet size={18} />} label={tx("账户余额")} value={wallet ? formatWalletMicros(wallet.available_micros) : "—"} />
@@ -125,18 +106,13 @@ export function GuestCostDetailsView({ api, data }: { api: ApiContext; data: App
       </div>
 
       <section className="cost-panel cost-history">
-        <div className="cost-history-tabs" role="tablist" aria-label={tx("费用明细")} onKeyDown={handleHistoryKeyDown}>
-          {historyTabs.map(tab => (
-            <button key={tab.key} type="button" role="tab" id={`${historyId}-${tab.key}-tab`}
-              aria-selected={historyTab === tab.key} aria-controls={`${historyId}-${tab.key}-panel`}
-              tabIndex={historyTab === tab.key ? 0 : -1} onClick={() => setHistoryTab(tab.key)}>
-              {tx(tab.label)}
-            </button>
-          ))}
-        </div>
-        <div className="cost-panel-body" role="tabpanel" id={`${historyId}-orders-panel`}
-          aria-labelledby={`${historyId}-orders-tab`} hidden={historyTab !== "orders"} tabIndex={0}>
-          {ordersError ? <div className="recharge-alert error" role="alert">{ordersError}</div> : null}
+        <FilterBar>
+          <Select aria-label={tx("费用明细")} value={historyTab} onChange={event => setHistoryTab(event.target.value as HistoryTab)}>
+            {historyTabs.map(tab => <option key={tab.key} value={tab.key}>{tx(tab.label)}</option>)}
+          </Select>
+        </FilterBar>
+        <div className="cost-panel-body" hidden={historyTab !== "orders"}>
+          {ordersError ? <Alert>{ordersError}</Alert> : null}
           <PaymentHistoryTable label={tx("充值记录")} columns={[tx("充值时间"), tx("支付方式"), tx("金额"), tx("状态")]} pagination={orderHistory.pagination} total={orderHistory.total} loading={orderHistory.loading} rows={orders.map(order => [
             formatDate(order.created_at),
             tx(order.channel === "alipay" ? "支付宝" : "微信支付"),
@@ -144,9 +120,8 @@ export function GuestCostDetailsView({ api, data }: { api: ApiContext; data: App
             <span key="status" className="payment-history-status" data-status={order.status}>{order.status === "succeeded" ? tx("已支付") : tx(order.status === "closed" ? "订单已关闭" : order.status === "refunded" ? "已退款" : order.status === "refund_pending" ? "退款处理中" : "待支付")}</span>,
           ])} />
         </div>
-        <div className="cost-panel-body cost-history-usage" role="tabpanel" id={`${historyId}-usage-panel`}
-          aria-labelledby={`${historyId}-usage-tab`} hidden={historyTab !== "usage"} tabIndex={0}>
-          {usageHistory.error ? <div className="recharge-alert error" role="alert">{usageHistory.error}</div> : null}
+        <div className="cost-panel-body cost-history-usage" hidden={historyTab !== "usage"}>
+          {usageHistory.error ? <Alert>{usageHistory.error}</Alert> : null}
           <PaymentHistoryTable label={tx("消费流水")} columns={[tx("时间"), tx("模型"), tx("输入"), tx("输出"), tx("合计 Token"), tx("扣费"), tx("状态"), tx("请求 ID")]}
             pagination={usageHistory.pagination} total={usageHistory.total} loading={usageHistory.loading}
             rows={usageHistory.rows.map(entry => [

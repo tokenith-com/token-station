@@ -1,3 +1,4 @@
+import { DataTableFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { useState } from "react";
 import type { UsageBreakdownRow } from "../core/types";
@@ -23,6 +24,6 @@ export function DepartmentTokenChart({ rows }: { rows: Row[] }) {
       </div>)}
     </div>
     <div className="department-token-axis" aria-hidden="true"><span>0</span><span>{compactNumber(maximum / 2)}</span><span>{compactNumber(maximum)} Token</span></div>
-    <details open className="department-token-table"><summary>{tx("查看数据表")}</summary><div className="table-scroll"><table className="data-table"><thead><tr><th>{ui("客户团队")}</th><th>{tx("输入")}</th><th>{tx("输出")}</th><th>{tx("总量")}</th></tr></thead><tbody>{sorted.map(row => <tr key={row.id}><td>{row.name}</td><td>{formatNumber(row.input_tokens)}</td><td>{formatNumber(row.output_tokens)}</td><td>{formatNumber(row.total_tokens)}</td></tr>)}</tbody></table></div></details>
+    <details open className="department-token-table"><summary>{tx("查看数据表")}</summary><DataTableFrame label={tx("查看数据表")}><table className="data-table"><thead><tr><th>{ui("客户团队")}</th><th>{tx("输入")}</th><th>{tx("输出")}</th><th>{tx("总量")}</th></tr></thead><tbody>{sorted.map(row => <tr key={row.id}><td>{row.name}</td><td>{formatNumber(row.input_tokens)}</td><td>{formatNumber(row.output_tokens)}</td><td>{formatNumber(row.total_tokens)}</td></tr>)}</tbody></table></DataTableFrame></details>
   </div>;
 }

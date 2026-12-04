@@ -1,3 +1,4 @@
+import { Alert, Button, UnstyledButton } from "@/components/ui";
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
 import { Play, Puzzle } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -93,14 +94,15 @@ export function PluginPageView({
     <div className="plugin-page-view">
       <aside className="plugin-page-list">
         {pages.map((page) => (
-          <button className={page.key === selected.key ? "active" : ""} key={page.key} onClick={() => onSelectPage(page.key)} type="button">
+          <UnstyledButton className={page.key === selected.key ? "active" : ""} key={page.key} onClick={() => onSelectPage(page.key)} type="button">
             <Puzzle size={15} />
             <span>{page.title}</span>
-          </button>
+          </UnstyledButton>
         ))}
       </aside>
       <section
         className="section plugin-page-panel"
+        aria-label={selected.title}
         data-page-density={selected.template?.density}
         data-page-frame={selected.template?.frame}
         data-page-layout={selected.template?.layout}
@@ -108,35 +110,26 @@ export function PluginPageView({
         data-page-template={selected.template?.id}
         data-page-template-source={selected.template?.source}
       >
-        <div className="section-header">
-          <h2>{selected.title}</h2>
-        </div>
         <div className="section-body">
-          <div className="plugin-page-heading">
-            <div>
-              <p className="eyebrow">{selected.pluginID}</p>
-              <span>{selected.description || selected.id}</span>
-            </div>
-            {selected.contribution.action && selectedAction ? (
-              <PluginActionRunner
-                action={selectedAction}
-                draft={state}
-                labels={{
-                  submit: tx("执行插件面板"),
-                  submitting: tx("执行中"),
-                  unsupportedSchema: tx("该插件动作尚未注册。"),
-                }}
-                onChange={(action, field, value) => updateActionValue(selected, action, field, value)}
-                onSubmit={(action, event) => void runPageAction(selected, action, event)}
-              />
-            ) : selected.contribution.action ? (
-              <button className="secondary-button" disabled={true} type="button">
-                <Play size={14} />
-                {tx("执行插件面板")}
-              </button>
-            ) : null}
-          </div>
-          {!registered ? <p className="provider-quota-error">{tx("该插件动作尚未注册。")}</p> : null}
+          {selected.contribution.action && selectedAction ? (
+            <PluginActionRunner
+              action={selectedAction}
+              draft={state}
+              labels={{
+                submit: tx("执行插件面板"),
+                submitting: tx("执行中"),
+                unsupportedSchema: tx("该插件动作尚未注册。"),
+              }}
+              onChange={(action, field, value) => updateActionValue(selected, action, field, value)}
+              onSubmit={(action, event) => void runPageAction(selected, action, event)}
+            />
+          ) : selected.contribution.action ? (
+            <Button variant="secondary" disabled={true} type="button">
+              <Play size={14} />
+              {tx("执行插件面板")}
+            </Button>
+          ) : null}
+          {!registered ? <Alert compact>{tx("该插件动作尚未注册。")}</Alert> : null}
           {fields.length > 0 ? (
             <div className="system-settings-plugin-grid">
               {fields.map((field) => <PluginPageFieldView data={data} field={field} key={field.name} />)}

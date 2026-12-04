@@ -1,3 +1,4 @@
+import { Alert, Button, Input, FilterBar, Select } from "@/components/ui";
 import { RotateCcw, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { isSafePluginCSSValue, pluginThemeTokenEntries } from "../domain/plugin-theme";
@@ -44,20 +45,11 @@ export function PluginTemplateSettings({
   return (
     <div className="plugin-settings-page">
       {themes.length > 1 ? (
-        <div className="plugin-settings-tabs" role="tablist" aria-label={tx("主题方案")}>
-          {themes.map((theme) => (
-            <button
-              aria-selected={theme.key === selected.key}
-              className={theme.key === selected.key ? "active" : ""}
-              key={theme.key}
-              onClick={() => setSelectedKey(theme.key)}
-              role="tab"
-              type="button"
-            >
-              {localizedCapabilityTitle(theme, languageLocale())}
-            </button>
-          ))}
-        </div>
+        <FilterBar>
+          <Select aria-label={tx("主题方案")} value={selected.key} onChange={event => setSelectedKey(event.target.value)}>
+            {themes.map(theme => <option key={theme.key} value={theme.key}>{localizedCapabilityTitle(theme, languageLocale())}</option>)}
+          </Select>
+        </FilterBar>
       ) : null}
       <ThemeSettings
         key={selected.key}
@@ -78,7 +70,8 @@ function ThemeSettings({
   overrides: Record<string, string>;
   onChange?: (themeKey: string, values: Record<string, string>) => void;
 }) {
-  const [draft, setDraft] = useState<Record<string, string>>(overrides);
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const values = draft ?? overrides;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   // Only allowlisted token names survive `normalizePluginThemeOverrides`, so anything
@@ -89,16 +82,16 @@ function ThemeSettings({
   const groups = tokenGroups(editableTokens);
 
   function apply() {
-    const values = Object.fromEntries(editableTokens.flatMap(({ name }) => {
-      const value = draft[name]?.trim() ?? "";
+    const overridesToSave = Object.fromEntries(editableTokens.flatMap(({ name }) => {
+      const value = values[name]?.trim() ?? "";
       return value ? [[name, value]] : [];
     }));
-    if (Object.values(values).some((value) => !isSafePluginCSSValue(value))) {
+    if (Object.values(overridesToSave).some((value) => !isSafePluginCSSValue(value))) {
       setNotice("");
       setError(tx("样式值不安全"));
       return;
     }
-    onChange?.(capability.key, values);
+    onChange?.(capability.key, overridesToSave);
     setError("");
     setNotice(tx("设置已保存"));
   }
@@ -121,7 +114,7 @@ function ThemeSettings({
           <h2>{groupTitle(group.name)}</h2>
           <div className="plugin-settings-list">
             {group.tokens.map(({ name, defaultValue }) => {
-              const value = draft[name] ?? defaultValue;
+              const value = values[name] ?? defaultValue;
               const pickerValue = colorPickerValue(value);
               const label = tokenLabel(name);
               return (
@@ -132,19 +125,19 @@ function ThemeSettings({
                   </span>
                   <span className="plugin-setting-control">
                     {pickerValue ? (
-                      <input
+                      <Input size="md"
                         aria-label={formatTranslationTemplate(tx("{label} 颜色"), { label })}
                         className="plugin-theme-color-input"
                         type="color"
                         value={pickerValue}
-                        onChange={(event) => setDraft((current) => ({ ...current, [name]: event.target.value }))}
+                        onChange={(event) => setDraft((current) => ({ ...(current ?? overrides), [name]: event.target.value }))}
                       />
                     ) : null}
-                    <input
+                    <Input size="md"
                       aria-label={formatTranslationTemplate(tx("{label} 当前值"), { label })}
                       type="text"
                       value={value}
-                      onChange={(event) => setDraft((current) => ({ ...current, [name]: event.target.value }))}
+                      onChange={(event) => setDraft((current) => ({ ...(current ?? overrides), [name]: event.target.value }))}
                     />
                   </span>
                 </label>
@@ -155,11 +148,11 @@ function ThemeSettings({
       ))}
       {editableTokens.length > 0 ? (
         <>
-          {error ? <div className="inline-error" role="alert">{error}</div> : null}
-          {notice ? <p className="plugin-settings-notice" role="status">{notice}</p> : null}
+          {error ? <Alert>{error}</Alert> : null}
+          {notice ? <Alert variant="success">{notice}</Alert> : null}
           <div className="plugin-settings-actions">
-            <button className="compact-button secondary" type="button" onClick={restore}><RotateCcw size={14} aria-hidden="true" />{tx("恢复默认")}</button>
-            <button className="compact-button" type="button" onClick={apply}><Save size={14} aria-hidden="true" />{tx("保存设置")}</button>
+            <Button variant="secondary" size="sm" className="compact-button secondary" type="button" onClick={restore}><RotateCcw size={14} aria-hidden="true" />{tx("恢复默认")}</Button>
+            <Button variant="primary" size="sm" className="compact-button" type="button" onClick={apply}><Save size={14} aria-hidden="true" />{tx("保存设置")}</Button>
           </div>
         </>
       ) : null}

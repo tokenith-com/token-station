@@ -30,10 +30,7 @@ var dynamicGatewayMethodRoutes = []dynamicGatewayMethodRoute{
 }
 
 func TestDynamicGatewayMethodRoutesRejectWrongMethods(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := New(store)
 	t.Cleanup(func() { _ = server.Shutdown(context.Background()) })
 	app := server.Handler()

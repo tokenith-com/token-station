@@ -14,7 +14,7 @@ export default defineConfig({
         url: "http://localhost:3000",
       },
     },
-    include: ["features/**/*.test.tsx"],
+    include: ["{components,features}/**/*.test.tsx"],
     setupFiles: ["./test/setup.ts"],
   },
 });

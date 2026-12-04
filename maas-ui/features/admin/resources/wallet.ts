@@ -9,8 +9,14 @@ export type Wallet = {
   prepaid_usage: boolean;
 };
 
+export class PaymentsDisabledError extends Error {}
+
 export async function walletRequest<T>(api: ApiContext, path: string, init?: RequestInit): Promise<T> {
   const response = await adminFetch(api, path, init);
+  if (response.status === 503) {
+    const payload = await response.clone().json().catch(() => null);
+    if (payload?.error?.code === "payments_disabled") throw new PaymentsDisabledError(await readAPIError(response));
+  }
   if (!response.ok) throw new Error(await readAPIError(response));
   return response.json() as Promise<T>;
 }

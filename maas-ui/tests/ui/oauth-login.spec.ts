@@ -21,7 +21,7 @@ test.beforeEach(async ({ api }) => {
   }] });
 });
 
-test("login-home keeps the form, model scrolling, theme and mobile layout", async ({ page }, info) => {
+test("login-home shows eight model brands and usage examples across themes and viewports", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByText("设计预览", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "切回原版" })).toHaveCount(0);
@@ -51,31 +51,38 @@ test("login-home keeps the form, model scrolling, theme and mobile layout", asyn
   expect(footerBounds!.y).toBeGreaterThanOrEqual(contentBounds!.y + contentBounds!.height);
   await footer.scrollIntoViewIfNeeded();
   await capture(page, info, footer, "login-page-footer", "Login page legal footer");
-  const brandWall = page.locator(".tc-login-preview-brands");
-  await expect(brandWall.getByRole("heading", { name: "一个入口，连接主流 AI 模型" })).toBeVisible();
-  await expect(brandWall.getByRole("listitem")).toHaveCount(14);
-  const tracks = brandWall.locator(".tc-login-preview-brand-track");
-  await expect(tracks.first()).toHaveCSS("animation-name", "none");
-  const firstModel = brandWall.getByRole("listitem").first();
-  await expect(firstModel.locator("strong")).toHaveText("GPT");
-  await expect(firstModel.locator("span")).toHaveText("OpenAI");
-  const modelBounds = await firstModel.locator("strong").boundingBox();
-  const brandBounds = await firstModel.locator("span").boundingBox();
-  expect(modelBounds!.y + modelBounds!.height).toBeLessThan(brandBounds!.y);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(tracks.first()).toHaveCSS("animation-name", "tc-preview-brand-scroll");
-  await expect(tracks.nth(1)).toHaveCSS("animation-direction", "reverse");
-  await brandWall.getByRole("button", { name: "暂停滚动" }).click();
-  await expect(tracks.first()).toHaveCSS("animation-play-state", "paused");
-  await brandWall.getByRole("button", { name: "继续滚动" }).click();
-  await page.mouse.move(0, 0);
-  await expect(tracks.first()).toHaveCSS("animation-play-state", "running");
-  await brandWall.locator(".tc-login-preview-brand-lane").first().focus();
-  await expect(tracks.first()).toHaveCSS("animation-play-state", "paused");
-  await page.getByRole("heading", { name: "一个入口，连接主流 AI 模型" }).click();
-  await brandWall.scrollIntoViewIfNeeded();
-  await capture(page, info, brandWall, "login-model-brand-wall", "模型品牌墙：双行滚动");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  const models = page.getByRole("list", { name: "支持的模型" }).getByRole("listitem");
+  await expect(models).toHaveText(["OpenAI", "Anthropic", "DeepSeek", "Gemini", "Kimi", "GLM", "Qwen", "MiniMax"]);
+  await expect(page.locator(".tc-login-preview-brands, .tc-login-preview-brand-wall")).toHaveCount(0);
+  await expect(page.locator("#tc-login-preview-title")).toHaveText("TokenStation");
+  await expect(page.getByText("One Gateway. Every Model.", { exact: true })).toBeVisible();
+  await expect(page.locator(".brand-reflection")).toHaveAttribute("aria-hidden", "true");
+  expect(await page.evaluate(async () => {
+    const [font] = await document.fonts.load('48px "Kaushan Script"');
+    return font?.status;
+  })).toBe("loaded");
+  for (const model of await models.all()) {
+    expect(await model.locator(".login-model-icon").evaluate(async element => {
+      const mask = getComputedStyle(element).maskImage;
+      const url = /^url\("(.+)"\)$/.exec(mask)?.[1];
+      if (!url) return false;
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image.naturalWidth > 0;
+    })).toBe(true);
+  }
+  for (const [name, color] of [["Qwen", "rgb(97, 92, 237)"], ["MiniMax", "rgb(242, 63, 94)"]]) {
+    const pill = models.filter({ hasText: name });
+    await pill.hover();
+    await expect(pill).toHaveCSS("border-top-color", color);
+  }
+  const overview = page.locator(".tc-login-preview-overview");
+  await expect(overview).toBeVisible();
+  for (const title of ["请求趋势", "模型调用排行", "Token 用量结构", "请求健康时间线"]) {
+    await expect(overview.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await expect(overview.getByText("估算成本", { exact: true })).toBeVisible();
   const rows = page.locator(".tc-login-preview-insight");
   await expect(rows).toHaveCount(4);
   await expect(page.getByRole("heading", { name: "洞察模型使用分布" })).toBeVisible();
@@ -95,21 +102,33 @@ test("login-home keeps the form, model scrolling, theme and mobile layout", asyn
   await capture(page, info, page.locator(".tc-login-preview"), "login-design-preview-desktop", "正式登录页：桌面布局", "viewport");
   await page.getByRole("button", { name: "切换到深色模式" }).click();
   await expect(page.locator(".tc-login-preview")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#38bdf8");
+  await expect(page.locator(".tc-login-submit")).toHaveCSS("background-image", /linear-gradient/);
   await expectHeaderAlignment();
   await capture(page, info, page.locator(".tc-login-preview"), "login-design-preview-dark", "正式登录页：深色模式", "viewport");
   await page.getByRole("button", { name: "切换到浅色模式" }).click();
   await page.locator(".tc-login-preview-language button").click();
   await page.getByRole("option", { name: "English", exact: true }).click();
-  await expect(page.locator("#tc-login-preview-title").filter({ hasText: "Make every token count." })).toBeVisible();
+  await expect(page.getByText("One Gateway. Every Model.", { exact: true })).toBeVisible();
   await expect(page.locator(".tc-login-preview")).toHaveAttribute("lang", "en");
   await expectHeaderAlignment();
   await page.locator(".tc-login-preview-language button").click();
   await page.getByRole("option", { name: "简体中文", exact: true }).click();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expectHeaderAlignment();
-  await expect(page.getByLabel("密码", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await capture(page, info, page.locator(".tc-login-preview"), "login-design-preview-mobile", "正式登录页：移动端登录", "viewport");
+  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#0284c7");
+  for (const theme of ["light", "dark"] as const) {
+    if (theme === "dark") await page.getByRole("button", { name: "切换到深色模式" }).click();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expectHeaderAlignment();
+      await expect(models).toHaveCount(8);
+      await expect(page.getByLabel("密码", { exact: true })).toBeVisible();
+      await expect(overview).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture(page, info, page.locator(".tc-login-preview"), `login-design-preview-mobile-${theme}`, "正式登录页：移动端登录", "viewport");
+  }
   await page.goto("/?loginDesign=preview&auth=login");
   await expect(page.locator(".tc-login-preview")).toBeVisible();
   await expect(page.locator(".tc-home-drawer")).toHaveCount(0);
@@ -147,7 +166,7 @@ test("oauth-login provider error remains visible after callback cleanup", async 
   await seedPendingLogin(context);
   await page.goto("/overview#oauth_error=provider_error");
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
-  await expect(page.locator(".login-error")).toHaveText("OAuth 登录失败（provider_error），请重试或联系管理员。");
+  await expect(page.locator(".tc-login-card").getByRole("alert")).toHaveText("OAuth 登录失败（provider_error），请重试或联系管理员。");
   await expectCallbackCleared(page);
   await expect(page.getByRole("link", { name: "使用 UI Keycloak 登录" })).toBeVisible();
   expect(api.calls.filter(call => call.path === exchangePath)).toHaveLength(0);
@@ -165,7 +184,7 @@ for (const locale of [
       await seedPendingLogin(context);
       await page.goto("/overview#oauth_error=provider_error");
       await expect(page.locator("html")).toHaveAttribute("lang", locale.language);
-      await expect(page.locator(".login-error")).toHaveText(locale.message);
+      await expect(page.locator(".tc-login-card").getByRole("alert")).toHaveText(locale.message);
       await expectCallbackCleared(page);
       expect(api.calls.filter(call => call.path === exchangePath)).toHaveLength(0);
       await capture(page, info, page.locator(".tc-login-card"), `oauth-provider-error-${locale.language}`, "SSO 登录失败：多语言提示");
@@ -177,7 +196,7 @@ test("oauth-login unknown provider error uses a safe fallback without reflecting
   await seedPendingLogin(context);
   const callbackError = "Untrusted callback text <img src=x onerror=alert(1)>";
   await page.goto(`/overview#oauth_error=${encodeURIComponent(callbackError)}`);
-  await expect(page.locator(".login-error")).toHaveText("OAuth 登录失败（unknown_error），请重试或联系管理员。");
+  await expect(page.locator(".tc-login-card").getByRole("alert")).toHaveText("OAuth 登录失败（unknown_error），请重试或联系管理员。");
   await expect(page.locator("body")).not.toContainText(callbackError);
   await expectCallbackCleared(page);
   expect(api.calls.filter(call => call.path === exchangePath)).toHaveLength(0);
@@ -193,7 +212,8 @@ test("oauth-login successful exchange opens the personal console without a provi
   });
   await page.goto(`/overview#oauth_code=${callbackCode}`);
   await expect(page.locator(".app-shell")).toBeVisible();
-  await expect(page.getByText("个人可见范围", { exact: true })).toBeVisible();
+  await expect(page.getByText(oauthUser.name, { exact: true })).toBeVisible();
+  await expect(page.locator(".sidebar").getByRole("button", { name: "平台账号", exact: true })).toHaveCount(0);
   await expectCallbackCleared(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".login-card")).toHaveCount(0);
@@ -207,7 +227,7 @@ test("oauth-login successful exchange opens the personal console without a provi
 test("oauth-login unexpected callback stays visible and does not exchange a code", async ({ page, api }) => {
   await page.goto(`/overview#oauth_code=${callbackCode}`);
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
-  await expect(page.locator(".login-error")).toHaveText("OAuth 登录失败");
+  await expect(page.locator(".tc-login-card").getByRole("alert")).toHaveText("OAuth 登录失败");
   await expectCallbackCleared(page);
   expect(api.calls.filter(call => call.path === exchangePath)).toHaveLength(0);
   expect(await page.evaluate(key => sessionStorage.getItem(key), maasSessionStorageKey)).toBeNull();
@@ -220,7 +240,7 @@ test("oauth-login rejected exchange displays its error without opening the conso
     return { status: 400, json: { error: { code: "invalid_oauth_code", message: "Synthetic OAuth exchange expired" } } };
   });
   await page.goto(`/overview#oauth_code=${callbackCode}`);
-  await expect(page.locator(".login-error")).toHaveText("Synthetic OAuth exchange expired");
+  await expect(page.locator(".tc-login-card").getByRole("alert")).toHaveText("Synthetic OAuth exchange expired");
   await expectCallbackCleared(page);
   await expect(page.locator(".app-shell")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);

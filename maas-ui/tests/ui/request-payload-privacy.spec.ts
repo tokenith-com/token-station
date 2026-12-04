@@ -17,11 +17,12 @@ for (const role of ["admin", "team_leader"] as const) {
       api.respond("GET", "/api/admin/audit/requests/privacy-request", { log, usage: [], attempts: [], payload: { id: "privacy-body", request_id: log.request_id, request_body: "Synthetic private request", response_body: "Synthetic private response", request_truncated: false, response_truncated: false, created_at: log.created_at } });
       if (role === "admin") api.respond("GET", "/api/admin/audit/events", { data: [] });
       await page.goto("/audit/");
+      await page.locator(".request-log-link").first().click();
       await expect(page.locator(".request-id-line")).toContainText(log.request_id);
       if (role === "admin") {
         await page.getByText("展开报文内容", { exact: true }).click();
         await expect(page.getByText("Synthetic private request", { exact: true })).toBeVisible();
-        await page.getByRole("tab", { name: "响应内容", exact: true }).click();
+        await page.getByRole("combobox", { name: "报文类型" }).selectOption("response");
         await page.getByText("展开报文内容", { exact: true }).click();
         await expect(page.getByText("Synthetic private response", { exact: true })).toBeVisible();
       } else {

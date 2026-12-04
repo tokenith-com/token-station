@@ -36,10 +36,7 @@ var staticGatewayMethodRoutes = []staticGatewayMethodRoute{
 }
 
 func TestStaticGatewayMethodRoutesRejectWrongMethods(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	requestLogsBefore := len(store.ListRequestLogs())
 	auditEventsBefore := len(store.ListAuditEvents())
@@ -145,10 +142,7 @@ func TestStaticGatewayMethodRoutesPreserveCORSPreflight(t *testing.T) {
 }
 
 func TestStaticGatewayMethodRoutesPreserveMetricsScope(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := NewWithConfig(store, Config{AdminToken: "dev_admin_token", MetricsEnabled: true})
 	t.Cleanup(func() { _ = server.Shutdown(context.Background()) })
 	spy := &incrementCountingGauge{Gauge: server.metrics.inFlight}

@@ -1,5 +1,7 @@
+import { Alert, Button, Select, ModalFrame } from "@/components/ui";
 import { AlertCircle, Image as ImageIcon, LoaderCircle } from "lucide-react";
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { type ApiContext, type ModelRoute, type PluginActionDescriptor, type Provider, type ProviderResource } from "../core/types";
 import { defaultProviderImageCapabilityResourceID, imageCapabilityProfileFromAction, providerImageCapabilityResources, providerImageCapabilityState, providerImageRouteEnabled } from "../domain/provider-image-capability";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
@@ -117,55 +119,57 @@ export function ProviderImageCapability({
             <em>{tx("订阅额度")}</em>
             {busy === "disable" ? <em>{tx("正在停用")}</em> : null}
           </div>
-          {!dialogOpen && error ? <p className="provider-quota-error" role="alert">{error}</p> : null}
+          {!dialogOpen && error ? <Alert compact>{error}</Alert> : null}
         </div>
       </label>
-      {dialogOpen ? (
+      {dialogOpen ? createPortal(
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
-          <div aria-labelledby="provider-image-capability-title" aria-modal="true" className="confirm-modal provider-image-capability-modal" role="dialog">
-            <div className="provider-image-capability-modal-title">
+          <ModalFrame aria-labelledby="provider-image-capability-title" className="confirm-modal provider-image-capability-modal">
+            <div className="provider-image-capability-modal-title modal-fixed">
               <ImageIcon aria-hidden="true" size={20} />
               <div>
                 <p className="eyebrow">{tx("订阅模型")}</p>
                 <h2 id="provider-image-capability-title">{tx("测试并启用生图能力")}</h2>
               </div>
             </div>
-            <p>{tx("TokenStation 将立即向所选真实账号发送一次低质量生图请求。只有收到有效图片后才会添加线路；本次测试会消耗少量订阅额度。")}</p>
-            <label className="field">
-              <span>{tx("测试账号")}</span>
-              <select disabled={busy === "enable"} onChange={(event) => { setResourceID(event.target.value); setError(""); }} value={resourceID}>
-                <option value="">{tx("请选择可用账号")}</option>
-                {providerResources.map((resource) => {
-                  const available = resource.status === "active" && resource.healthy !== false;
-                  const capability = resource.options?.[imageProfile.capabilityOption];
-                  return <option disabled={!available} key={resource.id} value={resource.id}>
-                    {resource.name} · {providerResourceAccountLabel(resource)} · {tx(available ? formatImageGenerationCapabilityTag(capability, imageProfile.capabilitySupportedValue, imageProfile.capabilityUnsupportedValue) : "账号不可用")}
-                  </option>;
-                })}
-              </select>
-            </label>
-            {busy === "enable" ? (
-              <div className="provider-image-capability-testing" role="status">
-                <LoaderCircle aria-hidden="true" className="spin" size={20} />
-                <div><strong>{tx("正在测试生图能力")}</strong><span>{tx("正在等待真实上游返回图片，请勿关闭弹窗。")}</span></div>
-              </div>
-            ) : null}
-            {error ? <div className="provider-image-capability-error" role="alert"><AlertCircle aria-hidden="true" size={18} /><span>{error}</span></div> : null}
-            {selectedResource?.options?.[imageProfile.capabilityOption] ? (
-              <p className="provider-credential-note">
-                {formatTranslationTemplate(tx("该账号上次测试结果：{result}"), {
-                  result: tx(formatImageGenerationCapabilityTag(selectedResource.options[imageProfile.capabilityOption], imageProfile.capabilitySupportedValue, imageProfile.capabilityUnsupportedValue)),
-                })}
-              </p>
-            ) : null}
-            <div className="modal-actions">
-              <button className="secondary-button" disabled={busy === "enable"} onClick={() => setDialogOpen(false)} type="button">{tx("取消")}</button>
-              <button className="button" disabled={busy === "enable" || !resourceID} onClick={() => void configure(true, resourceID)} type="button">
-                {tx(busy === "enable" ? "正在测试生图能力" : error ? "重新测试并启用" : "开始测试并启用")}
-              </button>
+            <div className="modal-scroll-body">
+              <p>{tx("TokenStation 将立即向所选真实账号发送一次低质量生图请求。只有收到有效图片后才会添加线路；本次测试会消耗少量订阅额度。")}</p>
+              <label className="field">
+                <span>{tx("测试账号")}</span>
+                <Select disabled={busy === "enable"} onChange={(event) => { setResourceID(event.target.value); setError(""); }} value={resourceID}>
+                  <option value="">{tx("请选择可用账号")}</option>
+                  {providerResources.map((resource) => {
+                    const available = resource.status === "active" && resource.healthy !== false;
+                    const capability = resource.options?.[imageProfile.capabilityOption];
+                    return <option disabled={!available} key={resource.id} value={resource.id}>
+                      {resource.name} · {providerResourceAccountLabel(resource)} · {tx(available ? formatImageGenerationCapabilityTag(capability, imageProfile.capabilitySupportedValue, imageProfile.capabilityUnsupportedValue) : "账号不可用")}
+                    </option>;
+                  })}
+                </Select>
+              </label>
+              {busy === "enable" ? (
+                <div className="provider-image-capability-testing" role="status">
+                  <LoaderCircle aria-hidden="true" className="spin" size={20} />
+                  <div><strong>{tx("正在测试生图能力")}</strong><span>{tx("正在等待真实上游返回图片，请勿关闭弹窗。")}</span></div>
+                </div>
+              ) : null}
+              {error ? <Alert><AlertCircle aria-hidden="true" size={18} /><span>{error}</span></Alert> : null}
+              {selectedResource?.options?.[imageProfile.capabilityOption] ? (
+                <p className="provider-credential-note">
+                  {formatTranslationTemplate(tx("该账号上次测试结果：{result}"), {
+                    result: tx(formatImageGenerationCapabilityTag(selectedResource.options[imageProfile.capabilityOption], imageProfile.capabilitySupportedValue, imageProfile.capabilityUnsupportedValue)),
+                  })}
+                </p>
+              ) : null}
             </div>
-          </div>
-        </div>
+            <div className="modal-actions">
+              <Button variant="secondary" disabled={busy === "enable"} onClick={() => setDialogOpen(false)} type="button">{tx("取消")}</Button>
+              <Button variant="primary" disabled={busy === "enable" || !resourceID} onClick={() => void configure(true, resourceID)} type="button">
+                {tx(busy === "enable" ? "正在测试生图能力" : error ? "重新测试并启用" : "开始测试并启用")}
+              </Button>
+            </div>
+          </ModalFrame>
+        </div>, document.body,
       ) : null}
     </>
   );

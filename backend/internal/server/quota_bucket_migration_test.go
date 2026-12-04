@@ -3,10 +3,11 @@ package server
 import (
 	"path/filepath"
 	"testing"
+	"tokenhub/backend/internal/dbschema"
 )
 
 func TestQuotaBucketMigrationPreservesUnknownAndUserScopedHistory(t *testing.T) {
-	store := newTestMemoryStore(t)
+	store := NewMemoryStore()
 	if err := store.db.Exec("DROP TABLE quota_buckets").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -65,50 +66,36 @@ PRIMARY KEY (key_id, scope, bucket)
 func TestStoreStartupAdoptsLegacyQuotaBucketSchema(t *testing.T) {
 	databasePath := filepath.Join(t.TempDir(), "legacy-quota.db")
 	databaseURL := "sqlite://" + databasePath
-	store, err := NewStoreWithDialect(databaseURL, Config{})
+	_, db, err := OpenRawDatabase(databaseURL)
 	if err != nil {
-		t.Fatalf("create current store: %v", err)
-	}
-	if err := store.db.Exec("DROP TABLE quota_buckets").Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := store.db.Exec(`CREATE TABLE quota_buckets (
-key_id TEXT NOT NULL,
-scope TEXT NOT NULL,
-bucket TEXT NOT NULL,
-requests INTEGER NOT NULL DEFAULT 0,
-prompt_tokens INTEGER NOT NULL DEFAULT 0,
-completion_tokens INTEGER NOT NULL DEFAULT 0,
-total_tokens INTEGER NOT NULL DEFAULT 0,
-cost_usd REAL NOT NULL DEFAULT 0,
-PRIMARY KEY (key_id, scope, bucket)
-)`).Error; err != nil {
+	statements, err := dbschema.SQLiteBaselineStatements()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.db.Exec("INSERT INTO quota_buckets (key_id, scope, bucket, total_tokens) VALUES (?, ?, ?, ?)", "key_legacy", "day", "2026-08-20", 12).Error; err != nil {
-		t.Fatal(err)
-	}
-	// The legacy schema predates the ledger and the payment expansions.
-	// Remove dependent tables before their referenced tables.
-	for _, statement := range []string{
-		"DROP TABLE team_wallet_calls",
-		"DROP TABLE team_wallet_entries",
-		"DROP TABLE team_wallets",
-		"DROP TABLE wallet_usage",
-		"DROP TABLE wallet_transactions",
-		"DROP TABLE payment_refunds",
-		"DROP TABLE payment_orders",
-		"DROP TABLE user_wallets",
-		"DROP TABLE schema_migrations",
-		"DROP TABLE migration_attempts",
-	} {
-		if err := store.db.Exec(statement).Error; err != nil {
+	for _, statement := range statements {
+		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
-
 	}
-	if err := store.Close(); err != nil {
-		t.Fatalf("close seed store: %v", err)
+	// Build a genuine pre-ledger fixture rather than deleting the ledger from
+	// the current release while leaving its already-applied expansions behind.
+	if _, err := db.Exec("DROP TABLE quota_buckets"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE quota_buckets (
+        key_id TEXT NOT NULL, scope TEXT NOT NULL, bucket TEXT NOT NULL,
+        requests INTEGER NOT NULL DEFAULT 0, prompt_tokens INTEGER NOT NULL DEFAULT 0,
+        completion_tokens INTEGER NOT NULL DEFAULT 0, total_tokens INTEGER NOT NULL DEFAULT 0,
+        cost_usd REAL NOT NULL DEFAULT 0, PRIMARY KEY (key_id, scope, bucket))`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO quota_buckets (key_id, scope, bucket, total_tokens) VALUES (?, ?, ?, ?)", "key_legacy", "day", "2026-08-20", 12); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
 	}
 
 	upgraded, err := NewStoreWithDialect(databaseURL, Config{})

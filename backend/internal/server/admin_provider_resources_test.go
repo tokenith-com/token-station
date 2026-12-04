@@ -64,10 +64,7 @@ func TestAdminCreatesProviderResource(t *testing.T) {
 }
 
 func TestAdminDeletesProviderAccountRuntimeData(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{
 		Name:    "Delete Account Provider",
 		Type:    ProviderOpenAICodex,
@@ -898,10 +895,7 @@ func TestProviderTestMarksProviderUnhealthyWhenAllResourceProbesFail(t *testing.
 }
 
 func TestProviderResourceBulkOperations(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{Name: "Bulk Provider", Type: ProviderMock, Status: StatusActive, Healthy: true})
 	resource, err := store.AddProviderResource(ProviderResource{
 		Name:           "Bulk Resource",
@@ -976,10 +970,7 @@ func TestProviderResourceBulkOperations(t *testing.T) {
 }
 
 func TestProviderResourceImport(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{Name: "Import Provider", Type: ProviderMock, Status: StatusActive, Healthy: true})
 	app := newManagedTestServer(t, store).Handler()
 

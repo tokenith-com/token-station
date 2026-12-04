@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, Input, InputShell, Button, Select, UnstyledButton } from "@/components/ui";
 import { ModelCatalogNotices } from "./model-catalog-notices";
 import { Check, CircleAlert, CircleCheck, Eye, EyeOff, KeyRound, LoaderCircle, Plus, RefreshCw, Search } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -45,10 +46,10 @@ export function ProviderAPIQuickCatalog({
         <strong>{tx("选择渠道商")}</strong>
         <span>{countWithUnit(total, "个渠道", "provider", "Provider")}</span>
       </div>
-      <div className="provider-template-search provider-quick-search">
+      <InputShell className="provider-template-search provider-quick-search">
         <Search size={14} />
-        <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={tx("搜索渠道商名称或 ID")} />
-      </div>
+        <Input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={tx("搜索渠道商名称或 ID")} />
+      </InputShell>
       <div className="provider-quick-catalog-list">
         {entries.length === 0 ? (
           <div className="empty compact-empty">{tx("没有匹配的渠道商")}</div>
@@ -59,22 +60,22 @@ export function ProviderAPIQuickCatalog({
           const description = schemaString(pluginCard?.schema?.description);
           const active = entry.id === selectedID;
           return (
-            <button className={active ? "provider-quick-catalog-item active" : "provider-quick-catalog-item"} key={entry.id} onClick={() => onSelect(entry)} type="button">
+            <UnstyledButton className={active ? "provider-quick-catalog-item active" : "provider-quick-catalog-item"} key={entry.id} onClick={() => onSelect(entry)} type="button">
               <span className="provider-quick-catalog-avatar">{title.slice(0, 1).toUpperCase()}</span>
               <span className="provider-quick-catalog-copy">
                 <strong>{title}</strong>
                 <em>{description || `${providerCatalogTypeLabel(entry, providerTypeOptions)} · ${countWithUnit(entry.models_count, "个模型", "model", "モデル")}`}</em>
               </span>
               {active ? <Check size={15} /> : null}
-            </button>
+            </UnstyledButton>
           );
         })}
       </div>
-      <button className={selectedID === "custom" ? "custom-provider-button provider-quick-custom active" : "custom-provider-button provider-quick-custom"} onClick={onSelectCustom} type="button">
+      <UnstyledButton className={selectedID === "custom" ? "custom-provider-button provider-quick-custom active" : "custom-provider-button provider-quick-custom"} onClick={onSelectCustom} type="button">
         <Plus size={14} />
         <span>{tx("自定义渠道商")}</span>
         <em>{tx("填写名称和 Base URL")}</em>
-      </button>
+      </UnstyledButton>
     </section>
   );
 }
@@ -232,31 +233,31 @@ export function ProviderAPIQuickConnect({
           {custom ? (
             <div className="provider-quick-required-grid">
               <label className="field">
-                <span>{tx("渠道名称")}</span>
-                <input value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} required />
+                <span>{tx("渠道名称")}<RequiredMark /></span>
+                <Input size="md" value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} required />
               </label>
               <label className="field">
-                <span>Base URL</span>
-                <input value={values.base_url ?? ""} onChange={(event) => updateConnectionValue("base_url", event.target.value)} required />
+                <span>Base URL<RequiredMark /></span>
+                <Input size="md" value={values.base_url ?? ""} onChange={(event) => updateConnectionValue("base_url", event.target.value)} required />
               </label>
               <label className="field">
-                <span>{tx("渠道商类型")}</span>
-                <select value={values.type ?? ""} onChange={(event) => updateConnectionValue("type", event.target.value)} required>
+                <span>{tx("渠道商类型")}<RequiredMark /></span>
+                <Select value={values.type ?? ""} onChange={(event) => updateConnectionValue("type", event.target.value)} required>
                   {connectionProviderTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
           ) : (
             <label className="field">
               <span>Base URL</span>
-              <input value={values.base_url ?? ""} onChange={(event) => updateConnectionValue("base_url", event.target.value)} />
+              <Input size="md" value={values.base_url ?? ""} onChange={(event) => updateConnectionValue("base_url", event.target.value)} />
             </label>
           )}
 
           <label className="field provider-quick-key-field">
-            <span>{apiKeyRequired ? "API Key" : tx("认证密钥（可选）")}</span>
-            <div className="provider-quick-key-input">
-              <input
+            <span>{apiKeyRequired ? "API Key" : tx("认证密钥（可选）")}{(apiKeyRequired) && <RequiredMark />}</span>
+            <InputShell className="provider-quick-key-input">
+              <Input size="md"
                 autoComplete="new-password"
                 autoFocus
                 value={values.api_key ?? ""}
@@ -268,28 +269,28 @@ export function ProviderAPIQuickConnect({
                 onInvalid={handleRequiredFieldInvalid}
                 required={apiKeyRequired}
               />
-              <button aria-label={tx(showKey ? "隐藏 API Key" : "显示 API Key")} onClick={() => setShowKey((current) => !current)} type="button">
+              <UnstyledButton aria-label={tx(showKey ? "隐藏 API Key" : "显示 API Key")} onClick={() => setShowKey((current) => !current)} type="button">
                 {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            </div>
+              </UnstyledButton>
+            </InputShell>
             {entry?.doc_url ? <a href={entry.doc_url} rel="noreferrer" target="_blank">{tx(apiKeyRequired ? "获取 API Key" : "查看官方配置文档")}</a> : null}
           </label>
           <div className="provider-quick-test-row">
-            <button
-              className={connectionTest.status === "testing" ? "secondary-button provider-quick-test-button testing" : "secondary-button provider-quick-test-button"}
+            <Button variant="secondary" size="sm"
+              className={connectionTest.status === "testing" ? "provider-quick-test-button testing" : "provider-quick-test-button"}
               disabled={!connectionReady || connectionTest.status === "testing"}
               onClick={() => void testConnection()}
               type="button"
             >
               {connectionTest.status === "testing" ? <LoaderCircle size={14} /> : <RefreshCw size={14} />}
               {tx(connectionTest.status === "testing" ? "正在测试" : "测试连接")}
-            </button>
+            </Button>
             {connectionTest.status !== "idle" && connectionTest.status !== "testing" ? (
-              <div className={`provider-quick-test-status ${connectionTest.status}`} aria-live="polite" role="status">
+              <Alert variant={connectionTest.status} compact>
                 {connectionTest.status === "success" ? <CircleCheck size={15} /> : <CircleAlert size={15} />}
                 <span>{connectionTest.message}</span>
-                {connectionTest.latencyMS !== undefined ? <strong>{connectionTest.latencyMS} ms</strong> : null}
-              </div>
+                {connectionTest.latencyMS !== undefined ? <strong> {connectionTest.latencyMS} ms</strong> : null}
+              </Alert>
             ) : null}
           </div>
         </div>
@@ -306,11 +307,11 @@ export function ProviderAPIQuickConnect({
                 <span>{modelsError ? tx("加载失败") : modelsLoading ? tx("加载中") : countRatioWithUnit(selectedModelCount, modelCount, "个待引入模型", "model to import", "件の取り込み予定モデル", "models to import")}</span>
               </div>
               <div className="provider-quick-model-tools">
-                <div className="provider-template-search provider-quick-model-search">
+                <InputShell className="provider-template-search provider-quick-model-search">
                   <Search size={14} />
-                  <input value={modelQuery} onChange={(event) => onModelQueryChange(event.target.value)} placeholder={tx("搜索模型、能力、参数")} />
-                </div>
-                <button className="secondary-button" onClick={onReloadModels} type="button"><RefreshCw size={14} />{tx("重新加载")}</button>
+                  <Input type="search" value={modelQuery} onChange={(event) => onModelQueryChange(event.target.value)} placeholder={tx("搜索模型、能力、参数")} />
+                </InputShell>
+                <Button variant="secondary" onClick={onReloadModels} type="button"><RefreshCw size={14} />{tx("重新加载")}</Button>
               </div>
               <div className="provider-quick-model-list">
                 {modelsLoading ? (
@@ -327,7 +328,7 @@ export function ProviderAPIQuickConnect({
                         <strong>{model.display_name || model.name}</strong><ModelCatalogNotices metadata={model.metadata} />
                         <span>{model.canonical_name || model.id} ← {model.id} · {model.family || model.category || model.type || "model"} · {tx("渠道成本")} {formatModelPrice(model)}</span>
                       </div>
-                      <button
+                      <UnstyledButton
                         aria-checked={enabled}
                         aria-label={`${tx(enabled ? "移除" : "引入")} ${model.display_name || model.name}`}
                         className={enabled ? "provider-quick-model-switch active" : "provider-quick-model-switch"}
@@ -348,31 +349,31 @@ export function ProviderAPIQuickConnect({
           <div className="provider-form-grid provider-quick-advanced-grid">
             <label className="field">
               <span>Provider ID</span>
-              <input value={values.id ?? ""} onChange={(event) => onUpdate("id", event.target.value)} placeholder={custom ? tx("例如 prv_company_proxy") : tx("留空自动生成")} />
+              <Input size="md" value={values.id ?? ""} onChange={(event) => onUpdate("id", event.target.value)} placeholder={custom ? tx("例如 prv_company_proxy") : tx("留空自动生成")} />
             </label>
             {!custom ? (
               <label className="field">
                 <span>{tx("渠道名称")}</span>
-                <input value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} />
+                <Input size="md" value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} />
               </label>
             ) : null}
             {!custom ? <label className="field">
-              <span>{tx("渠道商类型")}</span>
-              <select value={values.type ?? ""} onChange={(event) => updateConnectionValue("type", event.target.value)} required>
+              <span>{tx("渠道商类型")}<RequiredMark /></span>
+              <Select value={values.type ?? ""} onChange={(event) => updateConnectionValue("type", event.target.value)} required>
                 {connectionProviderTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
+              </Select>
             </label> : null}
             <ProviderAuthModeField values={values} onUpdate={updateConnectionValue} providerTypeOptions={connectionProviderTypeOptions} />
             <label className="field">
               <span>{tx("优先级")}</span>
-              <input value={values.priority ?? "10"} type="number" onChange={(event) => onUpdate("priority", event.target.value)} />
+              <Input size="md" value={values.priority ?? "10"} type="number" onChange={(event) => onUpdate("priority", event.target.value)} />
             </label>
-            <label className="field">
+            <label className="field provider-system-prompt-setting">
               <span>{tx("系统提示词转换")}</span>
-              <select value={values.system_prompt_transform_policy ?? "preserve"} onChange={(event) => onUpdate("system_prompt_transform_policy", event.target.value)}>
+              <Select value={values.system_prompt_transform_policy ?? "preserve"} onChange={(event) => onUpdate("system_prompt_transform_policy", event.target.value)}>
                 <option value="preserve">{tx("保留系统提示词块")}</option>
                 <option value="strip">{tx("移除客户端归因块")}</option>
-              </select>
+              </Select>
               <small>{tx("Provider 插件可声明默认策略；未声明时默认移除客户端归因块。")}</small>
             </label>
           </div>

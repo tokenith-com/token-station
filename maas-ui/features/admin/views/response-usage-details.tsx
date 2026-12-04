@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui";
 import { useMemo } from "react";
 import type { RequestPayloadLog } from "../core/types";
 import { responseUsage } from "../domain/response-usage";
@@ -19,7 +20,7 @@ export function ResponseUsageDetails({ payload }: { payload: RequestPayloadLog |
   return <section className="response-usage-details" aria-label={tx("响应中的全部用量字段")}>
     <p className="diagnostic-caption">{tx("按响应实际保存的字段展示；未返回的字段不补零，多条记录可能是累计值，请勿直接相加。")}</p>
     <p className="usage-field-help">{tx("分类仅用于阅读。相同数值的不同字段可能是别名或包含关系，不代表额外消耗。")}</p>
-    {payload?.response_truncated || usage.captureTruncated ? <p className="diagnostic-warning">{tx("内容已截断，仅展示已保存的部分。")}</p> : null}
+    {payload?.response_truncated || usage.captureTruncated ? <Alert variant="warning" compact>{tx("内容已截断，仅展示已保存的部分。")}</Alert> : null}
     {usage.records.length ? usage.records.map((record, index) => {
       const entries = Object.entries(record.value as object);
       return <div className="usage-record" key={record.path}>
@@ -31,6 +32,6 @@ export function ResponseUsageDetails({ payload }: { payload: RequestPayloadLog |
         })}</div>)}</div>
       </div>;
     }) : <p className="compact-empty">{tx("未采集原始用量；标准化计量请查看 Token 与成本。")}</p>}
-    {usage.limited || nodes > 1600 ? <p className="diagnostic-warning">{tx("展示已达上限，请查看原始内容")}</p> : null}
+    {usage.limited || nodes > 1600 ? <Alert variant="warning" compact>{tx("展示已达上限，请查看原始内容")}</Alert> : null}
   </section>;
 }

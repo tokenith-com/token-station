@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { RequiredMark, Alert, Button, UnstyledButton, Input, InputShell, ModalFrame } from "@/components/ui";
+import { Mail } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestActivation, requestCaptcha } from "../core/registration-api";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
 import { type AgreementDocument, paymentAgreement, termsOfService } from "./consumer-agreements";
@@ -9,12 +11,12 @@ function AgreementDialog({ document, onClose }: { document: AgreementDocument; o
   const title = document.key === "terms" ? tx("《用户服务协议》") : tx("《支付协议》");
   return (
     <div className="consumer-agreement-backdrop" onClick={onClose}>
-      <div {...focus} className="consumer-agreement-dialog" role="dialog" aria-modal="true" aria-labelledby="consumer-agreement-title" onClick={event => event.stopPropagation()}>
+      <ModalFrame {...focus} className="consumer-agreement-dialog modal-frame" aria-labelledby="consumer-agreement-title" onClick={event => event.stopPropagation()}>
         <header>
           <h2 id="consumer-agreement-title">{title}</h2>
           <p>{formatTranslationTemplate(tx("更新日期：{date}"), { date: document.updatedAt })}</p>
         </header>
-        <div className="consumer-agreement-body" lang="zh-CN">
+        <div className="consumer-agreement-body modal-scroll-body" lang="zh-CN">
           {document.preface.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
           {document.sections.map(section => (
             <section key={section.title}>
@@ -23,13 +25,14 @@ function AgreementDialog({ document, onClose }: { document: AgreementDocument; o
             </section>
           ))}
         </div>
-        <footer><button className="button login-submit" type="button" onClick={onClose}>{tx("我已阅读")}</button></footer>
-      </div>
+        <footer><Button variant="primary" size="md" className="button login-submit" type="button" onClick={onClose}>{tx("我已阅读")}</Button></footer>
+      </ModalFrame>
     </div>
   );
 }
 
 export function ConsumerRegistration({ onBack }: { onBack: () => void }) {
+  const captchaInputId = useId();
   const [email, setEmail] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [opened, setOpened] = useState<AgreementDocument | null>(null);
@@ -104,12 +107,12 @@ export function ConsumerRegistration({ onBack }: { onBack: () => void }) {
           <p>{formatTranslationTemplate(tx("激活邮件已发送至 {email}，请点击邮件中的链接设置密码，完成注册。"), { email: sentTo })}</p>
         </div>
         <p className="consumer-form-note">{tx("没有收到？请检查垃圾邮件文件夹，或稍后重新发送。")}</p>
-        {error ? <div className="login-error" role="alert">{error}</div> : null}
-        <button className="button login-submit" type="button" disabled={sending || remaining > 0} onClick={() => void send(sentTo)}>
+        {error ? <Alert>{error}</Alert> : null}
+        <Button variant="primary" size="md" className="button login-submit" type="button" disabled={sending || remaining > 0} onClick={() => void send(sentTo)}>
           {sending ? tx("发送中…") : remaining > 0 ? formatTranslationTemplate(tx("{seconds} 秒后可重新发送"), { seconds: String(remaining) }) : tx("重新发送激活邮件")}
-        </button>
-        <button className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={() => { setSentTo(""); setError(""); }}>{tx("更换邮箱")}</button>
-        <button className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={onBack}>{tx("已有账号？返回登录")}</button>
+        </Button>
+        <UnstyledButton className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={() => { setSentTo(""); setError(""); }}>{tx("更换邮箱")}</UnstyledButton>
+        <UnstyledButton className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={onBack}>{tx("已有账号？返回登录")}</UnstyledButton>
       </div>
     );
   }
@@ -118,26 +121,32 @@ export function ConsumerRegistration({ onBack }: { onBack: () => void }) {
     <>
       <form className="login-card login-account-card consumer-registration" onSubmit={submit}>
         <div className="consumer-registration-heading"><h1>{tx("注册账号")}</h1><p>{tx("输入邮箱，我们将发送激活链接")}</p></div>
-        <label className="login-account-field"><span>{tx("邮箱")}</span><input aria-label={tx("邮箱")} autoComplete="email" placeholder={tx("邮箱")} required type="email" value={email} onChange={event => setEmail(event.target.value)} disabled={sending} /></label>
         <label className="login-account-field">
-          <span>{tx("验证码")}</span>
-          <div className="consumer-captcha-row">
-            <input aria-label={tx("验证码")} autoComplete="off" placeholder={tx("验证码")} value={captchaAnswer} onChange={event => setCaptchaAnswer(event.target.value)} disabled={sending} maxLength={6} />
-            <button type="button" className="consumer-captcha-image" onClick={() => void loadCaptcha()} disabled={sending || captchaLoading} aria-label={tx("刷新验证码")} title={tx("刷新验证码")}>
-              {captcha ? <img src={captcha.image} alt={tx("验证码")} /> : <span>{captchaLoading ? tx("加载中…") : tx("点击刷新")}</span>}
-            </button>
-          </div>
+          <span>{tx("邮箱")}<RequiredMark /></span>
+          <InputShell as="span" className="tc-login-input-wrap">
+            <Mail className="tc-login-input-icon" aria-hidden="true" size={18} />
+            <Input size="md" aria-label={tx("邮箱")} autoComplete="email" className="tc-login-input" placeholder={tx("邮箱")} required type="email" value={email} onChange={event => setEmail(event.target.value)} disabled={sending} />
+          </InputShell>
         </label>
+        <div className="login-account-field">
+          <label htmlFor={captchaInputId}><span>{tx("验证码")}<RequiredMark /></span></label>
+          <div className="consumer-captcha-row">
+            <Input id={captchaInputId} size="md" aria-label={tx("验证码")} aria-required="true" autoComplete="off" placeholder={tx("验证码")} value={captchaAnswer} onChange={event => setCaptchaAnswer(event.target.value)} disabled={sending} maxLength={6} />
+            <UnstyledButton type="button" className="consumer-captcha-image" onClick={() => void loadCaptcha()} disabled={sending || captchaLoading} aria-label={tx("刷新验证码")} title={tx("刷新验证码")}>
+              {captcha ? <img src={captcha.image} alt={tx("验证码")} /> : <span>{captchaLoading ? tx("加载中…") : tx("点击刷新")}</span>}
+            </UnstyledButton>
+          </div>
+        </div>
         <div className="consumer-agreement-consent">
           <input id="consumer-agreement-check" type="checkbox" checked={agreed} disabled={sending} onChange={event => setAgreed(event.target.checked)} />
           <label htmlFor="consumer-agreement-check">{tx("我已阅读并同意")}</label>
-          <button type="button" className="consumer-agreement-link" onClick={() => setOpened(termsOfService)}>{tx("《用户服务协议》")}</button>
+          <UnstyledButton type="button" className="consumer-agreement-link" onClick={() => setOpened(termsOfService)}>{tx("《用户服务协议》")}</UnstyledButton>
           <span>{tx("和")}</span>
-          <button type="button" className="consumer-agreement-link" onClick={() => setOpened(paymentAgreement)}>{tx("《支付协议》")}</button>
+          <UnstyledButton type="button" className="consumer-agreement-link" onClick={() => setOpened(paymentAgreement)}>{tx("《支付协议》")}</UnstyledButton>
         </div>
-        {error ? <div className="login-error" role="alert">{error}</div> : null}
-        <button className="button login-submit" type="submit" disabled={sending}>{sending ? tx("发送中…") : tx("发送激活邮件")}</button>
-        <button className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={onBack}>{tx("已有账号？返回登录")}</button>
+        {error ? <Alert>{error}</Alert> : null}
+        <Button variant="primary" size="md" className="button login-submit" type="submit" disabled={sending}>{sending ? tx("发送中…") : tx("发送激活邮件")}</Button>
+        <UnstyledButton className="consumer-auth-link consumer-back" type="button" disabled={sending} onClick={onBack}>{tx("已有账号？返回登录")}</UnstyledButton>
       </form>
       {dialog}
     </>

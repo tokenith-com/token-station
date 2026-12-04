@@ -187,11 +187,24 @@ cp deploy/.env.example deploy/.env
 - `TOKENHUB_SECRET_KEY`: バックエンド暗号化ルートキー。PostgreSQL と既存の SQLite データベースでは、32 バイト以上の安定した値が必須です。新規のファイル型 SQLite デプロイでは、プレースホルダーのままにするとデータベースの隣に権限 `0600` のキーファイルを生成します。
 - `TOKENHUB_IMAGE_TAG`: 管理対象 TokenStation イメージのタグ。デフォルトは `latest`。
 - `TOKENHUB_PUBLIC_BASE_URL`: ユーザーに表示するバックエンド URL。
+- `TOKENHUB_FRONTEND_BASE_PATH`: コンソールのビルド時 URL プレフィックス。Next.js に組み込まれるため、変更後はフロントエンドイメージを再ビルドしてください。
 - `TOKENHUB_API_BASE_URL`: ブラウザの管理コンソールが使用するバックエンド URL。フロントエンドサーバーが実行時に読み取ります。非推奨の `NEXT_PUBLIC_API_BASE_URL` は、1 回の互換期間に限りフォールバックとして残します。
 - `TOKENHUB_BACKEND_PORT`: バックエンドのホスト側ポート。デフォルトは `8080`。
 - `TOKENHUB_FRONTEND_PORT`: 管理コンソールのホスト側ポート。デフォルトは `3000`。
 - `TOKENHUB_BACKEND_REPLICAS`: リモート PostgreSQL Compose のバックエンドレプリカ数。デフォルトは `2`。
 - `TOKENHUB_FRONTEND_REPLICAS`: リモート PostgreSQL Compose のフロントエンドレプリカ数。デフォルトは `2`。
+
+### 同一オリジンのサブパスでのコンソール
+
+リバースプロキシは、1 つのホスト名の別々のプレフィックスでコンソールとバックエンド API を公開できます。その場合、`TOKENHUB_PUBLIC_BASE_URL`、`TOKENHUB_API_BASE_URL`、`TOKENHUB_CORS_ALLOWED_ORIGINS` を同じ構成に揃えてください:
+
+- フロントエンドイメージを `TOKENHUB_FRONTEND_BASE_PATH=/gateway/tokenhub` でビルドします。
+- フロントエンド実行時の `TOKENHUB_API_BASE_URL=/gateway/tokenhub-api` を設定します。相対値にすると、ブラウザーのリクエストは現在のオリジンに留まります。
+- バックエンドの `TOKENHUB_PUBLIC_BASE_URL=https://console.example.com/gateway/tokenhub-api` と `TOKENHUB_CORS_ALLOWED_ORIGINS=https://console.example.com` を設定します。CORS はパスを含まないオリジンと照合します。
+- ID プロバイダーに `https://console.example.com/gateway/tokenhub-api/api/admin/auth/oauth/callback` を登録します。
+- 両方のプレフィックスをそれぞれのサービスへルーティングしますが、2 つのルールは扱いが異なります。バックエンドへ転送する前に `/gateway/tokenhub-api` を取り除きます。Next.js へ転送するときは `/gateway/tokenhub` を残してください。バンドルはこのプレフィックスでビルドされているため、取り除くとコンソールのルートが `/` になり、そのプレフィックスへ戻すリダイレクトがループします。プレフィックス付きのアセットも一致しなくなります。たとえば末尾にスラッシュを付けない `proxy_pass http://frontend:3000;` なら、上流 URI は `/gateway/tokenhub/` のままです。OAuth コールバックの cookie パスは書き換えないでください。バックエンドが設定されたリダイレクト URI から導出します。
+
+この構成では、同じオリジン上の他のアプリケーションがブラウザーのセキュリティ境界を共有します。同じタブ内の同オリジンのスクリプトは同一オリジンのストレージを読み取れます。この信頼が許容できない場合は、別のホスト名で分離してください。Compose のビルド引数はローカルビルドにのみ影響するため、実行時に変数を変えてもビルド済みイメージは変わりません。`./start.sh` を使う場合は、Next.js の起動前に変数をエクスポートするか、フロントエンドの環境ファイルへ記述してください。
 
 バックエンドは `/docs` で公開ゲートウェイ API リファレンスを提供し、`/openapi.json` と `/openapi.yaml` で機械可読の OpenAPI 3.1 契約を提供します。ドキュメント内の server URL は `TOKENHUB_PUBLIC_BASE_URL` が設定されていればそれを使用し、未設定の場合は現在のリクエスト origin を使用します。リバースプロキシ配下では、`TOKENHUB_PUBLIC_BASE_URL` をブラウザから到達できるバックエンド origin と一致させてください。
 
@@ -520,7 +533,7 @@ WAL モードのファイル型 SQLite は、書き込み用の主接続 1 本�
 
 管理者向けデータベース状態応答は、`primary`、`read`、`analytics` の `pools` 統計として `max_open_connections`、`open_connections`、`in_use`、`idle`、`wait_count`、累積 `wait_duration_ms` を返します。`sqlite_files` はファイルのメタデータから `database_bytes`、`wal_bytes`、`shm_bytes` を返し、チェックポイントを実行しません。database ping の失敗ログは `pool=<name>` で対象プールを示します。
 
-日次利用量と UTC 時系列は、履歴レコード全体を Go に読み込まず、インデックスを使った対象期間の SQL 集計を行います。内訳の各ディメンションは同じデータベーススナップショットを共有し、リクエストの記録中も合計の整合性を保ちます。利用量リクエストの 10 秒の期限には、メタデータ読み込みとデータベースクエリが含まれます。従来のサマリーと内訳エンドポイントは引き続き全履歴を対象とするため、保持データ量に応じて処理量が増える可能性があります。すべての負荷で 1 秒未満の応答を保証する変更ではありません。追加型のスキーママイグレーションで利用量の複合インデックスを作成します。既存の大きなデータベースでは、インデックス作成時に既存行を読み取るため、アップグレード後の初回起動に向けて移行時間を設け、十分なディスク空き容量と I/O 処理能力を確保してください。
+日次利用量と UTC 時系列は、履歴レコード全体を Go に読み込まず、インデックスを使った対象期間の SQL 集計を行います。内訳の各ディメンションは同じデータベーススナップショットを共有し、リクエストの記録中も合計の整合性を保ちます。利用量リクエストの 10 秒の期限には、メタデータ読み込みとデータベースクエリが含まれます。オンラインバックフィル完了後、概要サマリーと期間指定のない内訳は通常、過去の投影を読み取ります。独立した `/api/admin/usage/summary` は従来の全履歴 SQL 集計を維持し、期間レポートと時系列は期間限定の SQL クエリを維持します。SQLite の数値安全フォールバックも元の履歴を読み取ります。すべての負荷で 1 秒未満の応答を保証するものではありません。投影、キャッシュ、更新の詳細は[管理概要とアラート履歴](development/admin-overview.md)を参照してください。追加型のスキーママイグレーションで利用量の複合インデックスを作成します。既存の大きなデータベースでは、インデックス作成時に既存行を読み取るため、アップグレード後の初回起動に向けて移行時間を設け、十分なディスク空き容量と I/O 処理能力を確保してください。
 
 ホストが応答する場合は、再起動前にタイムスタンプを記録し、同じ時間帯の情報を比較します。
 
