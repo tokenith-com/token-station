@@ -1,5 +1,6 @@
 export const customerTerminologyTranslations = {
   "en": {
+    "选择团队": "Select team",
     "未关联资源账号": "Unassigned resource account",
     "未关联资源账号：包含使用供应商直接凭证或未记录资源账号归属的用量。": "Unassigned resource account: includes usage through direct provider credentials or records without resource-account attribution.",
     "客户团队总览": "Customer team overview",
@@ -32,7 +33,6 @@ export const customerTerminologyTranslations = {
     "主客户团队 · 责任归属": "Primary customer team · Accountability",
     "主客户团队决定成本归属、额度审批和默认责任；客户团队角色决定哪些成员可以访问客户项目。": "The primary customer team determines cost attribution, quota approvals, and default accountability; customer team roles determine which members can access the customer project.",
     "主客户团队承担成本、审批和责任归属；协作客户团队按所选角色获得客户项目访问权限。": "The primary customer team owns costs, approvals, and accountability; collaborating customer teams receive customer project access through their selected roles.",
-    "主客户团队（必选）": "Primary customer team (required)",
     "仅客户团队负责人（兼容）": "customer team leaders only (legacy)",
     "今日客户项目归因": "Today's customer project Attribution",
     "全部客户项目": "All customer projects",
@@ -41,7 +41,6 @@ export const customerTerminologyTranslations = {
     "创建客户项目": "Create customer project",
     "协作客户团队": "Collaborating customer team",
     "协作客户团队 · 访问权限": "Collaborating customer teams · Access",
-    "协作客户团队（可选）": "Collaborating customer teams (optional)",
     "协议支持不代表模型可用。请填写符合客户项目和 Key 权限的模型 ID，再运行示例。": "Protocol support does not guarantee model access. Enter a model ID allowed by your customer project and key before running the example.",
     "客户团队与权限": "customer teams and Permissions",
     "客户团队余额（USD）": "customer team balance (USD)",
@@ -203,6 +202,7 @@ export const customerTerminologyTranslations = {
     "同一用户从多个客户团队或单独成员关系获得权限时，系统采用最高角色。": "When a user receives access from multiple customer teams or direct membership, the highest role applies."
   },
   "ja": {
+    "选择团队": "チームを選択",
     "未关联资源账号": "リソースアカウント未関連付け",
     "未关联资源账号：包含使用供应商直接凭证或未记录资源账号归属的用量。": "リソースアカウント未関連付け：プロバイダーの直接認証情報による利用や、リソースアカウント帰属が記録されていない利用を含みます。",
     "客户团队总览": "顧客チーム概要",
@@ -236,7 +236,6 @@ export const customerTerminologyTranslations = {
     "主客户团队 · 责任归属": "プライマリ顧客チーム・責任",
     "主客户团队决定成本归属、额度审批和默认责任；客户团队角色决定哪些成员可以访问客户项目。": "プライマリ顧客チームはコスト配賦、クォータ承認、既定の責任を決め、顧客チームロールはアクセス可能なメンバーを決めます。",
     "主客户团队承担成本、审批和责任归属；协作客户团队按所选角色获得客户项目访问权限。": "プライマリ顧客チームはコスト、承認、責任を担い、協力顧客チームは選択したロールに応じて 顧客プロジェクト アクセスを取得します。",
-    "主客户团队（必选）": "プライマリ顧客チーム（必須）",
     "仅客户团队负责人（兼容）": "顧客チームリーダーのみ（互換）",
     "今日客户项目归因": "本日の 顧客プロジェクト 帰属",
     "全部客户项目": "すべての 顧客プロジェクト",
@@ -245,7 +244,6 @@ export const customerTerminologyTranslations = {
     "创建客户项目": "顧客プロジェクト を作成",
     "协作客户团队": "協力顧客チーム",
     "协作客户团队 · 访问权限": "協力顧客チーム・アクセス権",
-    "协作客户团队（可选）": "協力顧客チーム（任意）",
     "协议支持不代表模型可用。请填写符合客户项目和 Key 权限的模型 ID，再运行示例。": "プロトコル対応はモデルの利用を保証しません。顧客プロジェクトと Key で許可されたモデル ID を入力してから例を実行してください。",
     "同一用户从多个客户团队或单独成员关系获得权限时，系统采用最高角色。": "同じユーザーが複数顧客チームまたは直接メンバーシップから権限を得る場合、最上位ロールが適用されます。",
     "客户团队与权限": "顧客チームと権限",
@@ -406,6 +404,7 @@ export const customerTerminologyTranslations = {
     "客户团队不存在或已删除，请刷新客户团队列表": "顧客チームが存在しないか削除されています。顧客チーム一覧を更新してください。"
   },
   "ru": {
+    "选择团队": "Выбрать команду",
     "未关联资源账号": "Ресурсный аккаунт не назначен",
     "未关联资源账号：包含使用供应商直接凭证或未记录资源账号归属的用量。": "Включает использование прямых учётных данных провайдера или записи без привязки к ресурсному аккаунту.",
     "客户团队总览": "Обзор команды клиента",
@@ -439,7 +438,6 @@ export const customerTerminologyTranslations = {
     "主客户团队 · 责任归属": "Основная команда клиентов · Ответственность",
     "主客户团队决定成本归属、额度审批和默认责任；客户团队角色决定哪些成员可以访问客户项目。": "Основная команда клиентов определяет распределение затрат и согласования, а роли команд клиентов определяют доступ участников.",
     "主客户团队承担成本、审批和责任归属；协作客户团队按所选角色获得客户项目访问权限。": "Основная команда клиентов несет ответственность за затраты и согласования; команды клиентов-соавторы получают доступ согласно назначенным ролям.",
-    "主客户团队（必选）": "Основная команда клиентов (обязательно)",
     "仅客户团队负责人（兼容）": "Только руководители команды клиентов (совместимость)",
     "今日客户项目归因": "Атрибуция проектов клиентов за сегодня",
     "全部客户项目": "Все проекты клиентов",
@@ -448,7 +446,6 @@ export const customerTerminologyTranslations = {
     "创建客户项目": "Создать проект клиентов",
     "协作客户团队": "Команда клиентов-соавтор",
     "协作客户团队 · 访问权限": "Команды клиентов-соавторы · Права доступа",
-    "协作客户团队（可选）": "Команды клиентов-соавторы (опционально)",
     "协议支持不代表模型可用。请填写符合客户项目和 Key 权限的模型 ID，再运行示例。": "Поддержка протокола не гарантирует доступность модели. Укажите ID модели, разрешенной в проекте клиентов и ключе, перед запуском примера.",
     "同一用户从多个客户团队或单独成员关系获得权限时，系统采用最高角色。": "Если пользователь получает доступ из нескольких команд клиентов или напрямую, применяется высшая роль.",
     "客户团队与权限": "Команды клиентов и права",

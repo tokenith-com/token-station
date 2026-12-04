@@ -1,11 +1,13 @@
 "use client";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 
-import { ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
+import { Alert, DataTableFrame, Button, Pagination, FilterBar, Select } from "@/components/ui";
+import { ListFilter } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ApiContext, type AppData, type UsagePoint } from "../core/types";
 import { compactNumber, formatMoney, formatNumber } from "../domain/formatting";
 import { tx } from "../i18n/runtime";
+import { usePagination } from "../shared/pagination";
 import { cacheHitRate, executiveDepartmentRows, executiveMemberRows, type ExecutiveMemberRow } from "./usage-billing";
 import { useUsageReport } from "./use-usage-report";
 
@@ -41,13 +43,14 @@ export function PlatformOverviewContent({ api, data }: { api: ApiContext; data: 
       <section className="platform-overview-section">
         <header className="platform-overview-heading">
           <div className="platform-overview-range-row">
-            <div className="platform-overview-range dashboard-segmented-control" role="tablist" aria-label={tx("报表时间范围")}>
-              {rangeOptions.map(option => (
-                <button aria-selected={range === option.key} className={range === option.key ? "active" : ""} key={option.key} onClick={() => setRange(option.key)} role="tab" type="button">
-                  {tx(option.label)}
-                </button>
-              ))}
-            </div>
+            <FilterBar>
+              <Select aria-label={tx("报表时间范围")} value={range} onChange={event => setRange(event.target.value as OverviewRange)}>
+                {rangeOptions.map(option => <option key={option.key} value={option.key}>{tx(option.label)}</option>)}
+              </Select>
+              <Select aria-label={tx("趋势指标")} value={metric} onChange={event => setMetric(event.target.value as OverviewMetric)}>
+                {metricOptions.map(option => <option key={option.key} value={option.key}>{tx(option.label)}</option>)}
+              </Select>
+            </FilterBar>
           </div>
         </header>
 
@@ -67,13 +70,6 @@ export function PlatformOverviewContent({ api, data }: { api: ApiContext; data: 
         <article className="platform-overview-panel platform-overview-trend">
           <div className="platform-overview-panel-head">
             <h2>{tx("成本与用量趋势")}</h2>
-            <div className="platform-overview-metrics dashboard-segmented-control" role="tablist" aria-label={tx("趋势指标")}>
-              {metricOptions.map(option => (
-                <button aria-selected={metric === option.key} className={metric === option.key ? "active" : ""} key={option.key} onClick={() => setMetric(option.key)} role="tab" type="button">
-                  {tx(option.label)}
-                </button>
-              ))}
-            </div>
           </div>
           <OverviewTrendChart metric={metric} points={points} />
         </article>
@@ -96,10 +92,7 @@ export function PlatformOverviewContent({ api, data }: { api: ApiContext; data: 
           <div className="platform-overview-panel-head">
             <h2>{tx("用户排名")}</h2>
           </div>
-          {error ? <div className="overview-member-empty" role="alert">
-            <p>{error}</p>
-            <button className="secondary-button" onClick={refresh} type="button">{tx("重试")}</button>
-          </div> : report ? <MemberRankingTable rows={members} totalTokens={totalTokens} /> : <div className="overview-member-empty" role="status">{tx("加载中...")}</div>}
+          {error ? <Alert actions={<Button variant="secondary" size="sm" onClick={refresh}>{tx("重试")}</Button>}>{error}</Alert> : report ? <MemberRankingTable rows={members} totalTokens={totalTokens} /> : <div className="overview-member-empty" role="status">{tx("加载中...")}</div>}
         </article>
       </section>
     </div>
@@ -174,8 +167,8 @@ function OverviewTrendChart({ points, metric }: { points: UsagePoint[]; metric: 
         }}>
         <defs>
           <linearGradient id="overviewTrendArea" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#8a5fc4" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#8a5fc4" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         {ticks.map(tick => {
@@ -202,14 +195,16 @@ function OverviewTrendChart({ points, metric }: { points: UsagePoint[]; metric: 
         ))}
       </svg>
       {activePoint && activeData ? (
-        <div
-          className={activePoint.x > chartWidth * 0.7 ? "overview-chart-tooltip align-left" : "overview-chart-tooltip"}
-          style={{ left: `${(activePoint.x / chartWidth) * 100}%`, top: `${Math.min(61, (activePoint.y / 282) * 100 + 7)}%` }}>
-          <strong>{shortDate(activeData.date)}</strong>
-          <span>
-            <i />
-            {tx(metric === "requests" ? "请求数" : metricOptions.find(option => option.key === metric)?.label ?? "请求")} <b>{formatTooltipValue(overviewPointValue(activeData, metric), metric)}</b>
-          </span>
+        <div className="overview-chart-tooltip-anchor" style={{ width: `${(activePoint.x / chartWidth) * 100}%` }}>
+          <div
+            className={activePoint.x > chartWidth * 0.7 ? "overview-chart-tooltip align-left" : "overview-chart-tooltip"}
+            style={{ top: `${Math.min(61, (activePoint.y / 282) * 100 + 7)}%` }}>
+            <strong>{shortDate(activeData.date)}</strong>
+            <span>
+              <i />
+              {tx(metric === "requests" ? "请求数" : metricOptions.find(option => option.key === metric)?.label ?? "请求")} <b>{formatTooltipValue(overviewPointValue(activeData, metric), metric)}</b>
+            </span>
+          </div>
         </div>
       ) : null}
       <div className="overview-chart-legend">
@@ -222,18 +217,15 @@ function OverviewTrendChart({ points, metric }: { points: UsagePoint[]; metric: 
 
 function MemberRankingTable({ rows, totalTokens }: { rows: ExecutiveMemberRow[]; totalTokens: number }) {
   const ui = useCustomerTerminology();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const pagination = usePagination(rows.length, "member-ranking", 10);
   const [shareSort, setShareSort] = useState<"desc" | "asc">("desc");
-  if (rows.length === 0) return <div className="overview-member-empty">{tx("暂无用户用量数据")}</div>;
+
   const sortedRows = shareSort === "desc" ? rows : rows.slice().sort((left, right) => left.total_tokens - right.total_tokens || left.request_count - right.request_count || left.estimated_cost_usd - right.estimated_cost_usd);
-  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
-  const safePage = Math.min(page, pageCount);
-  const startIndex = (safePage - 1) * pageSize;
-  const pagedRows = sortedRows.slice(startIndex, startIndex + pageSize);
+  const { startIndex, endIndex } = pagination;
+  const pagedRows = sortedRows.slice(startIndex, endIndex);
   return (
     <>
-      <div className="overview-member-table-wrap">
+      <DataTableFrame label={tx("用户排名")}>
         <table className="overview-member-table">
           <thead>
             <tr>
@@ -248,19 +240,20 @@ function MemberRankingTable({ rows, totalTokens }: { rows: ExecutiveMemberRow[];
               <th>{tx("输出 token")}</th>
               <th>{tx("总 token")}</th>
               <th aria-sort={shareSort === "desc" ? "descending" : "ascending"}>
-                <button
+                <Button variant="ghost" size="sm"
                   className={shareSort === "asc" ? "overview-member-sort asc" : "overview-member-sort"}
                   onClick={() => setShareSort(value => (value === "desc" ? "asc" : "desc"))}
                   title={tx("按占比排序")}
                   type="button">
                   {tx("占比")}
                   <ListFilter size={13} />
-                </button>
+                </Button>
               </th>
               <th>{tx("成本")}</th>
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && <tr><td className="ui-table-empty" colSpan={12}>{tx("暂无用户用量数据")}</td></tr>}
             {pagedRows.map((row, index) => {
               const share = totalTokens > 0 ? (row.total_tokens / totalTokens) * 100 : 0;
               const cachedTokens = row.cached_input_tokens ?? 0;
@@ -285,46 +278,18 @@ function MemberRankingTable({ rows, totalTokens }: { rows: ExecutiveMemberRow[];
             })}
           </tbody>
         </table>
-      </div>
-      <div className="overview-member-pagination">
-        <span>
-          {tx("共")} {formatNumber(rows.length)} {tx("条")}
-        </span>
-        <div>
-          <button disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} title={tx("上一页")} type="button">
-            <ChevronLeft size={14} />
-          </button>
-          {paginationPages(pageCount, safePage).map(pageNumber => (
-            <button className={pageNumber === safePage ? "active" : ""} key={pageNumber} onClick={() => setPage(pageNumber)} type="button">
-              {pageNumber}
-            </button>
-          ))}
-          <button disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)} title={tx("下一页")} type="button">
-            <ChevronRight size={14} />
-          </button>
-          <select
-            aria-label={tx("每页条数")}
-            value={pageSize}
-            onChange={event => {
-              setPageSize(Number(event.target.value));
-              setPage(1);
-            }}>
-            {[10, 20, 50, 100].map(size => (
-              <option key={size} value={size}>
-                {size} {tx("条/页")}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      </DataTableFrame>
+      <Pagination
+        alwaysVisible
+        navigation="nearby-pages"
+        pageSizeLabel={tx("每页条数")}
+        pageSizeTemplate={tx("{count} 条/页")}
+        pagination={pagination}
+        summaryTemplate={tx("共 {total} 条")}
+        totalItems={rows.length}
+      />
     </>
   );
-}
-
-function paginationPages(pageCount: number, currentPage: number) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.min(Math.max(currentPage - 2, 1), pageCount - 4);
-  return Array.from({ length: 5 }, (_, index) => start + index);
 }
 
 function overviewDashboardPoints(points: UsagePoint[], range: OverviewRange) {

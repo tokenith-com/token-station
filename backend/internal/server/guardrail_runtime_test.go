@@ -16,10 +16,7 @@ import (
 )
 
 func TestGuardrailsRejectPathologicalDeterministicWorkBeforeRouting(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	expressions := make([]string, 64)
 	for index := range expressions {
 		expressions[index] = fmt.Sprintf("a{%d,512}b", index+1)
@@ -51,10 +48,7 @@ func TestGuardrailsRejectPathologicalDeterministicWorkBeforeRouting(t *testing.T
 }
 
 func TestGuardrailsBlockAllSupportedOutboundProtocolsBeforeRouting(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	usageBefore := len(store.ListUsageRecords())
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Block internal marker",
@@ -210,10 +204,7 @@ func assertGuardrailProtocolError(t *testing.T, response *httptest.ResponseRecor
 }
 
 func TestGuardrailsBlockAdminPlaygroundBeforeRouting(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Block phone numbers",
 		DetectionItems: []guardrails.DetectionItem{{
@@ -268,10 +259,7 @@ func TestGuardrailsBlockAdminPlaygroundBeforeRouting(t *testing.T) {
 }
 
 func TestAdminPlaygroundRejectsAPIKeyOwnedByAnotherUser(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	user, err := store.CreateAdminUser(AdminUser{
 		Username: "guardrail-playground-user", Name: "Guardrail Playground User", Email: "guardrail-playground-user@tokenhub.local",
 		Role: "user", Status: StatusActive,
@@ -300,10 +288,7 @@ func TestAdminPlaygroundRejectsAPIKeyOwnedByAnotherUser(t *testing.T) {
 }
 
 func TestAdminPlaygroundRequiresAPIKey(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	for _, path := range []string{"/api/admin/playground/chat", "/api/admin/playground/chat/stream"} {
 		t.Run(path, func(t *testing.T) {
@@ -328,10 +313,7 @@ func TestGuardrailModelDetectorRunsOnlyAfterAPIKeyAdmission(t *testing.T) {
 	}))
 	defer model.Close()
 
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name:   "Model detector",
 		Status: guardrails.StatusActive,
@@ -400,10 +382,7 @@ func TestGuardrailModelDetectorRunsOnlyAfterAPIKeyAdmission(t *testing.T) {
 }
 
 func TestGuardrailsMaskAdminPlaygroundBeforeRouting(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Mask email addresses",
 		DetectionItems: []guardrails.DetectionItem{{
@@ -431,10 +410,7 @@ func TestGuardrailsMaskAdminPlaygroundBeforeRouting(t *testing.T) {
 }
 
 func TestGuardrailsMaskChatTextAndDoNotPersistMatchedInput(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Mask customer email",
 		DetectionItems: []guardrails.DetectionItem{{
@@ -461,10 +437,7 @@ func TestGuardrailsMaskChatTextAndDoNotPersistMatchedInput(t *testing.T) {
 }
 
 func TestGuardrailsMaskResponsesCompactBeforeRouting(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Mask customer email",
 		DetectionItems: []guardrails.DetectionItem{{
@@ -541,10 +514,7 @@ func TestGuardrailsMaskResponsesCompactBeforeRouting(t *testing.T) {
 }
 
 func TestGuardrailsMaskResponsesCompactPreservesOpaqueNumbers(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, err := store.CreateGuardrailPolicy(guardrails.Policy{
 		Name: "Mask customer email",
 		DetectionItems: []guardrails.DetectionItem{{

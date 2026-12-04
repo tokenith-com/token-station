@@ -25,17 +25,18 @@ test("admin can switch global usage ranges against the real backend", async ({ p
   await sidebar(page).getByRole("button", { name: "全局用量", exact: true }).click();
   await expect(page).toHaveURL(/\/usage\/$/);
   const usage = page.locator(".global-usage");
-  await expect(usage.locator(".global-usage-stats")).toBeVisible();
-  for (const [range, label] of [["7d", "7 天"], ["30d", "30 天"], ["all", "全部"], ["today", "今日"]]) {
+  await expect(usage.getByRole("region", { name: "用量概览", exact: true })).toBeVisible();
+  const rangeSelector = usage.getByRole("combobox", { name: "用量时间范围" });
+  for (const range of ["7d", "30d", "all", "today"]) {
     const loaded = page.waitForResponse(response => response.url().endsWith(`/api/admin/usage/report?range=${range}`));
-    await usage.getByRole("button", { name: label, exact: true }).click();
+    await rangeSelector.selectOption(range);
     const response = await loaded;
     expect(response.ok()).toBe(true);
     const report = await response.json();
     expect(report.range).toBe(range);
     expect(report.timezone).toBeTruthy();
     expect(Array.isArray(report.timeseries)).toBe(true);
-    await expect(usage.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(rangeSelector).toHaveValue(range);
     await expect(usage.getByRole("group", { name: "请求数", exact: true }).locator("strong")).toHaveAttribute("title", new Intl.NumberFormat("zh-CN").format(report.summary.request_count));
     await expect(usage.getByRole("alert")).toHaveCount(0);
   }
@@ -114,58 +115,50 @@ test("admin can inspect plugin details and files without fake settings", async (
   await expect(page).toHaveURL(/\/plugins\/?$/);
 
   const pluginSearch = page.getByRole("searchbox", { name: "搜索插件" });
-  await page.getByRole("tab", { name: "Provider 集成" }).click();
+  const pluginCategory = page.getByRole("combobox", { name: "插件类型" });
+  const statusFilter = page.getByRole("combobox", { name: "插件状态筛选" });
+  const installed = page.getByRole("table", { name: "已安装插件" });
+  await pluginCategory.selectOption("provider");
+  await statusFilter.selectOption("all");
   await pluginSearch.fill("tokenhub.provider-catalog.requesty");
-  const catalogPluginRow = page.locator(".plugin-installed-row").filter({ hasText: "Requesty" });
+  const catalogPluginRow = installed.getByRole("row").filter({ hasText: "Requesty" });
   await expect(catalogPluginRow).toBeVisible();
-  await expect(catalogPluginRow.getByText("待配置", { exact: true })).toBeVisible();
+  await expect(catalogPluginRow.getByText("未配置", { exact: true })).toBeVisible();
   await expect(catalogPluginRow.getByRole("button", { name: "禁用", exact: true })).toBeVisible();
   await expect(catalogPluginRow.getByRole("button", { name: "安装", exact: true })).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "全部插件" }).click();
+  await pluginCategory.selectOption("all");
+  await statusFilter.selectOption("all");
   await pluginSearch.fill("TokenStation Default Interface Template");
-  const configurableRow = page.locator(".plugin-installed-row").filter({
-    has: page.getByRole("button", { name: "设置", exact: true }),
-  }).first();
-  await expect(configurableRow).toBeVisible();
-  await expect(configurableRow.locator(".plugin-installed-meta")).toBeVisible();
-  await expect(configurableRow.locator(".plugin-title-version")).toHaveCount(0);
-  await expect(configurableRow.locator(".plugin-installed-label")).not.toHaveCount(0);
+  const configurableRow = installed.getByRole("row").filter({ hasText: "TokenStation Default Interface Template" });
+  await expect(configurableRow.getByRole("cell").first()).toContainText("UI 模板");
   const detailBox = await configurableRow.getByRole("button", { name: "详情", exact: true }).boundingBox();
   const settingsBox = await configurableRow.getByRole("button", { name: "设置", exact: true }).boundingBox();
   expect(detailBox).not.toBeNull();
   expect(settingsBox).not.toBeNull();
   expect(Math.abs(detailBox!.y - settingsBox!.y)).toBeLessThan(1);
-  expect(settingsBox!.x - detailBox!.x - detailBox!.width).toBeGreaterThanOrEqual(7);
-  expect(detailBox!.width).toBeGreaterThanOrEqual(80);
-  expect(settingsBox!.width).toBeGreaterThanOrEqual(80);
 
-  await pluginSearch.fill("");
-  const detailOnlyRow = page.getByRole("button", { name: "查看插件 TokenStation Core Provider Settings 的详情" })
-    .locator("xpath=ancestor::article");
+  await pluginSearch.fill("TokenStation Core Provider Settings");
+  const detailOnlyRow = installed.getByRole("row").filter({ hasText: "TokenStation Core Provider Settings" });
   await expect(detailOnlyRow.getByRole("button", { name: "设置", exact: true })).toHaveCount(0);
-  const detailOnlyBox = await detailOnlyRow
-    .getByRole("button", { name: "详情", exact: true })
-    .boundingBox();
-  expect(detailOnlyBox).not.toBeNull();
-  expect(Math.abs(detailOnlyBox!.x - detailBox!.x)).toBeLessThan(1);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await expect.poll(() => page.locator(".plugin-installed-actions").evaluateAll((actions) => actions.every((item) => item.scrollWidth <= item.clientWidth))).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole("button", { name: "查看插件 TokenStation Core Provider Settings 的详情" }).click();
+  await detailOnlyRow.getByRole("button", { name: "详情", exact: true }).click();
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.admin\.core-provider$/);
   await expect(page.getByText("兼容", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "文件" }).click();
+  await page.getByRole("combobox", { name: "插件详情页面" }).selectOption("files");
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.admin\.core-provider&section=files$/);
   await expect(page.getByRole("button", { name: /plugin\.yaml/ })).toBeVisible();
   await expect(page.getByText("该内置插件没有独立安装包。")).toHaveCount(0);
   await page.getByRole("button", { name: "返回插件列表" }).click();
 
-  await page.getByRole("tab", { name: "全部插件" }).click();
+  await pluginCategory.selectOption("all");
+  await statusFilter.selectOption("all");
   await page.getByRole("searchbox", { name: "搜索插件" }).fill("External Trace Hook");
-  const externalTraceRow = page.locator(".plugin-installed-row").filter({ hasText: "External Trace Hook" });
+  const externalTraceRow = installed.getByRole("row").filter({ hasText: "External Trace Hook" });
   await expect(externalTraceRow.getByText("启动失败", { exact: true })).toBeVisible();
   await externalTraceRow.getByRole("button", { name: "详情", exact: true }).click();
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.extension\.external-trace$/);
@@ -177,7 +170,10 @@ test("admin can inspect plugin details and files without fake settings", async (
   await expect(page.getByText("当前只能在插件管理中检查此插件包；声明的外部命令不会执行。", { exact: true })).toBeVisible();
   await expect(page.getByText("export", { exact: true })).not.toBeVisible();
   const technicalDetails = page.locator(".plugin-technical-details");
+  await expect(page.getByText("trace_export", { exact: true })).toBeHidden();
+  await technicalDetails.locator("summary").click();
   await expect(technicalDetails).toHaveAttribute("open", "");
+  await expect(page.getByText("trace_export", { exact: true })).toBeVisible();
   await technicalDetails.locator("summary").click();
   await expect(page.getByText("trace_export", { exact: true })).toBeHidden();
   await technicalDetails.locator("summary").click();
@@ -191,15 +187,15 @@ test("admin can inspect plugin details and files without fake settings", async (
     .map((element) => `${element.tagName.toLowerCase()}.${element.className}:${element.clientWidth}/${element.scrollWidth}`));
   expect(overflowingTechnicalElements).toEqual([]);
 
-  await page.getByRole("tab", { name: "文件" }).click();
+  await page.getByRole("combobox", { name: "插件详情页面" }).selectOption("files");
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.extension\.external-trace&section=files$/);
   await expect(page.getByRole("button", { name: /plugin\.yaml/ })).toBeVisible();
   await page.getByRole("button", { name: /hook\.sh/ }).click();
   await expect(page.locator(".plugin-file-preview pre")).toContainText("#!/bin/sh");
 
-  await expect(page.getByRole("tab", { name: "设置" })).toHaveCount(0);
-
-  await page.getByRole("tab", { name: "文件" }).click();
+  const section = page.getByRole("combobox", { name: "插件详情页面" });
+  await expect(section.getByRole("option", { name: "设置", exact: true })).toHaveCount(0);
+  await expect(section).toHaveValue("files");
   const fileListBox = await page.locator(".plugin-file-list").boundingBox();
   const previewBox = await page.locator(".plugin-file-preview").boundingBox();
   expect(fileListBox).not.toBeNull();
@@ -210,22 +206,26 @@ test("admin can inspect plugin details and files without fake settings", async (
 test("admin can adjust UI template settings", async ({ page }) => {
   await login(page);
   await sidebar(page).getByRole("button", { name: "插件管理", exact: true }).click();
-  await page.getByRole("tab", { name: "UI 模板" }).click();
-  const templateRow = page.locator(".plugin-installed-row").filter({ hasText: "TokenStation Default Interface Template" });
+  await page.getByRole("combobox", { name: "插件类型" }).selectOption("ui");
+  const templateRow = page.getByRole("table", { name: "已安装插件" }).getByRole("row").filter({ hasText: "TokenStation Default Interface Template" });
   await templateRow.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.sim\.default&section=settings$/);
   await expect(page.getByRole("heading", { name: "TokenStation Default Interface Template" })).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.sim\.default&section=settings$/);
-  await expect(page.getByRole("tab", { name: "TokenStation 默认浅色" })).toBeVisible();
-  await page.getByRole("tab", { name: "TokenStation 默认浅色" }).click();
-  await page.getByRole("textbox", { name: "主题色 当前值" }).fill("#16a34a");
+  const selectTheme = () => page.getByRole("combobox", { name: "主题方案" }).selectOption({ label: "TokenStation 默认浅色" });
+  await selectTheme();
+  const accent = page.getByRole("textbox", { name: "主题色 当前值" });
+  const defaultAccent = await accent.inputValue();
+  await accent.fill("#16a34a");
   await page.getByRole("button", { name: "保存设置" }).click();
   await expect(page.getByRole("status")).toContainText("设置已保存");
-  await expect(page.locator(".source-admin-content")).toHaveAttribute("style", /--accent: #16a34a/);
+  await page.reload();
+  await selectTheme();
+  await expect(accent).toHaveValue("#16a34a");
 
   await page.getByRole("button", { name: "恢复默认" }).click();
-  await expect(page.locator(".source-admin-content")).toHaveAttribute("style", /--accent: #3e7bf6/);
+  await expect(accent).toHaveValue(defaultAccent);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -238,7 +238,7 @@ test("admin can preview and publish an exact shadow rate card", async ({ page })
   await page.getByRole("tab", { name: "计费管理", exact: true }).click();
   await expect(page.getByRole("heading", { name: "精确计价与影子核对" })).toBeVisible();
   await page.getByRole("combobox", { name: "计价对象", exact: true }).selectOption({ index: 1 });
-  await page.getByLabel("价格依据", { exact: true }).fill("E2E pricing fixture");
+  await page.getByRole("textbox", { name: "价格依据", exact: true }).fill("E2E pricing fixture");
   await page.getByLabel("普通输入", { exact: true }).fill("2");
   await page.getByLabel("缓存读取", { exact: true }).fill("0.5");
   await page.getByLabel("其他缓存写入", { exact: true }).fill("0");
@@ -262,9 +262,12 @@ test("admin can preview and export separate billing statements", async ({ page, 
   expect(seeded.status()).toBe(201);
   await login(page);
   await page.goto("/billing");
-  await expect(page.getByRole("heading", { name: "费用对账单", exact: true })).toBeVisible();
-  await page.getByLabel("客户名称", { exact: true }).fill("E2E Customer");
-  await page.getByRole("group", { name: "客户项目（可多选）", exact: true }).getByRole("checkbox").first().check();
+  const statement = page.getByRole("region", { name: "费用对账单", exact: true });
+  await expect(statement).toBeVisible();
+  await statement.getByRole("combobox", { name: "客户名称", exact: true }).fill("Platform Engineering");
+  await statement.getByRole("option", { name: "Platform Engineering Team", exact: true }).click();
+  await statement.getByRole("combobox", { name: /^搜索(?:客户)?项目$/ }).fill("Default Project Space");
+  await statement.getByRole("option", { name: /^Default Project Space/ }).click();
   await page.getByRole("button", { name: "预览对账单", exact: true }).click();
   await expect(page.getByRole("button", { name: "导出当前预览 CSV" })).toBeVisible();
   const downloaded = page.waitForEvent("download");
@@ -276,13 +279,14 @@ test("admin can preview and export separate billing statements", async ({ page, 
   await expect(page.getByText("供应商金额与本地估算分列，不相加；跨期间记录保留全额，不自动分摊。")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await page.getByRole("heading", { name: "费用对账单", exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole("region", { name: "费用对账单", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath("billing-statements-mobile.png") });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: test.info().outputPath("billing-statements-desktop.png") });
   await page.goto("/models");
-  await page.getByRole("group", { name: "发布状态" }).getByRole("button", { name: "全部", exact: true }).click();
-  await page.getByRole("group", { name: "展示方式" }).getByRole("button", { name: "列表", exact: true }).click();
+  await page.getByRole("combobox", { name: "发布状态" }).selectOption("all");
+  await page.getByRole("combobox", { name: "展示方式" }).selectOption("table");
+  await page.getByPlaceholder("搜索对外模型、Provider 或上游模型").fill("statement-retail-model");
   const modelActions = page.getByRole("row").filter({ hasText: "statement-retail-model" }).locator(".model-management-actions");
   await expect(modelActions).toBeVisible();
   const inlineStatement = modelActions.getByRole("button", { name: "下游费用对账单", exact: true });

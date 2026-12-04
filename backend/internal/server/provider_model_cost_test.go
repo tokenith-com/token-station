@@ -11,10 +11,7 @@ import (
 )
 
 func TestProviderCreationImportsModelsWithoutImplicitRoutes(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	resp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -45,10 +42,7 @@ func TestProviderCreationImportsModelsWithoutImplicitRoutes(t *testing.T) {
 
 func TestProviderCreationRequiresValidCatalogModelSelection(t *testing.T) {
 	for _, selectedModels := range [][]string{nil, {"not-in-catalog"}} {
-		store := newTestMemoryStore(t)
-		if err := SeedDemoData(store); err != nil {
-			t.Fatal(err)
-		}
+		store := newDemoTestMemoryStore(t)
 		app := newManagedTestServer(t, store).Handler()
 
 		resp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -70,10 +64,7 @@ func TestProviderCreationRequiresValidCatalogModelSelection(t *testing.T) {
 }
 
 func TestCustomProviderCreationRequiresDiscoveredModelSelection(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	resp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -268,10 +259,7 @@ func TestProviderCostIsNeverSerializedInPublicUsage(t *testing.T) {
 }
 
 func TestAdminRejectsNegativeProviderModelCostWithoutPersistingIt(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	providerModel := store.AddProviderModel(ProviderModel{
 		ProviderID:             "prv_mock",
 		UpstreamModel:          "cost-validation-model",
@@ -309,10 +297,7 @@ func TestAdminRejectsNegativeProviderModelCostWithoutPersistingIt(t *testing.T) 
 }
 
 func TestProviderCreationRejectsNegativeImportedModelCost(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -344,10 +329,7 @@ func TestProviderCreationRejectsNegativeImportedModelCost(t *testing.T) {
 }
 
 func TestProviderModelImportRejectsNegativeCost(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	imported := doJSON(t, app, http.MethodPost, "/api/admin/provider-models/import", map[string]any{
@@ -370,10 +352,7 @@ func TestProviderModelImportRejectsNegativeCost(t *testing.T) {
 }
 
 func TestAdminRejectsNonFiniteProviderModelCostWithoutPersistingIt(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	providerModel := store.AddProviderModel(ProviderModel{
 		ProviderID:             "prv_mock",
 		UpstreamModel:          "non-finite-cost-model",
@@ -405,10 +384,7 @@ func TestAdminRejectsNonFiniteProviderModelCostWithoutPersistingIt(t *testing.T)
 }
 
 func TestAdminProviderModelPartialPatchPreservesConfiguredCosts(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	providerModel := store.AddProviderModel(ProviderModel{
 		ProviderID:             "prv_mock",
 		UpstreamModel:          "partial-cost-model",

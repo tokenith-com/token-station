@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, Input, UnstyledButton, Button } from "@/components/ui";
 import { type FormEvent, useEffect, useState } from "react";
 import { tx } from "../i18n/runtime";
 
@@ -46,20 +47,20 @@ export function LoginOTPPreview({ identity, error = "", onBack, onVerify }: {
     <form aria-label={tx("手机号验证码认证")} className="login-card login-account-card login-otp-card" onSubmit={submit}>
       <label className="login-account-field">
         <span>{tx("账号")}</span>
-        <input aria-label={tx("账号")} autoComplete="username" placeholder={tx("账号")} readOnly value={identity} />
+        <Input size="md" aria-label={tx("账号")} autoComplete="username" placeholder={tx("账号")} readOnly value={identity} />
       </label>
       <div className="login-otp-delivery">
         <span id="login-otp-phone">{tx("账号绑定尾号为3333的手机号")}</span>
         {remaining > 0 ? (
           <span className="login-otp-countdown" role="timer" aria-live="off">{remaining}s {tx("后重发")}</span>
         ) : (
-          <button className="login-otp-link" type="button" onClick={resend}>{tx("重新发送")}</button>
+          <UnstyledButton className="login-otp-link" type="button" onClick={resend}>{tx("重新发送")}</UnstyledButton>
         )}
       </div>
       <div className="login-otp-code-row">
         <label className="login-account-field">
-          <span>{tx("验证码")}</span>
-          <input
+          <span>{tx("验证码")}<RequiredMark /></span>
+          <Input size="md"
             aria-describedby="login-otp-phone login-otp-notice"
             aria-label={tx("验证码")}
             autoComplete="one-time-code"
@@ -72,11 +73,11 @@ export function LoginOTPPreview({ identity, error = "", onBack, onVerify }: {
             value={code}
           />
         </label>
-        <button className="button login-submit" disabled={!codeValid} type="submit">{tx("验证")}</button>
+        <Button variant="primary" size="md" className="button login-submit" disabled={!codeValid} type="submit">{tx("验证")}</Button>
       </div>
-      <p className="login-otp-notice" id="login-otp-notice" role="status">{tx(notice)}</p>
-      {error ? <p className="login-otp-error" role="alert">{error}</p> : null}
-      <button className="login-otp-link login-otp-back" type="button" onClick={onBack}>{tx("返回账号密码登录")}</button>
+      <Alert id="login-otp-notice" variant="info">{tx(notice)}</Alert>
+      {error ? <Alert compact>{error}</Alert> : null}
+      <UnstyledButton className="login-otp-link login-otp-back" type="button" onClick={onBack}>{tx("返回账号密码登录")}</UnstyledButton>
     </form>
   );
 }

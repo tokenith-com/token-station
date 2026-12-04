@@ -1,10 +1,11 @@
+import { RequiredMark, Alert, DataTableFrame, EmptyState, EmptyTableRow, ActionBar, Button, RefreshButton, FilterBar, Input, InputShell, Pagination, Select, ModalFooter, ModalFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { type AdminUser, type AppData } from "../core/types";
 import { firstActiveTeam, roleDisplayLabel, roleSelectOptions, userTeamIDs, userTeamLabels } from "../domain/entities";
 import { tx } from "../i18n/runtime";
-import { usePagination } from "./settings-table";
+import { usePagination } from "../shared/pagination";
 import { CustomerOnboardingDialog } from "./customer-onboarding";
 
 export type PlatformAccountValues = Record<string, string>;
@@ -19,6 +20,7 @@ export function PlatformAccountsView({
   data,
   currentUser,
   loading,
+  onReload,
   onCreate,
   onEdit,
   onResetPassword,
@@ -30,6 +32,7 @@ export function PlatformAccountsView({
   data: AppData;
   currentUser: AdminUser;
   loading: boolean;
+  onReload?: () => void;
   onCreate: (values: PlatformAccountValues) => Promise<boolean>;
   onEdit: (user: AdminUser, values: PlatformAccountValues) => Promise<boolean>;
   onResetPassword: (user: AdminUser, values: PlatformAccountValues) => Promise<boolean>;
@@ -60,48 +63,60 @@ export function PlatformAccountsView({
   const visibleUsers = filteredUsers.slice(pagination.startIndex, pagination.endIndex);
 
   return (
-    <section className={`platform-accounts-view${isTeamView ? " team-accounts-view" : ""}`} aria-label={tx(isTeamView ? "团队用户列表" : "平台账户")}>
-      <div className="platform-accounts-toolbar">
-        <div className="platform-account-filters">
-          <button className="platform-account-create" onClick={() => setDialog({ mode: "create" })} type="button">
+    <section className={`platform-accounts-view list-card${isTeamView ? " team-accounts-view" : ""}`} aria-label={tx(isTeamView ? "团队用户列表" : "平台账户")}>
+      <FilterBar className="platform-accounts-toolbar list-card-toolbar">
+        <ActionBar>
+          <Button variant="primary" onClick={() => setDialog({ mode: "create" })} type="button">
             <Plus size={14} />
             {tx(isTeamView ? "新增团队成员" : "新增用户")}
-          </button>
-          {canOnboard ? <button className="platform-account-create" disabled={loading} onClick={() => setOnboardingOpen(true)} type="button"><Plus size={14} />{tx("开通客户")}</button> : null}
-        </div>
+          </Button>
+          {canOnboard ? <Button variant="primary" disabled={loading} onClick={() => setOnboardingOpen(true)} type="button"><Plus size={14} />{tx("开通客户")}</Button> : null}
+        </ActionBar>
 
         <div className="platform-account-filters">
-          <label className="platform-account-search">
+          <InputShell as="label" className="platform-account-search">
             <Search aria-hidden="true" size={14} />
-            <input
+            <Input
               aria-label={tx(isTeamView ? "搜索团队成员" : "搜索平台账号")}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={tx("搜索")}
               type="search"
               value={query}
             />
-          </label>
+          </InputShell>
           {!isTeamView ? (
             <label className="platform-account-select">
               <span>{tx("角色：")}</span>
-              <select aria-label={tx("角色筛选")} onChange={(event) => setScopeFilter(event.target.value)} value={scopeFilter}>
+              <Select aria-label={tx("角色筛选")} onChange={(event) => setScopeFilter(event.target.value)} value={scopeFilter}>
                 <option value="all">{tx("全部角色")}</option>
                 {roles.map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
-              </select>
+              </Select>
             </label>
           ) : null}
           <label className="platform-account-select">
             <span>{tx("状态：")}</span>
-            <select aria-label={tx("状态筛选")} onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+            <Select aria-label={tx("状态筛选")} onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
               <option value="all">{tx("全部状态")}</option>
               <option value="active">{tx("已启用")}</option>
               <option value="disabled">{tx("已禁用")}</option>
-            </select>
+            </Select>
           </label>
+          {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
         </div>
-      </div>
+      </FilterBar>
 
-      <div className="platform-account-table-wrap">
+      <DataTableFrame label={tx(isTeamView ? "团队成员" : "用户管理")} footer={
+        <Pagination
+          alwaysVisible
+          navigation="first-pages"
+          pageSizeLabel={tx("每页条数")}
+          pageSizeTemplate={tx("{count}/页")}
+          pageSizes={[10, 20, 50]}
+          pagination={pagination}
+          summaryTemplate={tx("共 {total} 条数据")}
+          totalItems={filteredUsers.length}
+        />
+      }>
         <table className="platform-account-table">
           <thead>
             <tr>
@@ -132,29 +147,28 @@ export function PlatformAccountsView({
                   <td><span className={`platform-account-status ${active ? "is-active" : "is-disabled"}`}>{tx(active ? "已启用" : "已禁用")}</span></td>
                   <td className="platform-account-created-at">{formatAccountTime(user.created_at)}</td>
                   <td>
-                    <div className="platform-account-actions">
-                      <button
+                    <ActionBar className="platform-account-actions" size="sm">
+                      <Button variant="secondary" size="sm"
                         disabled={loading || isCurrentUser}
                         onClick={() => void onToggleStatus(user)}
                         title={isCurrentUser ? tx("不能停用当前登录账号") : undefined}
                         type="button"
                       >
                         {tx(active ? "禁用" : "启用")}
-                      </button>
-                      <button disabled={loading} onClick={() => setDialog({ mode: "edit", user })} type="button">{tx("编辑")}</button>
-                      {!isTeamView ? <button disabled={loading} onClick={() => setDialog({ mode: "reset", user })} type="button">{tx("重置密码")}</button> : null}
-                      <button className="is-danger" disabled={loading || isCurrentUser} onClick={() => onDelete(user)} type="button">{tx("删除")}</button>
-                    </div>
+                      </Button>
+                      <Button variant="secondary" size="sm" disabled={loading} onClick={() => setDialog({ mode: "edit", user })} type="button">{tx("编辑")}</Button>
+                      {!isTeamView ? <Button variant="secondary" size="sm" disabled={loading} onClick={() => setDialog({ mode: "reset", user })} type="button">{tx("重置密码")}</Button> : null}
+                      <Button variant="ghost" size="sm" className="text-button danger" disabled={loading || isCurrentUser} onClick={() => onDelete(user)} type="button">{tx("删除")}</Button>
+                    </ActionBar>
                   </td>
                 </tr>
               );
             }) : (
-              <tr><td className="platform-account-empty" colSpan={isTeamView ? 9 : 8}>{loading ? tx("加载中") : tx(isTeamView ? "暂无符合条件的团队成员" : "暂无符合条件的平台账号")}</td></tr>
+              <EmptyTableRow columns={isTeamView ? 9 : 8}><EmptyState compact title={loading ? tx("加载中") : tx(isTeamView ? "暂无符合条件的团队成员" : "暂无符合条件的平台账号")} /></EmptyTableRow>
             )}
           </tbody>
         </table>
-      </div>
-      <AccountPagination pagination={pagination} totalItems={filteredUsers.length} />
+      </DataTableFrame>
 
       {onboardingOpen && canOnboard && onOnboard ? <CustomerOnboardingDialog onClose={() => setOnboardingOpen(false)} onSubmit={onOnboard} /> : null}
       {dialog ? (
@@ -177,39 +191,6 @@ export function PlatformAccountsView({
         />
       ) : null}
     </section>
-  );
-}
-
-export function AccountPagination({
-  pagination,
-  totalItems,
-}: {
-  pagination: ReturnType<typeof usePagination>;
-  totalItems: number;
-}) {
-  const pages = Array.from({ length: pagination.pageCount }, (_, index) => index + 1);
-  return (
-    <div className="platform-account-pagination">
-      <span>{tx(`共 ${totalItems} 条数据`)}</span>
-      <div className="platform-account-page-controls">
-        <button aria-label={tx("上一页")} disabled={pagination.page <= 1} onClick={() => pagination.setPage(pagination.page - 1)} type="button">
-          <ChevronLeft size={15} />
-        </button>
-        {pages.slice(0, 5).map((page) => (
-          <button className={page === pagination.page ? "is-current" : ""} key={page} onClick={() => pagination.setPage(page)} type="button">{page}</button>
-        ))}
-        {pagination.pageCount > 6 ? <span aria-hidden="true">...</span> : null}
-        {pagination.pageCount > 5 ? (
-          <button className={pagination.pageCount === pagination.page ? "is-current" : ""} onClick={() => pagination.setPage(pagination.pageCount)} type="button">{pagination.pageCount}</button>
-        ) : null}
-        <button aria-label={tx("下一页")} disabled={pagination.page >= pagination.pageCount} onClick={() => pagination.setPage(pagination.page + 1)} type="button">
-          <ChevronRight size={15} />
-        </button>
-        <select aria-label={tx("每页条数")} onChange={(event) => pagination.setPageSize(Number(event.target.value))} value={pagination.pageSize}>
-          {[10, 20, 50].map((size) => <option key={size} value={size}>{size}/页</option>)}
-        </select>
-      </div>
-    </div>
   );
 }
 
@@ -288,7 +269,7 @@ function PlatformAccountDialog({
       setValidationError(ui("暂无可用的主团队，请联系平台管理员配置团队后重试"));
       return;
     }
-    // 团队视图的新建走团队成员接口，团队由后端按调用者强制指定。
+    // The team member endpoint assigns the caller’s team.
     await onSubmit(isCreate && !isTeamView ? { ...values, team_id: teamID } : values);
   }
 
@@ -299,32 +280,32 @@ function PlatformAccountDialog({
     <div className="modal-backdrop platform-account-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !loading) onClose();
     }} role="presentation">
-      <form aria-labelledby="platform-account-dialog-title" aria-modal="true" className={`platform-account-dialog${isTeamView ? " team-account-dialog" : ""} is-${state.mode}`} onSubmit={submit} role="dialog">
-        <header className="platform-account-dialog-header">
+      <ModalFrame as="form" aria-labelledby="platform-account-dialog-title" className={`platform-account-dialog modal-frame${isTeamView ? " team-account-dialog" : ""} is-${state.mode}`} onSubmit={submit}>
+        <header className="platform-account-dialog-header modal-fixed">
           <h2 id="platform-account-dialog-title">{ui(title)}</h2>
-          <button aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></button>
+          <Button variant="ghost" size="sm" aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></Button>
         </header>
 
-        <div className="platform-account-dialog-body">
+        <div className="platform-account-dialog-body modal-scroll-body">
           {isCreate || isEdit ? (
             <AccountFormSection title="基本信息">
               <AccountField label="姓名" required>
-                <input autoFocus maxLength={80} onChange={(event) => update("name", event.target.value)} placeholder={tx("请输入")} value={values.name} />
+                <Input size="md" autoFocus maxLength={80} onChange={(event) => update("name", event.target.value)} placeholder={tx("请输入")} value={values.name} />
               </AccountField>
               <AccountField label="备注">
-                <input maxLength={160} onChange={(event) => update("description", event.target.value)} placeholder={tx("请输入")} value={values.description} />
+                <Input size="md" maxLength={160} onChange={(event) => update("description", event.target.value)} placeholder={tx("请输入")} value={values.description} />
               </AccountField>
               {isTeamView ? (
                 <AccountField label="邮箱" required>
-                  <input autoComplete="email" onChange={(event) => update("email", event.target.value)} placeholder={tx("请输入")} required type="email" value={values.email} />
+                  <Input size="md" autoComplete="email" onChange={(event) => update("email", event.target.value)} placeholder={tx("请输入")} required type="email" value={values.email} />
                 </AccountField>
               ) : null}
               {!isTeamView ? (
                 <AccountField className="platform-account-role-field" label="角色">
-                  <select disabled={isEdit} onChange={(event) => update("role", event.target.value)} value={values.role}>
+                  <Select disabled={isEdit} onChange={(event) => update("role", event.target.value)} value={values.role}>
                     {isCreate ? <option value="">{tx("请选择")}</option> : null}
                     {roles.map((role) => <option key={role.value} value={role.value}>{tx(role.label)}</option>)}
-                  </select>
+                  </Select>
                 </AccountField>
               ) : null}
             </AccountFormSection>
@@ -339,7 +320,7 @@ function PlatformAccountDialog({
           {isCreate || state.mode === "reset" || (isTeamView && isEdit) ? (
             <AccountFormSection title="登录信息">
               <AccountField label="用户名" required>
-                <input
+                <Input size="md"
                   autoFocus={state.mode === "reset"}
                   disabled={!isCreate}
                   maxLength={80}
@@ -349,21 +330,21 @@ function PlatformAccountDialog({
                 />
               </AccountField>
               <AccountField label={state.mode === "reset" ? "新密码" : "密码"} required>
-                <input autoComplete="new-password" onChange={(event) => update("password", event.target.value)} placeholder={tx(isEdit ? "编辑时留空则不修改" : "请输入")} type="password" value={values.password} />
+                <Input size="md" autoComplete="new-password" onChange={(event) => update("password", event.target.value)} placeholder={tx(isEdit ? "编辑时留空则不修改" : "请输入")} type="password" value={values.password} />
               </AccountField>
               <AccountField label={state.mode === "reset" ? "确认新密码" : "确认密码"} required>
-                <input autoComplete="new-password" onChange={(event) => update("confirmPassword", event.target.value)} placeholder={tx(isEdit ? "编辑时留空则不修改" : "请输入")} type="password" value={values.confirmPassword} />
+                <Input size="md" autoComplete="new-password" onChange={(event) => update("confirmPassword", event.target.value)} placeholder={tx(isEdit ? "编辑时留空则不修改" : "请输入")} type="password" value={values.confirmPassword} />
               </AccountField>
             </AccountFormSection>
           ) : null}
-          {validationError ? <p className="platform-account-form-error" role="alert">{validationError}</p> : null}
+          {validationError ? <Alert>{validationError}</Alert> : null}
         </div>
 
-        <footer className="platform-account-dialog-actions">
-          <button className="platform-account-cancel" disabled={loading} onClick={onClose} type="button">{tx("取消")}</button>
-          <button className="platform-account-confirm" disabled={loading} type="submit">{loading ? tx("保存中") : tx("确定")}</button>
-        </footer>
-      </form>
+        <ModalFooter className="platform-account-dialog-actions modal-fixed">
+          <Button variant="secondary" disabled={loading} onClick={onClose} type="button">{tx("取消")}</Button>
+          <Button variant="primary" disabled={loading} type="submit">{loading ? tx("保存中") : tx("确定")}</Button>
+        </ModalFooter>
+      </ModalFrame>
     </div>
   );
 }
@@ -392,7 +373,7 @@ export function AccountField({
   const ui = useCustomerTerminology();
   return (
     <label className={`platform-account-field ${className}`.trim()}>
-      <span>{required ? <b aria-hidden="true">*</b> : null}{ui(label)}</span>
+      <span>{ui(label)}{required && <RequiredMark />}</span>
       {children}
     </label>
   );

@@ -154,6 +154,20 @@ function formatQuotaUsage(template: string, usage: { requests: number; total_tok
   });
 }
 
+const gatewaySettingGroups = [
+  { title: "基础网关与配额", keys: ["name", "description", "status", "public_base_url", "default_timeout", "dashboard_timezone", "quota_timezone", "plugin_marketplace_url"] },
+  { title: "API Key 与安全策略", keys: ["api_key_prefix", "api_key_random_length", "audit_retention"] },
+  { title: "上游出口代理", keys: ["provider_egress_mode", "provider_proxy_protocol", "provider_proxy_host", "provider_proxy_port", "provider_proxy_auth_enabled", "provider_proxy_username", "provider_proxy_password"] },
+  { title: "高级网络（Synthetic DNS / Fake-IP）", keys: ["provider_synthetic_dns_enabled", "provider_synthetic_dns_allow_private_ranges", "provider_synthetic_dns_cidrs"] },
+];
+
+export function groupGatewaySettingFields(fields: FieldConfig[]) {
+  return gatewaySettingGroups.map(group => ({
+    title: group.title,
+    fields: group.keys.flatMap(key => fields.filter(field => field.key === key)),
+  }));
+}
+
 export function systemSettingConfig(): ResourceConfig<AdminResource> {
   const base = genericResourceConfig("settings", "系统设置", "网关地址、审计保留、企业集成和默认策略", [
     { key: "public_base_url", label: "公开 Base URL", help: "对外展示给业务系统和 API 文档示例的网关地址。" },
@@ -161,7 +175,7 @@ export function systemSettingConfig(): ResourceConfig<AdminResource> {
     { key: "audit_retention", label: "审计保留", help: "请求和响应正文的保留周期，范围为 1d 至 3650d；请求元数据不会被清理。" },
     { key: "dashboard_timezone", label: "用量看板时区", placeholder: "UTC", help: "用于当天用量和使用趋势的自然日边界。请填写 IANA 时区，例如 UTC、Asia/Shanghai 或 America/New_York。" },
     { key: "quota_timezone", label: "配额时区", placeholder: "UTC", help: "每日和每月配额按此时区的零点重置，默认 UTC。可填写 Asia/Shanghai 等 IANA 时区。修改不会重新归属历史用量。" },
-    { key: "plugin_marketplace_url", label: "插件市场地址", placeholder: "", help: "插件管理页右上角打开的插件市场网站地址。必须使用 HTTP 或 HTTPS。" },
+    { key: "plugin_marketplace_url", label: "插件市场地址", placeholder: "", help: "用于「安全运维 → 插件管理 → 浏览插件」右上角的「插件市场」入口。请输入 HTTP 或 HTTPS 网站地址。" },
     { key: "api_key_prefix", label: "API Key 前缀", placeholder: "sk_", help: "新建和轮换 Key 时使用；建议以 _ 结尾，例如 sk_。" },
     { key: "api_key_random_length", label: "API Key 随机长度", type: "number", placeholder: "48", help: "前缀后面的随机字符数，系统会限制在 24-128 之间。" },
     {
@@ -169,7 +183,7 @@ export function systemSettingConfig(): ResourceConfig<AdminResource> {
       label: "Provider 出口模式",
       type: "select",
       optionsFromData: () => [
-        { value: "inherit_environment", label: "继承环境变量代理" },
+        { value: "inherit_environment", label: "沿用系统环境" },
         { value: "direct", label: "直接连接" },
         { value: "configured_proxy", label: "使用统一代理" },
       ],
@@ -180,7 +194,7 @@ export function systemSettingConfig(): ResourceConfig<AdminResource> {
       key: "provider_proxy_protocol",
       label: "代理协议",
       type: "select",
-      options: ["http", "https"],
+      optionsFromData: () => [{ value: "http", label: "HTTP" }, { value: "https", label: "HTTPS" }],
       required: true,
       visible: (values) => values.provider_egress_mode === "configured_proxy",
       help: "支持 HTTP 或 HTTPS forward proxy，不支持 SOCKS5。",
@@ -235,6 +249,7 @@ export function systemSettingConfig(): ResourceConfig<AdminResource> {
       key: "provider_synthetic_dns_cidrs",
       label: "Synthetic DNS / Fake-IP 网段",
       type: "textarea",
+      visible: (values) => values.provider_synthetic_dns_enabled === "true",
       placeholder: "198.18.0.0/15",
       help: "安全提示：每行一个 CIDR，必须与本机代理的实际 Fake-IP 池一致。198.18.0.0/15 是基准测试保留网段，只是常被代理软件用作 Fake-IP，并非 Fake-IP 专属；不同软件或配置可使用其他网段。配置过宽或填入真实内网会削弱 SSRF 防护。loopback、link-local、metadata、multicast、NAT64 等敏感范围始终禁止。",
     },

@@ -8,7 +8,7 @@ import { configuredPriceFormValue } from "./configured-pricing";
 import { modelDisplayName } from "./model-display-name";
 import { imageCapabilityCapableResources, modelHasImageCapability, routeImageCapabilityProfile, findProvider, findProviderResource, modelRoutesFor, stringifyForm, stringifyValue } from "./entities";
 import { guardrailBlockedDiagnostic, languageLocale, tx } from "../i18n/runtime";
-import { preferredModelCategories, preferredModelCategoriesFromData } from "./model-categories";
+import { modelCategoryDefinitionsFromData, modelCategoryKeys, preferredModelCategories, preferredModelCategoriesFromData } from "./model-categories";
 import { pluginDetailRouteFromPath } from "./plugin-detail-route";
 
 export { routeStrategyLabel } from "./route-strategy";
@@ -36,13 +36,42 @@ export function apiKeyUsageIDFromPath(pathname: string) {
   }
 }
 
+function isPlaygroundModel(model: Model) {
+  return model.status === "active" && (model.modality === "" || model.modality === "chat");
+}
+
+export function countPlaygroundModels(models: readonly Model[]) {
+  let count = 0;
+  for (const model of models) {
+    if (isPlaygroundModel(model)) count++;
+  }
+  return count;
+}
+
 export function playgroundModels(data: AppData, sortByRoutes = data.routes.length > 0) {
-  return data.models
-    .filter((model) => model.status === "active" && (model.modality === "" || model.modality === "chat"))
-    .sort((a, b) => {
-      const routeDiff = sortByRoutes ? activeRouteCount(b.name, data) - activeRouteCount(a.name, data) : 0;
-      return routeDiff || modelCategoryRank(a, data) - modelCategoryRank(b, data) || a.name.localeCompare(b.name);
-    });
+  const models = data.models.filter(isPlaygroundModel);
+  if (models.length < 2) return models;
+
+  const routeCounts = new Map<string, number>();
+  if (sortByRoutes) {
+    for (const route of data.routes) {
+      if (route.status !== "active") continue;
+      routeCounts.set(route.model_name, (routeCounts.get(route.model_name) ?? 0) + 1);
+    }
+  }
+
+  const definitions = modelCategoryDefinitionsFromData(data);
+  const categoryRanks = new Map(modelCategoryKeys(definitions).map((key, index) => [key, index]));
+  return models
+    .map(model => ({
+      model,
+      routes: routeCounts.get(model.name) ?? 0,
+      categoryRank: categoryRanks.get(modelCategory(model, definitions)) ?? categoryRanks.size,
+    }))
+    .sort((left, right) => right.routes - left.routes
+      || left.categoryRank - right.categoryRank
+      || left.model.name.localeCompare(right.model.name))
+    .map(({ model }) => model);
 }
 
 export const apiExampleLanguages: Array<{ key: ApiExampleLanguage; label: string }> = [
@@ -387,13 +416,30 @@ export function compactNumber(value: number) {
 }
 
 export function formatMoney(value: number) {
-  return (value || 0).toFixed(value >= 1 ? 2 : 6);
+  const amount = Number.isFinite(value) ? value : 0;
+  const magnitude = Math.abs(amount);
+  return new Intl.NumberFormat(languageLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: magnitude > 0 && magnitude < 0.01 ? 4 : 2,
+  }).format(amount);
 }
 
-// Cost KPIs must keep the same precision as the wallet balance card, otherwise
-// an aggregated amount renders shorter than the balance it is compared against.
 export function formatDashboardMoney(value: number) {
-  return new Intl.NumberFormat(languageLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(Math.max(0, value || 0));
+  return formatMoney(Math.max(0, value));
+}
+
+export function formatPercentOrDash(rate: number, samples: number, digits = rate >= 99 ? 1 : 2) {
+  if (samples <= 0 || !Number.isFinite(rate)) return "—";
+  return new Intl.NumberFormat(languageLocale(), {
+    style: "percent",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(rate / 100);
+}
+
+export function formatLatencyOrDash(milliseconds: number | undefined, samples = 1) {
+  if (samples <= 0 || milliseconds == null || !Number.isFinite(milliseconds)) return "—";
+  return `${formatNumber(Math.round(milliseconds))} ms`;
 }
 
 export function modelCapabilities(model: ProviderCatalogModel) {

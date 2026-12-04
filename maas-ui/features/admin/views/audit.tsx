@@ -1,16 +1,16 @@
+import { EmptyState, EmptyTableRow, Alert, Button, RefreshButton, DataTableFrame, FilterBar, Input, InputShell, Modal, Select, UnstyledButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ResponseUsageDetails } from "./response-usage-details";
 import { RequestPayloadViewer } from "./request-payload-viewer";
 import { RequestErrorSummary } from "./request-error-summary";
-import { Activity, AlertCircle, Check, Copy, Gauge, Search, ShieldCheck } from "lucide-react";
+import { Activity, AlertCircle, Check, Copy, Gauge, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { appRole, canViewAdminAudit } from "../core/navigation";
 import { type AdminUser, type ApiContext, type AppData, type AppRole, type RequestDetail, type RequestLog, type RequestLogPage, type RequestLogPagination, type RequestLogSummary, type RequestPayloadLog } from "../core/types";
 import { auditRequestPagePath, auditRequestTimeRangeParameters, type AuditRequestStatus, type AuditRequestTimeRange } from "../domain/audit-request-page";
 import { copyText } from "../domain/clipboard";
-import { formatSuccessRate } from "../domain/success-rate";
 import { apiKeyAuditLabel, apiKeyOwnerUserID, ownerUserLabel, projectName, providerAttemptLabel, providerAuditLabel, providerResourceAuditLabel } from "../domain/entities";
-import { compactNumber, formatMoney, formatNumber, formatTime } from "../domain/formatting";
+import { formatPercentOrDash, formatLatencyOrDash, compactNumber, formatMoney, formatNumber, formatTime } from "../domain/formatting";
 import { actionLabel, enumValueLabel, resourceTypeLabel } from "../domain/labels";
 import { countWithUnit, routeAttemptCountText, tx } from "../i18n/runtime";
 import { adminFetch, isAuthExpiredError } from "../resources/payloads";
@@ -20,11 +20,13 @@ import { PaginationControls, type PaginationState } from "../shared/pagination";
 export function AuditView({ api, data, user }: { api: ApiContext; data: AppData; user: AdminUser }) {
   const [activeAuditTab, setActiveAuditTab] = useState<"requests" | "admin">("requests");
   const [query, setQuery] = useState("");
+  const [adminQuery, setAdminQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<AuditRequestStatus>("all");
   const [timeRange, setTimeRange] = useState<AuditRequestTimeRange>("all");
   const [modelFilter, setModelFilter] = useState("");
   const [requestLogs, setRequestLogs] = useState<RequestLogPage["data"]>([]);
   const [requestPage, setRequestPage] = useState(1);
+  const [requestRevision, setRequestRevision] = useState(0);
   const [requestPageSize, setRequestPageSize] = useState(20);
   const [requestPagination, setRequestPagination] = useState<RequestLogPagination>(() => emptyRequestLogPagination(1, 20));
   const [requestSummary, setRequestSummary] = useState<RequestLogSummary>(() => emptyRequestLogSummary());
@@ -57,14 +59,14 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
     setRequestPagination(emptyRequestLogPagination(requestPage, requestPageSize));
     setRequestSummary(emptyRequestLogSummary());
     const timeout = window.setTimeout(() => {
-	  const requestTimeRange = auditRequestTimeRangeParameters(timeRange, new Date());
+      const requestTimeRange = auditRequestTimeRangeParameters(timeRange, new Date());
       adminFetch(api, auditRequestPagePath({
         page: requestPage,
         pageSize: requestPageSize,
         status: statusFilter,
         query,
-		model: modelFilter,
-		...requestTimeRange,
+        model: modelFilter,
+        ...requestTimeRange,
       }), { signal: controller.signal })
         .then(async (resp) => {
           if (!resp.ok) throw new Error(`request logs ${resp.status}`);
@@ -92,7 +94,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [activeAuditTab, api, modelFilter, query, requestPage, requestPageSize, statusFilter, timeRange]);
+  }, [activeAuditTab, api, modelFilter, query, requestPage, requestPageSize, requestRevision, statusFilter, timeRange]);
 
   const requestLogPagination = useMemo<PaginationState>(() => {
     const pageCount = Math.max(1, requestPagination.total_pages);
@@ -114,14 +116,11 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
 
   useEffect(() => {
     if (activeAuditTab !== "requests") return;
-    if (requestLogs.length === 0) {
+    if (!selectedRequestID) return;
+    const selectedVisible = requestLogs.some((log) => log.request_id === selectedRequestID);
+    if (!selectedVisible) {
       setSelectedRequestID("");
       setDetail(null);
-      return;
-    }
-    const selectedVisible = requestLogs.some((log) => log.request_id === selectedRequestID);
-    if (!selectedRequestID || !selectedVisible) {
-      setSelectedRequestID(requestLogs[0].request_id);
     }
   }, [activeAuditTab, requestLogs, selectedRequestID]);
 
@@ -131,16 +130,16 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
       setDetail(null);
       return;
     }
-    let alive = true;
+    const controller = new AbortController();
     setDetailLoading(true);
     setDetailError("");
-    adminFetch(api, `/api/admin/audit/requests/${encodeURIComponent(selectedRequestID)}`)
+    adminFetch(api, `/api/admin/audit/requests/${encodeURIComponent(selectedRequestID)}`, { signal: controller.signal })
       .then(async (resp) => {
         if (!resp.ok) throw new Error(`request detail ${resp.status}`);
         return (await resp.json()) as RequestDetail;
       })
       .then((payload) => {
-        if (!alive) return;
+        if (controller.signal.aborted) return;
         if (!payload.log) throw new Error(tx("请求详情数据无效"));
         setDetail({
           log: payload.log,
@@ -152,16 +151,14 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
         });
       })
       .catch((err) => {
-        if (isAuthExpiredError(err) || !alive) return;
+        if (isAuthExpiredError(err) || controller.signal.aborted) return;
         setDetail(null);
         setDetailError(err instanceof Error ? err.message : tx("请求详情加载失败"));
       })
       .finally(() => {
-        if (alive) setDetailLoading(false);
+        if (!controller.signal.aborted) setDetailLoading(false);
       });
-    return () => {
-      alive = false;
-    };
+    return () => controller.abort();
   }, [activeAuditTab, api, selectedRequestID, user.role]);
 
   const requestStats = useMemo(() => {
@@ -175,9 +172,9 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
   }, [requestSummary]);
 
   const filters = [
-    { key: "all", label: `${tx("全部")} ${requestSummary.all}` },
-    { key: "ok", label: `${tx("成功")} ${requestSummary.ok}` },
-    { key: "error", label: `${tx("失败")} ${requestSummary.error}` },
+    { key: "all", label: `${tx("全部")} ${formatNumber(requestSummary.all)}` },
+    { key: "ok", label: `${tx("成功")} ${formatNumber(requestSummary.ok)}` },
+    { key: "error", label: `${tx("失败")} ${formatNumber(requestSummary.error)}` },
   ] as const;
   const timeFilters = [
     { key: "all", label: tx("全部时间") },
@@ -186,164 +183,191 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
     { key: "24h", label: tx("最近 24 小时") },
   ] as const;
 
+  const auditTypeSelect = !memberRequestLogView && showAdminAudit ? (
+    <Select
+      aria-label={tx("日志类型")}
+      value={activeAuditTab}
+      onChange={(event) => {
+        setActiveAuditTab(event.target.value as "requests" | "admin");
+        setSelectedRequestID("");
+      }}
+    >
+      <option value="requests">{`${tx("大模型请求历史")} (${formatNumber(requestSummary.all)})`}</option>
+      <option value="admin">{`${tx("后台操作审计")} (${formatNumber(data.auditEvents.length)})`}</option>
+    </Select>
+  ) : null;
+
   return (
     <div className={`audit-view${memberRequestLogView ? " member-audit-view" : ""}`}>
-      {memberRequestLogView ? null : (
-        <div className="audit-tabs" role="tablist" aria-label={tx("日志类型")}>
-          <button
-            type="button"
-            className={`audit-tab ${activeAuditTab === "requests" ? "active" : ""}`}
-            onClick={() => setActiveAuditTab("requests")}
-            role="tab"
-            aria-selected={activeAuditTab === "requests"}
-          >
-            <Activity size={15} />
-            <span>{tx("大模型请求历史")}</span>
-            <strong>{formatNumber(requestSummary.all)}</strong>
-          </button>
-          {showAdminAudit ? (
-            <button
-              type="button"
-              className={`audit-tab ${activeAuditTab === "admin" ? "active" : ""}`}
-              onClick={() => setActiveAuditTab("admin")}
-              role="tab"
-              aria-selected={activeAuditTab === "admin"}
-            >
-              <ShieldCheck size={15} />
-              <span>{tx("后台操作审计")}</span>
-              <strong>{formatNumber(data.auditEvents.length)}</strong>
-            </button>
-          ) : null}
-        </div>
-      )}
-
       {activeAuditTab === "requests" || !showAdminAudit ? (
-        <DataSection title="大模型请求历史">
+        <DataSection list label="大模型请求历史">
           <div className="request-history">
-            <div className="request-history-toolbar">
-              <label className="request-search" aria-label={tx("搜索请求历史")}>
-                <Search size={15} />
-                <input
-                  value={query}
-                  onChange={(event) => { setQuery(event.target.value); setRequestPage(1); }}
-                  placeholder={tx("搜索请求 ID、API Key 名称或 ID、模型、Provider、状态码")}
-                />
-              </label>
-              <div className="request-history-filters">
-                <div className="request-filter-tabs" role="tablist" aria-label={tx("请求状态筛选")}>
-                  {filters.map((filter) => (
-                    <button
-                      key={filter.key}
-                      type="button"
-                      className={statusFilter === filter.key ? "active" : ""}
-                      onClick={() => { setStatusFilter(filter.key); setRequestPage(1); }}
-                    >
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="request-filter-tabs request-time-filter" role="tablist" aria-label={tx("时间范围")}>
-                  {timeFilters.map((filter) => (
-                    <button
-                      key={filter.key}
-                      type="button"
-                      className={timeRange === filter.key ? "active" : ""}
-                      onClick={() => { setTimeRange(filter.key); setRequestPage(1); }}
-                    >
-                      {tx(filter.label)}
-                    </button>
-                  ))}
-                </div>
-                <select
-                  aria-label={tx("模型筛选")}
-                  className="request-model-filter"
-                  value={modelFilter}
-                  onChange={(event) => { setModelFilter(event.target.value); setRequestPage(1); }}
-                >
-                  <option value="">{tx("全部模型")}</option>
-                  {availableModels.map((model) => <option key={model} value={model}>{model}</option>)}
-                </select>
-              </div>
-            </div>
-
             <div className="metrics request-metrics">
               <RequestMetric label="总请求" value={formatNumber(requestStats.total)} icon={Activity} />
-              <RequestMetric label="成功率" value={`${formatSuccessRate(requestStats.successRate)}%`} icon={Check} />
+              <RequestMetric label="成功率" value={formatPercentOrDash(requestStats.successRate, requestStats.total)} icon={Check} />
               <RequestMetric label="失败请求" value={formatNumber(requestStats.failures)} icon={AlertCircle} />
-              <RequestMetric label="平均延迟" value={`${requestStats.averageLatency}ms`} icon={Gauge} />
+              <RequestMetric label="平均延迟" value={formatLatencyOrDash(requestStats.averageLatency, requestStats.total)} icon={Gauge} />
             </div>
 
-            <div className="request-history-layout">
-              <div className="request-list-panel" aria-busy={requestListLoading}>
-                <div className="request-list-head">
-                  <span>{tx("请求列表")}</span>
-                  <strong>{countWithUnit(requestPagination.total, "条", "record", "件")}</strong>
+            <div className="list-card request-history-card">
+              <FilterBar className="list-card-toolbar request-history-toolbar">
+                {auditTypeSelect}
+                <InputShell className="request-search">
+                  <Search size={15} aria-hidden="true" />
+                  <Input
+                    aria-label={tx("搜索请求历史")}
+                    value={query}
+                    onChange={(event) => { setQuery(event.target.value); setRequestPage(1); }}
+                    placeholder={tx("搜索请求历史")}
+                    title={tx("搜索请求 ID、API Key 名称或 ID、模型、Provider、状态码")}
+                  />
+                </InputShell>
+                <div className="request-history-filters">
+                  <Select
+                    aria-label={tx("请求状态筛选")}
+                    value={statusFilter}
+                    onChange={(event) => { setStatusFilter(event.target.value as AuditRequestStatus); setRequestPage(1); }}
+                  >
+                    {filters.map((filter) => <option key={filter.key} value={filter.key}>{filter.label}</option>)}
+                  </Select>
+                  <Select
+                    aria-label={tx("时间范围")}
+                    value={timeRange}
+                    onChange={(event) => { setTimeRange(event.target.value as AuditRequestTimeRange); setRequestPage(1); }}
+                  >
+                    {timeFilters.map((filter) => <option key={filter.key} value={filter.key}>{filter.label}</option>)}
+                  </Select>
+                  <Select
+                    aria-label={tx("模型筛选")}
+                    value={modelFilter}
+                    onChange={(event) => { setModelFilter(event.target.value); setRequestPage(1); }}
+                  >
+                    <option value="">{tx("全部模型")}</option>
+                    {availableModels.map((model) => <option key={model} value={model}>{model}</option>)}
+                  </Select>
                 </div>
-                {requestListError ? (
-                  <div className="compact-empty" role="alert">{requestListError}</div>
-                ) : requestListLoading ? (
-                  <div className="compact-empty">{tx("加载中")}...</div>
-                ) : requestLogs.length === 0 ? (
-                  <div className="compact-empty">{tx("没有匹配的请求记录")}</div>
-                ) : (
-                  <div className="request-list" role="list">
-                    {requestLogs.map((log) => (
-                      <button
-                        key={log.request_id}
-                        type="button"
-                        className={`request-list-row ${selectedRequestID === log.request_id ? "active" : ""}`}
-                        onClick={() => setSelectedRequestID(log.request_id)}
-                      >
-                        <span className="request-row-main">
-                          <strong>{log.model || "-"}</strong>
-                          <span>{log.request_id}</span>
-                        </span>
-                        <span className="request-row-meta">
-                          <span>{providerAuditLabel(data, log)}</span>
-                          <span>{formatTime(log.created_at)}</span>
-                          {log.usage_record_count ? <span>{compactNumber(log.total_tokens ?? 0)} Token</span> : null}
-                          {log.usage_record_count ? <span>${formatMoney(log.estimated_cost_usd ?? 0)}</span> : null}
-                        </span>
-                        <span className="request-row-tail">
-                          <StatusPill status={log.status_code >= 400 ? "error" : "ok"} label={String(log.status_code || "-")} />
-                          <span>{log.latency_ms || 0}ms</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <PaginationControls pagination={requestLogPagination} totalItems={requestPagination.total} />
-              </div>
+                <Button variant="ghost" disabled={!query && statusFilter === "all" && timeRange === "all" && !modelFilter} onClick={() => {
+                  setQuery("");
+                  setStatusFilter("all");
+                  setTimeRange("all");
+                  setModelFilter("");
+                  setRequestPage(1);
+                }}>{tx("重置")}</Button>
+                <RefreshButton onClick={() => setRequestRevision((value) => value + 1)} refreshing={requestListLoading} />
+              </FilterBar>
 
-              <RequestDetailPanel
-                data={data}
-                requestID={selectedRequestID}
-                detail={detail?.log?.request_id === selectedRequestID ? detail : null}
-                loading={detailLoading}
-                error={detailError}
-                showProviderCost={showAdminAudit}
-                role={appRole(user.role)}
-              />
+              <div className="request-history-layout">
+                <div className="request-list-panel">
+                  <DataTableFrame label={tx("请求列表")} className="request-log-table" aria-busy={requestListLoading}>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{tx("模型与请求 ID")}</th>
+                          <th scope="col">{tx("Provider")}</th>
+                          <th scope="col">{tx("时间")}</th>
+                          <th scope="col" data-numeric="true">{tx("Token / 成本")}</th>
+                          <th scope="col" data-numeric="true">{tx("状态码 / 延迟")}</th>
+                          <th scope="col">{tx("操作")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(requestListError || requestListLoading || requestLogs.length === 0) && (
+                          <EmptyTableRow columns={6}>
+                            {requestListError ? <Alert>{requestListError}</Alert>
+                              : <EmptyState title={requestListLoading ? tx("加载中") : tx("没有匹配的请求记录")} />}
+                          </EmptyTableRow>
+                        )}
+                        {requestLogs.map((log) => (
+                          <tr key={log.request_id}
+                            className={selectedRequestID === log.request_id ? "clickable-row selected-row" : "clickable-row"}
+                            onClick={() => setSelectedRequestID(log.request_id)}>
+                            <td>
+                              <UnstyledButton className="request-log-link" aria-pressed={selectedRequestID === log.request_id}>
+                                <strong>{log.model || "-"}</strong>
+                                <code>{log.request_id}</code>
+                              </UnstyledButton>
+                            </td>
+                            <td>{providerAuditLabel(data, log)}</td>
+                            <td>{formatTime(log.created_at)}</td>
+                            <td data-numeric="true">
+                              {log.usage_record_count ? (
+                                <div className="stacked-cell">
+                                  <span>{compactNumber(log.total_tokens ?? 0)} Token</span>
+                                  <small>${formatMoney(log.estimated_cost_usd ?? 0)}</small>
+                                </div>
+                              ) : "—"}
+                            </td>
+                            <td data-numeric="true">
+                              <StatusPill status={log.status_code >= 400 ? "error" : "ok"} label={String(log.status_code || "-")} />
+                              <span className="request-log-latency">{formatNumber(log.latency_ms || 0)} ms</span>
+                            </td>
+                            <td>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setSelectedRequestID(log.request_id);
+                                }}
+                                type="button"
+                              >
+                                {tx("查看详情")}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </DataTableFrame>
+                </div>
+              </div>
+              <PaginationControls pagination={requestLogPagination} totalItems={requestPagination.total} alwaysVisible disabled={requestListLoading} />
             </div>
           </div>
         </DataSection>
       ) : (
-        <DataSection title="后台操作审计">
-          <SimpleTable
-            columns={["时间", "操作人", "动作", "对象", "对象 ID", "状态", "来源 IP"]}
-            paginationKey="admin-audit-events"
-            rows={data.auditEvents.map((event) => [
-              formatTime(event.created_at),
-              event.actor_name || event.actor_user_id || "-",
-              actionLabel(event.action),
-              resourceTypeLabel(event.resource_type),
-              event.resource_id || "-",
-              <StatusPill key={event.id} status={event.status === "success" ? "ok" : "error"} label={enumValueLabel(event.status)} />,
-              event.ip || "-",
-            ])}
-          />
+        <DataSection list label="后台操作审计">
+          <div className="list-card">
+            <FilterBar className="list-card-toolbar">
+              {auditTypeSelect}
+              <InputShell className="request-search">
+                <Search size={15} aria-hidden="true" />
+                <Input type="search" aria-label={tx("搜索后台操作审计")} placeholder={tx("搜索后台操作审计")}
+                  value={adminQuery} onChange={event => setAdminQuery(event.target.value)} />
+              </InputShell>
+            </FilterBar>
+            <SimpleTable
+              columns={["时间", "操作人", "动作", "对象", "对象 ID", "状态", "来源 IP"]}
+              paginationKey={JSON.stringify(["admin-audit-events", adminQuery])}
+              rows={data.auditEvents.filter(event => [
+                event.actor_name, event.actor_user_id, actionLabel(event.action), resourceTypeLabel(event.resource_type),
+                event.resource_id, enumValueLabel(event.status), event.ip,
+              ].some(value => value?.toLowerCase().includes(adminQuery.trim().toLowerCase()))).map((event) => [
+                formatTime(event.created_at),
+                event.actor_name || event.actor_user_id || "-",
+                actionLabel(event.action),
+                resourceTypeLabel(event.resource_type),
+                event.resource_id || "-",
+                <StatusPill key={event.id} status={event.status === "success" ? "ok" : "error"} label={enumValueLabel(event.status)} />,
+                event.ip || "-",
+              ])}
+            />
+          </div>
         </DataSection>
       )}
+
+      <Modal open={Boolean(selectedRequestID)} placement="end" className="request-detail-drawer" title={tx("请求详情")} onClose={() => setSelectedRequestID("")}>
+        {selectedRequestID && <RequestDetailPanel
+          data={data}
+          requestID={selectedRequestID}
+          detail={detail?.log?.request_id === selectedRequestID ? detail : null}
+          loading={detailLoading}
+          error={detailError}
+          showProviderCost={showAdminAudit}
+          role={appRole(user.role)}
+        />}
+      </Modal>
     </div>
   );
 }
@@ -388,8 +412,8 @@ export function RequestDetailPanel({
 
   if (!requestID) {
     return (
-      <div className="request-detail-panel">
-        <div className="compact-empty">{tx("暂无大模型请求记录")}</div>
+      <div className="request-detail-panel" data-empty>
+        <EmptyState title={tx("暂无大模型请求记录")} />
       </div>
     );
   }
@@ -405,7 +429,7 @@ export function RequestDetailPanel({
   if (error) {
     return (
       <div className="request-detail-panel">
-        <div className="status-line error">{error}</div>
+        <Alert>{error}</Alert>
       </div>
     );
   }
@@ -482,9 +506,9 @@ export function RequestDetailPanel({
 
       <div className="request-id-line">
         <code>{log.request_id}</code>
-        <button type="button" className="request-copy-button" onClick={() => void copyRequestID()} title={tx("复制请求 ID")}>
+        <UnstyledButton type="button" className="request-copy-button" onClick={() => void copyRequestID()} title={tx("复制请求 ID")}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
-        </button>
+        </UnstyledButton>
       </div>
 
       <div className="request-detail-grid">
@@ -500,7 +524,7 @@ export function RequestDetailPanel({
         <RequestErrorSummary code={log.error_code} detail={detail.error_detail} />
       ) : null}
 
-      <div className="request-subsection request-section-card">
+      <div className="request-subsection request-detail-section">
         <div className="request-subsection-title">
           <span>{tx("Token 与成本")}</span>
           <strong>{detail.usage.length ? countWithUnit(detail.usage.length, "条记录", "record", "件の記録") : tx("暂无记录")}</strong>
@@ -512,7 +536,7 @@ export function RequestDetailPanel({
         </div>
       </div>
 
-      <details open className="request-secondary-details request-section-card" key={`metadata-${requestID}`}><summary>{tx("详情")}</summary><div className="request-detail-grid">
+      <details open className="request-secondary-details request-detail-section" key={`metadata-${requestID}`}><summary>{tx("详情")}</summary><div className="request-detail-grid">
         {showsProject ? <DetailField label={ui("项目")} value={projectName(data, log.project_id)} /> : null}
         <DetailField label="账户" value={detail.account || requestAccountLabel(data, log)} />
         <DetailField label="API Key" value={apiKeyAuditLabel(data, log.api_key_id)} />
@@ -522,7 +546,7 @@ export function RequestDetailPanel({
         <DetailField label="客户端 IP" value={log.client_ip || "-"} />
       </div></details>
       {role === "admin" ? <RequestPayloadSection key={requestID} payload={detail.payload ?? null} /> : null}
-      <details open className="request-secondary-details request-section-card" key={`usage-${requestID}`}><summary>{tx("Token 与成本")} · {tx("详情")}</summary>
+      <details open className="request-secondary-details request-detail-section" key={`usage-${requestID}`}><summary>{tx("Token 与成本")} · {tx("详情")}</summary>
         {role === "admin" ? <ResponseUsageDetails payload={detail.payload ?? null} /> : <div className="request-usage-breakdown">
           <UsageBreakdownGroup
             label="输入"
@@ -658,7 +682,7 @@ export function requestAccountLabel(data: AppData, log: RequestLog) {
 
 export function RequestPayloadSection({ payload }: { payload: RequestPayloadLog | null }) {
   return (
-    <div className="request-subsection request-section-card">
+    <div className="request-subsection request-detail-section">
       <div className="request-subsection-title">
         <span>{tx("请求与响应")}</span>
         <strong>{payload ? tx("已记录快照") : tx("未记录")}</strong>

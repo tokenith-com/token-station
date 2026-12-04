@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { FileText, Play } from "lucide-react";
 import { useState } from "react";
 import { type AdminUIContribution, type ApiContext, type AppData } from "../core/types";
@@ -82,14 +83,14 @@ export function AdminUIReportTemplates({ api, data }: { api: ApiContext; data: A
                   {fields.map((field) => <ReportTemplateFieldView data={data} field={field} key={field.name} />)}
                 </div>
               ) : null}
-              {!registered ? <p className="provider-quota-error">{tx("该插件动作尚未注册。")}</p> : null}
+              {!registered ? <Alert compact>{tx("该插件动作尚未注册。")}</Alert> : null}
               {contribution.action ? (
-                <button className="secondary-button" disabled={state.busy || !registered} onClick={() => void runTemplateAction(contribution)} type="button">
+                <Button variant="secondary" disabled={state.busy || !registered} onClick={() => void runTemplateAction(contribution)} type="button">
                   <Play size={14} />
                   {tx(state.busy ? "执行中" : "运行报表模板")}
-                </button>
+                </Button>
               ) : null}
-              {state.error ? <p className="provider-quota-error">{state.error}</p> : null}
+              {state.error ? <Alert compact>{state.error}</Alert> : null}
               {state.result ? <pre className="plugin-action-result">{state.result}</pre> : null}
             </article>
           );

@@ -1,3 +1,4 @@
+import { Alert, Textarea, Button, FormActionRow, Input, ModalFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { AlertCircle, Check, Copy, KeyRound, Send } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +17,23 @@ export async function launchProviderAccountAuthorization(action: ProviderAccount
     return;
   }
   if (!await copyText(authURL)) throw new Error(tx("复制授权链接失败，请允许浏览器访问剪贴板后重试。"));
+}
+
+export function ProviderOAuthAuthorizationRow({ redirectURI, busy, onAuthorize }: {
+  redirectURI: string;
+  busy: boolean;
+  onAuthorize: () => void;
+}) {
+  return <div className="field provider-account-auth-wide" role="group" aria-label={tx("账号 OAuth 授权")}>
+    <span>{tx("账号 OAuth 授权")}</span>
+    <FormActionRow>
+      <Input readOnly aria-label={tx("账号 OAuth 授权")} value={redirectURI} />
+      <Button onClick={onAuthorize} disabled={busy}>
+        <Send size={14} aria-hidden="true" />{tx(busy ? "授权中" : "打开授权")}
+      </Button>
+    </FormActionRow>
+    <small>{tx("点击后由后端生成授权地址；授权完成后复制完整 callback URL 回填。")}</small>
+  </div>;
 }
 
 export function QuotaMetric({ label, value }: { label: string; value: string }) {
@@ -196,36 +214,37 @@ export function ProviderOAuthNoticeModal({
   if (!open) return null;
   return (
     <div className="modal-backdrop provider-oauth-notice-backdrop" role="presentation">
-      <div aria-labelledby="provider-oauth-notice-title" aria-modal="true" className="confirm-modal provider-oauth-notice-modal" role="dialog">
-        <div className="provider-oauth-notice-heading">
+      <ModalFrame aria-labelledby="provider-oauth-notice-title" className="confirm-modal provider-oauth-notice-modal">
+        <div className="provider-oauth-notice-heading modal-fixed">
           <div className="provider-oauth-notice-icon" aria-hidden="true"><AlertCircle size={20} /></div>
           <div>
-            <p className="eyebrow">{tx("打开授权页前请确认")}</p>
             <h2 id="provider-oauth-notice-title">{tx("授权完成后需要复制地址并回填")}</h2>
           </div>
         </div>
-        <div className="provider-oauth-notice-callout" role="note">
-          <strong>{tx("请不要关闭 TokenStation 的当前页面")}</strong>
-          <span>{tx("登录和授权完成后，请复制浏览器地址栏中的完整 localhost callback URL，再返回此处粘贴回填。")}</span>
+        <div className="modal-scroll-body">
+          <div className="provider-oauth-notice-callout" role="note">
+            <strong>{tx("请不要关闭 TokenStation 的当前页面")}</strong>
+            <span>{tx("登录和授权完成后，请复制浏览器地址栏中的完整 localhost callback URL，再返回此处粘贴回填。")}</span>
+          </div>
+          <ol className="provider-oauth-notice-steps">
+            <li>{pluginOAuthCopy(oauthMetadata, "notice_login_step", "在即将打开的页面中登录账号并完成授权。")}</li>
+            <li>{tx("授权后 localhost 页面可能显示无法访问，这是正常现象。")}</li>
+            <li>{tx("复制地址栏中的完整地址，返回 TokenStation 粘贴并确认回填。")}</li>
+          </ol>
+          {error ? <Alert>{error}</Alert> : null}
         </div>
-        <ol className="provider-oauth-notice-steps">
-          <li>{pluginOAuthCopy(oauthMetadata, "notice_login_step", "在即将打开的页面中登录账号并完成授权。")}</li>
-          <li>{tx("授权后 localhost 页面可能显示无法访问，这是正常现象。")}</li>
-          <li>{tx("复制地址栏中的完整地址，返回 TokenStation 粘贴并确认回填。")}</li>
-        </ol>
-        {error ? <p className="provider-oauth-notice-error" role="alert">{error}</p> : null}
         <div className="modal-actions">
-          <button className="secondary-button" disabled={actionBusy} onClick={onClose} type="button">{tx("取消")}</button>
-          <button className="secondary-button" disabled={actionBusy} onClick={() => void runAction("copy")} type="button">
+          <Button variant="secondary" disabled={actionBusy} onClick={onClose} type="button">{tx("取消")}</Button>
+          <Button variant="secondary" disabled={actionBusy} onClick={() => void runAction("copy")} type="button">
             <Copy size={15} />
             {tx(busyAction === "copy" ? "正在复制授权链接" : "我知道了，复制授权链接")}
-          </button>
-          <button className="button" disabled={actionBusy} onClick={() => void runAction("open")} type="button">
+          </Button>
+          <Button variant="primary" disabled={actionBusy} onClick={() => void runAction("open")} type="button">
             <Send size={15} />
             {tx(busyAction === "open" ? "正在打开授权页" : "我知道了，打开授权页")}
-          </button>
+          </Button>
         </div>
-      </div>
+      </ModalFrame>
     </div>
   );
 }
@@ -235,7 +254,6 @@ export function ProviderOAuthCallbackModal({
   busy,
   value,
   error,
-  oauthMetadata,
   onValueChange,
   onClose,
   onConfirm,
@@ -244,7 +262,6 @@ export function ProviderOAuthCallbackModal({
   busy: boolean;
   value: string;
   error: string;
-  oauthMetadata?: Record<string, string>;
   onValueChange: (value: string) => void;
   onClose: () => void;
   onConfirm: () => void;
@@ -252,34 +269,35 @@ export function ProviderOAuthCallbackModal({
   if (!open) return null;
   return (
     <div className="modal-backdrop provider-oauth-callback-backdrop" role="presentation">
-      <div aria-labelledby="provider-oauth-callback-title" aria-modal="true" className="confirm-modal provider-oauth-callback-modal" role="dialog">
-        <div className="provider-oauth-callback-heading">
+      <ModalFrame aria-labelledby="provider-oauth-callback-title" className="confirm-modal provider-oauth-callback-modal">
+        <div className="provider-oauth-callback-heading modal-fixed">
           <div className="provider-oauth-callback-icon" aria-hidden="true"><KeyRound size={18} /></div>
           <div>
-            <p className="eyebrow">{pluginOAuthCopy(oauthMetadata, "callback_eyebrow", "账号 OAuth 授权")}</p>
             <h2 id="provider-oauth-callback-title">{tx("粘贴授权回调地址")}</h2>
           </div>
         </div>
-        <p>{tx("完成登录和授权后，请复制浏览器地址栏中的完整 localhost 地址，并粘贴到下方。")}</p>
-        <label className="field">
-          <span>{tx("登录后的 localhost 地址")}</span>
-          <textarea
-            autoFocus
-            onChange={(event) => onValueChange(event.target.value)}
-            placeholder="http://localhost:1455/auth/callback?code=...&state=..."
-            value={value}
-          />
-          <small>{tx("localhost 页面显示无法访问是正常现象；请复制地址栏中的完整地址，不要只复制授权 code。")}</small>
-        </label>
-        {error ? <p className="provider-oauth-callback-error" role="alert">{error}</p> : null}
+        <div className="modal-scroll-body">
+          <p>{tx("完成登录和授权后，请复制浏览器地址栏中的完整 localhost 地址，并粘贴到下方。")}</p>
+          <label className="field">
+            <span>{tx("登录后的 localhost 地址")}</span>
+            <Textarea
+              autoFocus
+              onChange={(event) => onValueChange(event.target.value)}
+              placeholder="http://localhost:1455/auth/callback?code=...&state=..."
+              value={value}
+            />
+            <small>{tx("localhost 页面显示无法访问是正常现象；请复制地址栏中的完整地址，不要只复制授权 code。")}</small>
+          </label>
+          {error ? <Alert>{error}</Alert> : null}
+        </div>
         <div className="modal-actions">
-          <button className="secondary-button" onClick={onClose} type="button">{tx("稍后填写")}</button>
-          <button className="button" disabled={busy} onClick={onConfirm} type="button">
+          <Button variant="secondary" onClick={onClose} type="button">{tx("稍后填写")}</Button>
+          <Button variant="primary" disabled={busy} onClick={onConfirm} type="button">
             <Check size={15} />
             {tx(busy ? "处理中" : "确认并回填")}
-          </button>
+          </Button>
         </div>
-      </div>
+      </ModalFrame>
     </div>
   );
 }

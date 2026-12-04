@@ -22,21 +22,21 @@ describe("Route management", () => {
   it("starts with configured summaries and opens only the selected editor", () => {
     const callbacks = props();
     render(<RouteStrategyView {...callbacks} />);
-    expect(screen.getByRole("tab", { name: /已配置/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "路由显示范围" })).toHaveValue("configured");
     expect(screen.getByText("configured-model")).toBeVisible();
     expect(screen.queryByText("empty-model")).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Jev 智能路由" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "模型路由策略" })).not.toBeInTheDocument();
     expect(screen.getByText("含项目范围限制")).toBeVisible();
     expect(screen.getByText("线路需检查")).toBeVisible();
     const dialog = openEditor();
     expect(callbacks.onClearError).toHaveBeenCalledTimes(1);
-    expect(within(dialog).getAllByRole("tab")).toHaveLength(7);
+    expect(within(within(dialog).getByRole("combobox", { name: "模型路由策略" })).getAllByRole("option")).toHaveLength(7);
     expect(within(dialog).getByRole("button", { name: "应用策略" })).toBeDisabled();
     fireEvent.click(within(dialog).getAllByRole("button", { name: "编辑" })[0]);
     expect(callbacks.onEdit).toHaveBeenCalledWith(routes[0]);
     expect(callbacks.onSavePolicy).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "关闭" }));
-    fireEvent.click(screen.getByRole("tab", { name: /全部模型/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "路由显示范围" }), { target: { value: "all" } });
     expect(screen.getByText("empty-model")).toBeVisible();
   });
 
@@ -44,7 +44,7 @@ describe("Route management", () => {
     const callbacks = props();
     const view = render(<RouteStrategyView {...callbacks} />);
     view.rerender(<RouteStrategyView {...callbacks} initialQuery="empty-model" />);
-    expect(screen.getByRole("tab", { name: /全部模型/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "路由显示范围" })).toHaveValue("all");
     expect(screen.getByText("empty-model")).toBeVisible();
     expect(screen.queryByText("configured-model")).not.toBeInTheDocument();
     const dialog = openEditor();
@@ -56,7 +56,7 @@ describe("Route management", () => {
   it("keeps a deep-linked unrouted model available when there are no routes", () => {
     const callbacks = props({ ...data, routes: [] });
     render(<RouteStrategyView {...callbacks} initialQuery={models[1].name} />);
-    expect(screen.getByRole("tab", { name: /全部模型/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "路由显示范围" })).toHaveValue("all");
     const row = screen.getByRole("row", { name: new RegExp(models[1].name) });
     expect(row).toBeVisible();
     fireEvent.click(within(row).getByRole("button", { name: `配置路由：${models[1].name}` }));
@@ -183,7 +183,8 @@ describe("Route management", () => {
     const callbacks = props(currentData);
     render(<RouteStrategyView {...callbacks} />);
     const dialog = openEditor();
-    fireEvent.click(within(dialog).getByRole("tab", { name: label }));
+    expect(within(dialog).getByRole("option", { name: label })).toHaveValue(strategy);
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "模型路由策略" }), { target: { value: strategy } });
     if (["quality", "cost", "balanced"].includes(strategy)) expect(within(dialog).getByText("质量和成本评分由管理员维护，不会自动读取实时价格或模型评测。")).toBeVisible();
     expect(within(dialog).getByRole("button", { name: "应用策略" })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole("button", { name: "应用策略" }));

@@ -12,10 +12,7 @@ import (
 )
 
 func TestPlaygroundChatStreamRunsPrivacyAndContextOptimizeHooks(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := newManagedTestServer(t, store)
 	privacyHook := pluginmeta.GatewayHookDescriptor{
 		PluginID:      "tokenhub.test-playground",

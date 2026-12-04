@@ -135,10 +135,7 @@ func TestConfiguredProxyRoutesProviderModelDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	settings := store.ListResources("settings")[0]
 	settings.Fields["provider_egress_mode"] = "configured_proxy"
 	settings.Fields["provider_proxy_protocol"] = proxyURL.Scheme
@@ -172,10 +169,7 @@ func TestGatewaySettingsSwitchConfiguredProxyForNewRequests(t *testing.T) {
 	proxyTwo := newProviderModelsProxy(t, "proxy-two-model")
 	defer proxyTwo.Close()
 
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	settings := store.ListResources("settings")[0]
 	setConfiguredProxyFields(t, settings.Fields, proxyOne.URL)
 	if _, err := store.UpdateResource("settings", gatewaySettingsID, settings); err != nil {
@@ -221,10 +215,7 @@ func TestConfiguredProxyDoesNotRelaxProviderTargetValidation(t *testing.T) {
 	}))
 	defer proxy.Close()
 
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	settings := store.ListResources("settings")[0]
 	setConfiguredProxyFields(t, settings.Fields, proxy.URL)
 	if _, err := store.UpdateResource("settings", gatewaySettingsID, settings); err != nil {
@@ -246,10 +237,7 @@ func TestConfiguredProxyDoesNotRelaxProviderTargetValidation(t *testing.T) {
 }
 
 func TestConfiguredProxyRejectsMetadataProviderTarget(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	setting := store.ListResources("settings")[0]
 	setConfiguredProxyFields(t, setting.Fields, "http://proxy.internal:8080")
 	if _, err := store.UpdateResource("settings", gatewaySettingsID, setting); err != nil {
@@ -284,10 +272,7 @@ func TestConfiguredProxyUsesEncryptedBasicCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	server := NewWithConfig(store, Config{AdminToken: "proxy-auth-admin", SecretKey: "proxy-auth-secret-key"})
 	t.Cleanup(func() { _ = server.Shutdown(t.Context()) })
 	updated := doJSON(t, server.Handler(), http.MethodPatch, "/api/admin/resources/settings/"+gatewaySettingsID, map[string]any{
@@ -408,10 +393,7 @@ func TestProviderEgressTestUsesUnsavedProxyWithoutProviderCredentials(t *testing
 	}))
 	defer proxy.Close()
 
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	store.AddProvider(Provider{ID: "prv_proxy_test", Name: "Proxy test provider", Type: ProviderOpenAICompatible, BaseURL: "http://127.0.0.1:8080/v1", APIKey: "provider-secret", Status: StatusActive})
 	server := NewWithConfig(store, Config{AdminToken: "proxy-test-admin", SecretKey: "proxy-test-secret-key"})
 	t.Cleanup(func() { _ = server.Shutdown(t.Context()) })

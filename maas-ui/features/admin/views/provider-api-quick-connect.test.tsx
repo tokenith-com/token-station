@@ -68,8 +68,8 @@ describe("ProviderAPIQuickConnect", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ healthy: true, latency_ms: 1 }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<ProviderHarness catalogID="openai" />);
-    await user.type(screen.getByLabelText("Base URL"), "http://localhost:8000/v1");
-    expect(screen.getByLabelText("API Key", { exact: true })).toBeRequired();
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://localhost:8000/v1");
+    expect(screen.getByLabelText(/^API Key\*?$/)).toBeRequired();
     expect(screen.getByRole("button", { name: "测试连接" })).toBeDisabled();
 
     await user.click(screen.getByText("高级连接设置"));
@@ -80,7 +80,7 @@ describe("ProviderAPIQuickConnect", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ type: "optional_compatible", api_key: "", provider_auth_mode: "bearer" });
 
     await user.selectOptions(screen.getByRole("combobox", { name: "渠道商类型" }), "openai_compatible");
-    expect(screen.getByLabelText("API Key", { exact: true })).toBeRequired();
+    expect(screen.getByLabelText(/^API Key\*?$/)).toBeRequired();
     expect(screen.getByRole("button", { name: "测试连接" })).toBeDisabled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
@@ -90,9 +90,9 @@ describe("ProviderAPIQuickConnect", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ healthy: true, latency_ms: 1 }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<ProviderHarness apiKeyRequired={false} />);
-    expect(screen.getByLabelText("渠道商类型")).toBeVisible();
-    expect(screen.getByLabelText("渠道商类型")).toHaveValue("openai_compatible");
-    await user.type(screen.getByLabelText("Base URL"), "http://localhost:8000/v1");
+    expect(screen.getByLabelText(/^渠道商类型\*?$/)).toBeVisible();
+    expect(screen.getByLabelText(/^渠道商类型\*?$/)).toHaveValue("openai_compatible");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://localhost:8000/v1");
     expect(screen.getByLabelText("认证密钥（可选）")).not.toBeRequired();
     await user.click(screen.getByRole("button", { name: "测试连接" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("连接测试通过"));
@@ -106,8 +106,8 @@ describe("ProviderAPIQuickConnect", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<ProviderHarness initialSelectedModels={{ "gpt-draft": true }} models={[{ id: "gpt-draft", name: "gpt-draft", display_name: "GPT Draft" }]} onReloadModels={onReloadModels} />);
 
-    await user.type(screen.getByLabelText("Base URL"), "http://localhost:8000/v1");
-    await user.type(screen.getByLabelText("API Key"), "provider-secret");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://localhost:8000/v1");
+    await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
     await user.click(screen.getByRole("button", { name: "测试连接" }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API Key 配置有效"));
@@ -122,8 +122,8 @@ describe("ProviderAPIQuickConnect", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<ProviderHarness onReloadModels={onReloadModels} />);
 
-    await user.type(screen.getByLabelText("Base URL"), "http://localhost:8000/v1");
-    await user.type(screen.getByLabelText("API Key"), "provider-secret");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://localhost:8000/v1");
+    await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
     await user.click(screen.getByRole("button", { name: "测试连接" }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API Key 配置有效"));
@@ -144,8 +144,8 @@ describe("ProviderAPIQuickConnect", () => {
       />,
     );
 
-    await user.type(screen.getByLabelText("Base URL"), "http://localhost:8000/v1");
-    await user.type(screen.getByLabelText("API Key"), "provider-secret");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://localhost:8000/v1");
+    await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
     await user.click(screen.getByRole("button", { name: "测试连接" }));
     await user.click(screen.getByRole("switch", { name: "引入 GPT Draft" }));
     resolveConnection(new Response(JSON.stringify({ healthy: true, latency_ms: 1 }), { status: 200 }));
@@ -238,8 +238,8 @@ describe("ProviderAPIQuickConnect", () => {
     const testButton = screen.getByRole("button", { name: "测试连接" });
     expect(testButton).toBeDisabled();
 
-    await user.type(screen.getByLabelText("Base URL"), "http://127.0.0.1:18080/v1");
-    await user.type(screen.getByLabelText("API Key"), "provider-secret");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://127.0.0.1:18080/v1");
+    await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
     expect(testButton).toBeEnabled();
     await user.click(testButton);
 
@@ -302,7 +302,7 @@ describe("ProviderAPIQuickConnect", () => {
 
     const testButton = screen.getByRole("button", { name: "测试连接" });
     expect(testButton).toBeDisabled();
-    await user.type(screen.getByLabelText("Base URL"), "http://127.0.0.1:19090/v1");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "http://127.0.0.1:19090/v1");
     expect(screen.getByLabelText("认证密钥（可选）")).not.toBeRequired();
     expect(testButton).toBeEnabled();
     await user.click(testButton);
@@ -321,13 +321,13 @@ describe("ProviderAPIQuickConnect", () => {
       error: { code: "provider_models_address_blocked", message: "private upstream diagnostic" },
     }), { status: 502, headers: { "content-type": "application/json" } })));
     render(<ProviderHarness />);
-    await user.type(screen.getByLabelText("Base URL"), "https://provider.example/v1");
-    await user.type(screen.getByLabelText("API Key"), "test-key");
+    await user.type(screen.getByLabelText(/^Base URL\*?$/), "https://provider.example/v1");
+    await user.type(screen.getByLabelText(/^API Key\*?$/), "test-key");
     await user.click(screen.getByRole("button", { name: "测试连接" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("系统设置 → 基础设置 → 编辑配置"));
-    expect(screen.getByRole("status")).toHaveTextContent("允许 Provider 使用 Synthetic DNS / Fake-IP");
-    expect(screen.getByRole("status")).toHaveTextContent("代理实际使用的地址池");
-    expect(screen.getByRole("status")).not.toHaveTextContent("private upstream diagnostic");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("系统设置 → 基础设置 → 编辑配置"));
+    expect(screen.getByRole("alert")).toHaveTextContent("允许 Provider 使用 Synthetic DNS / Fake-IP");
+    expect(screen.getByRole("alert")).toHaveTextContent("代理实际使用的地址池");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("private upstream diagnostic");
   });
 
 });

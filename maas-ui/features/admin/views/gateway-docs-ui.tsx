@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@/components/ui";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { copyText } from "../domain/clipboard";
@@ -35,9 +36,9 @@ export function GatewayCopyCard({ label, value, href }: { label: string; value: 
       ) : (
         <strong>{value}</strong>
       )}
-      <button className="icon-button subtle" onClick={() => void copyValue()} type="button" title={tx("复制")}>
+      <UnstyledButton className="icon-button subtle" onClick={() => void copyValue()} type="button" title={tx("复制")}>
         {copied ? <Check size={15} /> : <Copy size={15} />}
-      </button>
+      </UnstyledButton>
     </article>
   );
 }
@@ -51,9 +52,9 @@ export function GatewayCodeBlock({ code }: { code: string }) {
   }
   return (
     <div className="gateway-code-block">
-      <button className="icon-button subtle" onClick={() => void copyCode()} type="button" title={tx("复制代码")}>
+      <UnstyledButton className="icon-button subtle" onClick={() => void copyCode()} type="button" title={tx("复制代码")}>
         {copied ? <Check size={15} /> : <Copy size={15} />}
-      </button>
+      </UnstyledButton>
       <pre><code>{code}</code></pre>
     </div>
   );

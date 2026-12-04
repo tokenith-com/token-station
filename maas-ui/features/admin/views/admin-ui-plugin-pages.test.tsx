@@ -66,7 +66,9 @@ describe("PluginPageView", () => {
       />,
     );
 
-    expect(screen.getAllByText("插件生态")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "插件生态" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "插件生态" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "插件生态" })).not.toBeInTheDocument();
     expect(screen.getByText("已注册插件")).toBeInTheDocument();
     expect(screen.getByText("Runtime")).toBeInTheDocument();
     expect(screen.queryByText("Plugin Settings")).not.toBeInTheDocument();
@@ -324,5 +326,5 @@ describe("PluginPageView", () => {
 });
 
 function pluginStyles() {
-  return readFileSync(resolve("app/styles/redesign/plugins.css"), "utf8");
+  return readFileSync(resolve("app/styles/plugins-settings.css"), "utf8");
 }

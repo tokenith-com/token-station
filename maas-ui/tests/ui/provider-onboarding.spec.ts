@@ -1,4 +1,6 @@
+import { expectFilterRow, expectFormActionRow } from "./shared-layout";
 import type { AdapterDescriptor, PluginDescriptor, Provider, ProviderCatalogEntry, ProviderResource } from "../../features/admin/core/types";
+import { inspectUI } from "./ui-inspection";
 import { test, expect, capture } from "./harness";
 import { fixedTime } from "./fixtures/shell";
 import type { MockAPI } from "./network";
@@ -101,6 +103,34 @@ function installProviderFixtures(api: MockAPI, state: string) {
   return () => releaseConnection?.();
 }
 
+test("provider onboarding uses the shared form and disclosure styles", async ({ page, api }, info) => {
+  installProviderFixtures(api, "catalog");
+  await page.goto("/providers/");
+  await page.getByRole("button", { name: "添加供应商", exact: true }).first().click();
+  const editor = page.locator("form.provider-modal");
+  await editor.getByRole("button", { name: /UI Direct Service/ }).click();
+  const summary = editor.locator("summary").filter({ hasText: "高级连接设置" });
+  await summary.click();
+  const headers = editor.locator(".provider-custom-headers");
+  await expect(headers.getByRole("heading", { name: "自定义请求头" })).toHaveCSS("font-size", "14px");
+  const addHeader = headers.getByRole("button", { name: "新增请求头" });
+  await expect(addHeader).toHaveAttribute("data-size", "sm");
+  await expect(addHeader).toHaveCSS("height", "28px");
+  await expect(addHeader).toHaveCSS("border-top-width", "1px");
+  const help = headers.locator(".field-help");
+  await expect(help).toHaveCSS("font-size", "12px");
+  await expect(help).toHaveCSS("line-height", "18px");
+  await expect(help).toHaveCSS("font-weight", "400");
+  await addHeader.click();
+  const input = headers.getByLabel("请求头名称", { exact: true });
+  await input.pressSequentially("X-UI-Review");
+  await expect(input).toHaveValue("X-UI-Review");
+  await expect(input).toBeFocused();
+  await inspectUI(editor, { dialog: "contained" });
+  await help.scrollIntoViewIfNeeded();
+  await capture(page, info, headers, "provider-onboarding-control-styles", "新增供应商的请求头与高级设置", "viewport");
+});
+
 for (const viewport of ["desktop", "mobile"] as const) {
   test(`provider-onboarding account-create retry ${viewport}`, async ({ page, api }, testInfo) => {
     if (viewport === "mobile") await page.setViewportSize({ width: 390, height: 844 });
@@ -128,7 +158,7 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await expect(editor.getByLabel("访问 Token", { exact: false })).toHaveValue("synthetic-account-retry-token");
     await expect(editor.getByLabel(/^账号 ID/)).toHaveValue("ui-account-retry");
     await editor.getByText("高级连接设置", { exact: true }).click();
-    await editor.getByLabel("通道名称", { exact: true }).fill("UI Retried Subscription");
+    await editor.getByRole("textbox", { name: "通道名称", exact: true }).fill("UI Retried Subscription");
     await editor.getByLabel(/^账号资源名称/).fill("UI Retried Account");
     await editor.getByRole("button", { name: "下一步", exact: true }).click();
     await expect(model).toBeChecked();
@@ -151,40 +181,45 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await page.goto("/providers");
     await page.getByRole("button", { name: "添加供应商", exact: true }).first().click();
     const editor = page.locator("form.provider-modal");
-    const categories = editor.getByRole("group", { name: "供应商分类" });
+    const categories = editor.getByRole("combobox", { name: "供应商分类" });
     const search = editor.getByPlaceholder("搜索供应商名称或地址");
-    const all = categories.getByRole("button", { name: /^全部/ });
-    const supplierCategory = categories.getByRole("button", { name: /^供应商/ });
-    const accountCategory = categories.getByRole("button", { name: /^订阅与账号/ });
-    const aggregatorCategory = categories.getByRole("button", { name: /^中转聚合/ });
-    const localCategory = categories.getByRole("button", { name: /^本地部署/ });
-    await expect(categories.getByRole("button")).toHaveCount(5);
-    await expect(all).toHaveAttribute("aria-pressed", "true");
-    await expect(all).toHaveText("全部 4");
+    await expectFilterRow(categories, search, viewport === "desktop");
+    const all = categories.getByRole("option", { name: /^全部/ });
+    const supplierCategory = categories.getByRole("option", { name: /^供应商/ });
+    const accountCategory = categories.getByRole("option", { name: /^订阅与账号/ });
+    const aggregatorCategory = categories.getByRole("option", { name: /^中转聚合/ });
+    const localCategory = categories.getByRole("option", { name: /^本地部署/ });
+    await expect(categories.getByRole("option")).toHaveCount(5);
+    await expect(aggregatorCategory).toHaveText("中转聚合 (1)");
+    await expect(localCategory).toHaveText("本地部署 (1)");
+    await expect(categories).toHaveValue("all");
+    await expect(all).toHaveText("全部 (4)");
     await expect(editor.locator(".provider-onboarding-card")).toHaveCount(5);
     const connectionCalls = () => api.calls.filter(call => call.method === "POST" || call.path.startsWith("/api/admin/provider-catalog/"));
     await expect.poll(() => connectionCalls().length).toBe(1);
     const initialConnectionCalls = [...connectionCalls()];
-    for (const button of [all, supplierCategory, accountCategory, aggregatorCategory, localCategory]) await expect(button).toBeInViewport({ ratio: 1 });
+    await expect(categories).toHaveCSS("height", "32px");
+    await categories.focus();
+    await expect(categories).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await capture(page, testInfo, editor, `provider-onboarding-categories-${viewport}`, "供应商按订阅、供应商、中转聚合与本地部署分类", "viewport");
 
-    await supplierCategory.click();
-    await expect(supplierCategory).toHaveAttribute("aria-pressed", "true");
+    await categories.selectOption("provider");
+    await expect(categories).toHaveValue("provider");
     await expect(editor.getByRole("button", { name: /UI Direct Service/ })).toBeVisible();
     await expect(editor.getByRole("button", { name: /UI Subscription|OpenRouter|Ollama/ })).toHaveCount(0);
-    await aggregatorCategory.click();
-    await expect(aggregatorCategory).toHaveAttribute("aria-pressed", "true");
+    await categories.selectOption("aggregator");
+    await expect(categories).toHaveValue("aggregator");
     await expect(editor.getByRole("button", { name: /OpenRouter/ })).toBeVisible();
     await expect(editor.getByRole("button", { name: /UI Direct Service|UI Subscription|Ollama/ })).toHaveCount(0);
-    await localCategory.click();
-    await expect(localCategory).toHaveAttribute("aria-pressed", "true");
+    await categories.selectOption("local");
+    await expect(categories).toHaveValue("local");
     await expect(editor.getByRole("button", { name: /Ollama/ })).toBeVisible();
     await expect(editor.getByRole("button", { name: /UI Direct Service|UI Subscription|OpenRouter/ })).toHaveCount(0);
     await capture(page, testInfo, editor, `provider-onboarding-local-filter-${viewport}`, "供应商分类：独立筛选本地部署", "viewport");
-    await accountCategory.click();
-    await expect(accountCategory).toHaveAttribute("aria-pressed", "true");
-    await expect(supplierCategory).toHaveAttribute("aria-pressed", "false");
+    await categories.selectOption("account");
+    await expect(categories).toHaveValue("account");
+    await expect(supplierCategory).toHaveJSProperty("selected", false);
     await expect(editor.getByRole("button", { name: /UI Subscription/ })).toBeVisible();
     await expect(editor.getByRole("button", { name: /UI Direct Service|OpenRouter|Ollama/ })).toHaveCount(0);
     await capture(page, testInfo, editor, `provider-onboarding-account-filter-${viewport}`, "供应商分类：仅显示订阅与账号入口", "viewport");
@@ -192,15 +227,17 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await search.fill("UI Direct");
     await expect(editor.getByText("没有匹配的供应商，可使用自定义接入。")).toBeVisible();
     await expect(accountCategory).toBeEnabled();
-    await expect(accountCategory).toHaveText("订阅与账号 0");
-    await expect(all).toHaveText("全部 1");
-    await expect(categories.getByRole("button")).toHaveCount(5);
+    await expect(accountCategory).toHaveText("订阅与账号 (0)");
+    await expect(all).toHaveText("全部 (1)");
+    await expect(categories.getByRole("option")).toHaveCount(5);
+    await expect(aggregatorCategory).toHaveText("中转聚合 (0)");
+    await expect(localCategory).toHaveText("本地部署 (0)");
     await expect(editor.getByRole("button", { name: /自定义供应商/ })).toBeEnabled();
     await capture(page, testInfo, editor, `provider-onboarding-category-empty-${viewport}`, "分类与搜索组合无结果时仍可切换分类或自定义接入", "viewport");
 
-    await supplierCategory.click();
+    await categories.selectOption("provider");
     await expect(search).toHaveValue("UI Direct");
-    await expect(supplierCategory).toHaveAttribute("aria-pressed", "true");
+    await expect(categories).toHaveValue("provider");
     await expect(editor.locator(".provider-onboarding-card")).toHaveCount(2);
     await expect(editor.getByRole("button", { name: /UI Direct Service/ })).toContainText("已接入");
     await capture(page, testInfo, editor, `provider-onboarding-supplier-filter-${viewport}`, "供应商分类：保留搜索并筛选供应商", "viewport");
@@ -210,8 +247,8 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await search.fill("no-such-provider");
     await expect(editor.getByText("没有匹配的供应商，可使用自定义接入。")).toBeVisible();
     await editor.getByRole("button", { name: /自定义供应商/ }).click();
-    await expect(editor.getByLabel("渠道名称", { exact: true })).toBeVisible();
-    await expect(editor.getByLabel("Base URL", { exact: true })).toBeVisible();
+    await expect(editor.getByLabel(/^渠道名称\*?$/)).toBeVisible();
+    await expect(editor.getByLabel(/^Base URL\*?$/)).toBeVisible();
   });
 
   test(`provider-onboarding manual discovery preserves selection ${viewport}`, async ({ page, api }, testInfo) => {
@@ -224,9 +261,9 @@ for (const viewport of ["desktop", "mobile"] as const) {
     const editor = page.locator("form.provider-modal");
     await editor.getByRole("button", { name: /自定义供应商/ }).click();
     await editor.getByRole("combobox", { name: "渠道商类型", exact: true }).selectOption(alternate.type);
-    await editor.getByLabel("渠道名称", { exact: true }).fill(customConnection.name);
-    await editor.getByLabel("Base URL", { exact: true }).fill(customConnection.base_url);
-    await editor.getByLabel("API Key", { exact: true }).fill(customConnection.api_key);
+    await editor.getByLabel(/^渠道名称\*?$/).fill(customConnection.name);
+    await editor.getByLabel(/^Base URL\*?$/).fill(customConnection.base_url);
+    await editor.getByLabel(/^API Key\*?$/).fill(customConnection.api_key);
     const discoveryCalls = () => api.calls.filter(call => call.method === "POST" && call.path === "/api/admin/provider-catalog/custom");
     expect(discoveryCalls()).toHaveLength(0);
     await editor.getByRole("button", { name: "重新加载", exact: true }).click();
@@ -250,7 +287,7 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await page.getByRole("button", { name: "添加供应商", exact: true }).first().click();
     const editor = page.locator("form.provider-modal");
     await editor.getByRole("button", { name: /UI Alternate Service/ }).click();
-    await expect(editor.getByLabel("Base URL", { exact: true })).toHaveValue(alternate.base_url!);
+    await expect(editor.getByLabel(/^Base URL\*?$/)).toHaveValue(alternate.base_url!);
     await editor.getByRole("button", { name: "更换供应商" }).click();
     await editor.getByRole("button", { name: /自定义供应商/ }).click();
     const protocol = editor.getByRole("combobox", { name: "渠道商类型", exact: true });
@@ -262,9 +299,9 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await capture(page, testInfo, editor, `provider-onboarding-custom-required-${viewport}`, "自定义供应商：名称、地址与必填协议直接可见", "viewport");
 
     await protocol.selectOption(alternate.type);
-    await editor.getByLabel("渠道名称", { exact: true }).fill(customConnection.name);
-    await editor.getByLabel("Base URL", { exact: true }).fill(customConnection.base_url);
-    await editor.getByLabel("API Key", { exact: true }).fill(customConnection.api_key);
+    await editor.getByLabel(/^渠道名称\*?$/).fill(customConnection.name);
+    await editor.getByLabel(/^Base URL\*?$/).fill(customConnection.base_url);
+    await editor.getByLabel(/^API Key\*?$/).fill(customConnection.api_key);
     await editor.getByText("高级连接设置", { exact: true }).click();
     await editor.getByRole("combobox", { name: /^认证方式/ }).selectOption("bearer");
     await editor.getByRole("combobox", { name: /^系统提示词转换/ }).selectOption("preserve");
@@ -275,9 +312,9 @@ for (const viewport of ["desktop", "mobile"] as const) {
     await editor.getByRole("button", { name: "更换供应商" }).click();
     await editor.getByRole("button", { name: /自定义供应商/ }).click();
     await expect(protocol).toHaveValue(alternate.type);
-    await expect(editor.getByLabel("渠道名称", { exact: true })).toHaveValue(customConnection.name);
-    await expect(editor.getByLabel("Base URL", { exact: true })).toHaveValue(customConnection.base_url);
-    await expect(editor.getByLabel("API Key", { exact: true })).toHaveValue(customConnection.api_key);
+    await expect(editor.getByLabel(/^渠道名称\*?$/)).toHaveValue(customConnection.name);
+    await expect(editor.getByLabel(/^Base URL\*?$/)).toHaveValue(customConnection.base_url);
+    await expect(editor.getByLabel(/^API Key\*?$/)).toHaveValue(customConnection.api_key);
     await expect(editor.getByRole("combobox", { name: /^认证方式/ })).toHaveValue("bearer");
     await expect(editor.getByRole("combobox", { name: /^系统提示词转换/ })).toHaveValue("preserve");
     const selectedModel = editor.getByRole("switch", { name: "移除 UI Chat" });
@@ -299,7 +336,7 @@ test("provider-onboarding delayed connection result does not clear the next prov
     await page.getByRole("button", { name: "添加供应商", exact: true }).first().click();
     const editor = page.locator("form.provider-modal");
     await editor.getByRole("button", { name: /UI Direct Service/ }).click();
-    await editor.getByLabel("API Key", { exact: true }).fill("synthetic-ui-key");
+    await editor.getByLabel(/^API Key\*?$/).fill("synthetic-ui-key");
     await editor.getByRole("button", { name: "测试连接" }).click();
     await expect.poll(() => api.calls.filter(call => call.method === "POST" && call.path === "/api/admin/providers/test-connection").length).toBe(1);
 
@@ -352,29 +389,32 @@ for (const state of ["catalog", "catalog-many", "api-complete", "connection-fail
     if (state === "account") {
       await editor.getByRole("button", { name: /UI Subscription/ }).click();
       await expect(editor.getByRole("button", { name: "打开授权" })).toBeVisible();
-      await expect(editor.locator('input[value="https://callback.example.test/oauth"]')).toBeVisible();
+      await expectFormActionRow(
+        editor.getByRole("textbox", { name: "账号 OAuth 授权", exact: true }),
+        editor.getByRole("button", { name: "打开授权", exact: true }),
+      );
       await expect(editor.locator("details.provider-onboarding-advanced")).not.toHaveAttribute("open", "");
       await capture(page, testInfo, editor, "provider-onboarding-account", "选择账号服务后直接授权，通道设置按需展开", "viewport");
       await editor.getByText("高级连接设置", { exact: true }).click();
-      await expect(editor.getByLabel("通道名称", { exact: true })).toHaveValue(subscription.name);
+      await expect(editor.getByRole("textbox", { name: "通道名称", exact: true })).toHaveValue(subscription.name);
       return;
     }
     await editor.getByRole("button", { name: /UI Direct Service/ }).click();
-    await expect(editor.getByRole("tab")).toHaveCount(0);
-    await editor.getByLabel("API Key", { exact: true }).fill("synthetic-ui-key");
+    await expect(editor.getByRole("combobox", { name: "Provider 编辑区" })).toHaveCount(0);
+    await editor.getByLabel(/^API Key\*?$/).fill("synthetic-ui-key");
     if (state === "model-failure") {
       await expect(editor.locator(".provider-quick-model-list").getByText("provider catalog 503")).toBeVisible();
       await capture(page, testInfo, editor, "provider-onboarding-catalog-error", "模型加载失败时保留连接信息并允许重试", "viewport");
       await editor.getByRole("button", { name: "重新加载" }).click();
       await expect(editor.getByRole("switch", { name: "引入 UI Chat" })).toBeVisible();
       await expect(editor.getByRole("alert")).toHaveCount(0);
-      await expect(editor.getByLabel("API Key", { exact: true })).toHaveValue("synthetic-ui-key");
+      await expect(editor.getByLabel(/^API Key\*?$/)).toHaveValue("synthetic-ui-key");
       return;
     }
     await editor.getByRole("button", { name: "测试连接" }).click();
     if (state === "connection-failure") {
-      await expect(editor.getByRole("status")).toContainText("Synthetic provider rejected the key");
-      await expect(editor.getByLabel("API Key", { exact: true })).toHaveValue("synthetic-ui-key");
+      await expect(editor.getByRole("alert")).toContainText("Synthetic provider rejected the key");
+      await expect(editor.getByLabel(/^API Key\*?$/)).toHaveValue("synthetic-ui-key");
       await capture(page, testInfo, editor, "provider-onboarding-connection-error", "连接失败时保留密钥和配置", "viewport");
       return;
     }
@@ -395,7 +435,7 @@ for (const state of ["catalog", "catalog-many", "api-complete", "connection-fail
     await editor.getByRole("button", { name: "添加供应商并引入模型" }).click();
     if (state === "save-failure") {
       await expect(editor.getByRole("alert")).toHaveText("Synthetic provider save failed");
-      await expect(editor.getByLabel("API Key", { exact: true })).toHaveValue("synthetic-ui-key");
+      await expect(editor.getByLabel(/^API Key\*?$/)).toHaveValue("synthetic-ui-key");
       await expect(editor.getByRole("switch", { name: "移除 UI Chat" })).toHaveAttribute("aria-checked", "true");
       await capture(page, testInfo, editor.getByRole("alert"), "provider-onboarding-save-failure", "供应商保存失败：弹窗内显示原因并保留草稿");
       return;
@@ -403,5 +443,45 @@ for (const state of ["catalog", "catalog-many", "api-complete", "connection-fail
     await expect(editor).toHaveCount(0);
     expect(api.calls.some(call => call.method === "POST" && /\/(models|routing-rules)$/.test(call.path))).toBe(false);
     expect(api.calls.filter(call => call.method === "POST" && call.path === "/api/admin/providers")).toHaveLength(1);
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`provider onboarding paints complete hover and selected surfaces in ${theme}`, async ({ page, api, context }, info) => {
+    installProviderFixtures(api, "catalog-filters");
+    await context.addInitScript(value => localStorage.setItem("tokenhub.theme", value), theme);
+    await page.setViewportSize({ width: theme === "dark" ? 390 : 1440, height: 844 });
+    await page.goto("/providers/");
+    await page.getByRole("button", { name: "添加供应商", exact: true }).first().click();
+    const editor = page.locator("form.provider-modal");
+    const categories = editor.getByRole("combobox", { name: "供应商分类" });
+    await expect(categories).toHaveAttribute("data-ui", "select");
+    await categories.selectOption("provider");
+    await expect(categories).toHaveValue("provider");
+    const card = editor.getByRole("button", { name: /UI Direct Service/ });
+    await card.hover();
+    const paint = await card.evaluate(element => {
+      const styles = getComputedStyle(element);
+      const sample = document.createElement("span");
+      element.append(sample);
+      sample.style.backgroundColor = "var(--accent-weak)";
+      const expected = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return {
+        expected,
+        image: styles.backgroundImage,
+        clip: styles.backgroundClip,
+        borders: [styles.borderTopWidth, styles.borderRightWidth, styles.borderBottomWidth, styles.borderLeftWidth],
+      };
+    });
+    await expect(card).toHaveCSS("background-color", paint.expected);
+    expect(paint.image).toBe("none");
+    expect(paint.clip).toBe("border-box");
+    expect(paint.borders).toEqual(["1px", "1px", "1px", "1px"]);
+    await card.click();
+    await editor.getByRole("button", { name: "更换供应商" }).click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCSS("background-color", paint.expected);
+    await capture(page, info, editor, `provider-onboarding-sky-${theme}`, "供应商分类与选中卡片高亮", "viewport");
   });
 }

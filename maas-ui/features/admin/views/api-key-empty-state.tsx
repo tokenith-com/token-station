@@ -1,23 +1,14 @@
-import { ArrowDown, ArrowRight, Box, CheckCircle2, FileKey2, KeyRound, Plus, Sparkles, UserRound } from "lucide-react";
+import { EmptyState } from "@/components/ui";
+import { ArrowDown, ArrowRight, Box, CheckCircle2, FileKey2, KeyRound, UserRound } from "lucide-react";
 import { tx } from "../i18n/runtime";
 
 const emptyStateModels = ["model-a", "model-b", "model-c"] as const;
 
-export function APIKeyEmptyState({ onCreate }: { onCreate: () => void }) {
+export function APIKeyEmptyState() {
   return (
     <div className="api-key-empty-state">
-      <div className="api-key-empty-heading">
-        <div className="api-key-empty-emblem" aria-hidden="true">
-          <FileKey2 size={30} strokeWidth={1.7} />
-          <Sparkles className="api-key-empty-sparkle" size={13} strokeWidth={2.2} />
-        </div>
-        <h3>{tx("你还没有创建任何 API Key")}</h3>
-        <p>{tx("创建后即可通过 API Key 调用 TokenStation 提供的模型和推理服务。")}</p>
-        <button className="button api-key-empty-create" onClick={onCreate} type="button">
-          <Plus size={16} />
-          {tx("创建 API Key")}
-        </button>
-      </div>
+      <EmptyState compact icon={<FileKey2 size={20} />} title={tx("你还没有创建任何 API Key")}
+        description={tx("创建后即可通过 API Key 调用 TokenStation 提供的模型和推理服务。")} />
 
       <div
         className="api-key-empty-flow"

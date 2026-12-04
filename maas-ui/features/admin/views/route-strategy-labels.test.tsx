@@ -5,7 +5,7 @@ import { emptyData } from "../domain/catalog";
 import { routeStrategyLabel } from "../domain/formatting";
 import { enumValueLabel, fieldValueLabel } from "../domain/labels";
 import { routeSummaryStrategy } from "../domain/route-summary";
-import { setActiveLanguage } from "../i18n/runtime";
+import { setActiveLanguage, tx } from "../i18n/runtime";
 import { routeConfig } from "../resources/provider-model-config";
 import { RouteStrategyView } from "./model-catalog";
 
@@ -28,7 +28,7 @@ describe.each(locales)("Routing terminology in $language", ({ language, configur
     render(<RouteStrategyView config={routeConfig()} data={data} loading={false} onCreate={vi.fn()} onOpenModels={vi.fn()} onOpenProviders={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onSavePolicy={vi.fn()} />);
     expect(screen.getByRole("cell", { name: label })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: configure }));
-    expect(within(screen.getByRole("dialog")).getByRole("tab", { name: label })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: tx("模型路由策略") })).toHaveValue(strategy);
     expect(routeStrategyLabel(strategy)).toBe(label);
     expect(fieldValueLabel("strategy", strategy)).toBe(label);
     expect(enumValueLabel(strategy)).toBe(label);
@@ -51,17 +51,17 @@ it.each(["balanced", "priority_weighted"] as const)("requires explicit selection
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText("此模型包含未知路由策略：future-strategy。请选择受支持的策略后再保存。")).toBeVisible();
   expect(within(dialog).getByRole("button", { name: "应用策略" })).toBeDisabled();
-  expect(within(dialog).getAllByRole("tab")).toHaveLength(7);
-  expect(within(dialog).queryByRole("tab", { selected: true })).not.toBeInTheDocument();
+  expect(within(within(dialog).getByRole("combobox", { name: tx("模型路由策略") })).getAllByRole("option")).toHaveLength(8);
+  expect(within(dialog).getByRole("combobox", { name: tx("模型路由策略") })).toHaveValue("");
   expect(within(dialog).queryByRole("spinbutton")).not.toBeInTheDocument();
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole("tab", { name: routeStrategyLabel(strategy) }));
+  fireEvent.change(within(dialog).getByRole("combobox", { name: tx("模型路由策略") }), { target: { value: strategy } });
   expect(within(dialog).queryByText(/此模型包含未知路由策略/)).not.toBeInTheDocument();
   expect(within(dialog).getByRole("button", { name: "应用策略" })).toBeEnabled();
   fireEvent.click(within(dialog).getByRole("button", { name: "关闭" }));
   expect(screen.getByRole("dialog", { name: "放弃路由更改？" })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
-  expect(within(dialog).getByRole("tab", { name: routeStrategyLabel(strategy) })).toHaveAttribute("aria-selected", "true");
+  expect(within(dialog).getByRole("combobox", { name: tx("模型路由策略") })).toHaveValue(strategy);
   fireEvent.click(within(dialog).getByRole("button", { name: "应用策略" }));
   expect(save).toHaveBeenCalledWith(model, expect.objectContaining({ strategy, routes: [{ route_id: route.id, weight: 75, quality_score: 80, cost_score: 60 }] }));
 });
@@ -75,7 +75,7 @@ it.each(["balanced", "jev"])("keeps mixed %s and unknown strategies unselected u
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText("当前 Provider 线路策略不一致，应用后将统一为所选模型策略。")).toBeVisible();
   expect(dialog.getByText("此模型包含未知路由策略：future-strategy, another-strategy。请选择受支持的策略后再保存。")).toBeVisible();
-  expect(dialog.queryByRole("tab", { selected: true })).not.toBeInTheDocument();
+  expect(dialog.getByRole("combobox", { name: tx("模型路由策略") })).toHaveValue("");
   expect(dialog.queryByRole("spinbutton")).not.toBeInTheDocument();
   expect(dialog.queryByLabelText("模型选择指令")).not.toBeInTheDocument();
   expect(dialog.getByRole("button", { name: "应用策略" })).toBeDisabled();

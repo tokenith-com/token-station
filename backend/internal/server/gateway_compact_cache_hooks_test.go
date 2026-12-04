@@ -12,10 +12,7 @@ import (
 )
 
 func TestResponsesCompactCacheLookupHookCanShortCircuit(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := newManagedTestServer(t, store)
 	hook := pluginmeta.GatewayHookDescriptor{
 		PluginID:      "tokenhub.test-cache",

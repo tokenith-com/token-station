@@ -1,3 +1,4 @@
+import { Alert, FormSection, Button, UnstyledButton } from "@/components/ui";
 import { useModalError } from "../shared/modal-error";
 import {
   AlertCircle,
@@ -134,7 +135,7 @@ function RollbackConfirmDialog({
         className="confirm-modal version-confirm-modal"
         role="alertdialog"
       >
-        <header className="version-confirm-head">
+        <header className="version-confirm-head modal-fixed">
           <span aria-hidden="true" className="version-confirm-icon">
             <RotateCcw size={20} />
           </span>
@@ -146,31 +147,32 @@ function RollbackConfirmDialog({
           </div>
         </header>
 
-        <div className="version-confirm-route">
-          <span>
-            <small>{tx("当前版本")}</small>
-            <strong>v{currentVersion}</strong>
-          </span>
-          <ArrowRight aria-hidden="true" size={18} />
-          <span>
-            <small>{tx("回退目标")}</small>
-            <strong>v{targetVersion}</strong>
-          </span>
-        </div>
+        <div className="modal-scroll-body">
+          <div className="version-confirm-route">
+            <span>
+              <small>{tx("当前版本")}</small>
+              <strong>v{currentVersion}</strong>
+            </span>
+            <ArrowRight aria-hidden="true" size={18} />
+            <span>
+              <small>{tx("回退目标")}</small>
+              <strong>v{targetVersion}</strong>
+            </span>
+          </div>
 
-        <div className="version-confirm-warning" id="version-rollback-confirm-description">
-          <AlertCircle aria-hidden="true" size={17} />
-          <span>{tx("回退前请确认数据库与目标版本兼容，并先完成备份。")}</span>
+          <Alert variant="warning" compact id="version-rollback-confirm-description">
+            <AlertCircle aria-hidden="true" size={17} />
+            <span>{tx("回退前请确认数据库与目标版本兼容，并先完成备份。")}</span>
+          </Alert>
         </div>
-
         <footer className="modal-actions">
-          <button ref={cancelRef} className="secondary-button" onClick={onCancel} type="button">
+          <Button variant="secondary" size="md" ref={cancelRef} className="secondary-button" onClick={onCancel} type="button">
             {tx("取消")}
-          </button>
-          <button className="danger-confirm" onClick={onConfirm} type="button">
+          </Button>
+          <Button variant="danger" size="md" className="danger-confirm" onClick={onConfirm} type="button">
             <RotateCcw aria-hidden="true" size={16} />
             {tx("确认回退")}
-          </button>
+          </Button>
         </footer>
       </section>
     </div>
@@ -401,7 +403,7 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
   );
   return (
     <>
-      <button
+      <UnstyledButton
         ref={triggerRef}
         aria-haspopup="dialog"
         className={info.has_update ? "version version-trigger update-available" : "version version-trigger"}
@@ -411,7 +413,7 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
       >
         <span>v{versionLabel}</span>
         {info.has_update ? <span className="version-update-dot" aria-label={tx("发现新版本")} /> : null}
-      </button>
+      </UnstyledButton>
 
       {open && typeof document !== "undefined"
         ? createPortal(
@@ -426,13 +428,13 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                 ref={modalRef}
                 aria-labelledby="version-modal-title"
                 aria-modal="true"
-                className="version-modal"
+                className="modal version-modal"
                 role="dialog"
               >
-                <header className="version-modal-header">
+                <header className="modal-header version-modal-header">
                   <h2 id="version-modal-title">{tx("当前版本")}</h2>
                   <div className="version-modal-actions">
-                    <button
+                    <UnstyledButton
                       aria-label={tx("检查更新")}
                       className="icon-button"
                       disabled={loading || Boolean(systemOperation)}
@@ -441,8 +443,8 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                       type="button"
                     >
                       <RefreshCw className={loading ? "spin" : undefined} size={18} />
-                    </button>
-                    <button
+                    </UnstyledButton>
+                    <UnstyledButton
                       ref={closeRef}
                       aria-label={tx("关闭")}
                       className="icon-button"
@@ -451,31 +453,31 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                       type="button"
                     >
                       <X size={18} />
-                    </button>
+                    </UnstyledButton>
                   </div>
                 </header>
 
-                <div className="version-modal-body">
+                <div className="version-modal-body modal-scroll-body">
                   <VersionSummary info={info} loading={loading} />
 
                   {loadError || info.warning ? (
-                    <div className="version-message warning" role="status">
+                    <Alert variant="warning">
                       <AlertCircle aria-hidden="true" size={17} />
                       <span>{versionWarningText(info.warning, loadError)}</span>
-                      <button disabled={loading} onClick={() => void loadVersion(true)} type="button">
+                      <Button variant="ghost" size="sm" disabled={loading} onClick={() => void loadVersion(true)} type="button">
                         {tx("重试")}
-                      </button>
-                    </div>
+                      </Button>
+                    </Alert>
                   ) : null}
 
                   {operationError ? (
-                    <div className="version-message warning" role="alert">
+                    <Alert variant="warning">
                       <AlertCircle aria-hidden="true" size={17} />
                       <span>{operationError}</span>
-                      <button onClick={() => setOperationError("")} type="button">
+                      <Button variant="ghost" size="sm" onClick={() => setOperationError("")} type="button">
                         {tx("关闭")}
-                      </button>
-                    </div>
+                      </Button>
+                    </Alert>
                   ) : null}
 
                   {info.has_update && info.release_info ? (
@@ -519,7 +521,7 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                         </strong>
                         <span>v{pendingRestartVersion} · {tx("重启后生效")}</span>
                       </div>
-                      <button
+                      <Button variant="primary" size="md"
                         disabled={systemOperation === "restart"}
                         onClick={() => void restartManagedDeployment()}
                         type="button"
@@ -528,12 +530,12 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                           ? <LoaderCircle aria-hidden="true" className="spin" size={16} />
                           : <Power aria-hidden="true" size={16} />}
                         {systemOperation === "restart" ? tx("正在重启") : tx("立即重启")}
-                      </button>
+                      </Button>
                     </section>
                   ) : null}
 
                   {info.has_update && info.update_supported && !pendingRestartVersion ? (
-                    <button
+                    <Button variant="primary" size="md"
                       className="version-native-action"
                       disabled={Boolean(systemOperation) || managedUpdateUnavailable}
                       onClick={() => void applyManagedUpdate()}
@@ -543,25 +545,25 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                         ? <LoaderCircle aria-hidden="true" className="spin" size={17} />
                         : <Download aria-hidden="true" size={17} />}
                       {systemOperation === "update" ? tx("正在更新") : tx("立即更新")}
-                    </button>
+                    </Button>
                   ) : null}
 
                   {info.has_update && info.deployment_type === "container" && !info.update_supported ? (
-                    <div className="version-message neutral">
+                    <Alert variant="info" compact>
                       <Terminal aria-hidden="true" size={17} />
                       <span>{tx("容器部署请使用初始部署时的 Compose 文件和环境配置手动切换版本。")}</span>
-                    </div>
+                    </Alert>
                   ) : null}
 
                   {info.has_update && info.deployment_type === "source" ? (
-                    <div className="version-message neutral">
+                    <Alert variant="info" compact>
                       <Terminal aria-hidden="true" size={17} />
                       <span>{tx("源码部署请根据发布说明手动切换版本。")}</span>
-                    </div>
+                    </Alert>
                   ) : null}
 
                   <section className={rollbackOpen ? "version-rollback open" : "version-rollback"}>
-                    <button
+                    <UnstyledButton
                       aria-expanded={rollbackOpen}
                       className="version-rollback-trigger"
                       onClick={toggleRollback}
@@ -572,7 +574,7 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                         {tx("版本回退")}
                       </span>
                       <ChevronDown size={17} />
-                    </button>
+                    </UnstyledButton>
 
                     {rollbackOpen ? (
                       <div className="version-rollback-content">
@@ -583,16 +585,15 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                             <span>{tx("正在加载")}</span>
                           </div>
                         ) : rollbackError ? (
-                          <div className="version-message warning" role="alert">
+                          <Alert variant="warning">
                             <AlertCircle aria-hidden="true" size={17} />
                             <span>{tx("加载版本失败")}</span>
-                            <button onClick={() => void loadRollbackVersions()} type="button">{tx("重试")}</button>
-                          </div>
+                            <Button variant="ghost" size="sm" onClick={() => void loadRollbackVersions()} type="button">{tx("重试")}</Button>
+                          </Alert>
                         ) : rollbackLoaded && rollbackVersions.length === 0 ? (
                           <div className="version-list-state">{tx("暂无可回退的版本")}</div>
                         ) : (
-                          <fieldset className="version-options">
-                            <legend className="sr-only">{tx("版本回退")}</legend>
+                          <FormSection className="version-options" heading={tx("版本回退")} headingHidden>
                             {rollbackVersions.map((version) => {
                               // Without a compatibility verdict (older backend) the option
                               // stays selectable; a verdict that is not "compatible" blocks
@@ -637,25 +638,25 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                                 </div>
                               );
                             })}
-                          </fieldset>
+                          </FormSection>
                         )}
 
                         {selectedVersion && info.deployment_type === "container" && !info.update_supported ? (
                           <>
-                            <div className="version-message neutral">
+                            <Alert variant="info" compact>
                               <Terminal aria-hidden="true" size={17} />
                               <span>{tx("容器部署请使用初始部署时的 Compose 文件和环境配置手动切换版本。")}</span>
-                            </div>
-                            <div className="version-rollback-warning">
+                            </Alert>
+                            <Alert variant="warning" compact>
                               <AlertCircle aria-hidden="true" size={15} />
                               <span>{tx("回退前请确认数据库与目标版本兼容，并先完成备份。")}</span>
-                            </div>
+                            </Alert>
                           </>
                         ) : null}
 
                         {selectedVersion && info.update_supported && !pendingRestartVersion ? (
                           <>
-                            <button
+                            <Button variant="danger" size="md"
                               className="version-native-action rollback"
                               disabled={Boolean(systemOperation)}
                               onClick={() => setRollbackConfirmationVersion(selectedVersion)}
@@ -665,19 +666,19 @@ export function VersionStatus({ api, user }: { api: ApiContext; user: AdminUser 
                                 ? <LoaderCircle aria-hidden="true" className="spin" size={17} />
                                 : <RotateCcw aria-hidden="true" size={17} />}
                               {systemOperation === "rollback" ? tx("正在回退") : tx("回退到所选版本")}
-                            </button>
-                            <div className="version-rollback-warning">
+                            </Button>
+                            <Alert variant="warning" compact>
                               <AlertCircle aria-hidden="true" size={15} />
                               <span>{tx("回退前请确认数据库与目标版本兼容，并先完成备份。")}</span>
-                            </div>
+                            </Alert>
                           </>
                         ) : null}
 
                         {selectedVersion && info.deployment_type === "source" ? (
-                          <div className="version-message neutral">
+                          <Alert variant="info" compact>
                             <Terminal aria-hidden="true" size={17} />
                             <span>{tx("源码部署请根据发布说明手动切换版本。")}</span>
-                          </div>
+                          </Alert>
                         ) : null}
                       </div>
                     ) : null}

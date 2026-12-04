@@ -14,10 +14,7 @@ import (
 )
 
 func TestAdminCreatesProviderModelAndRoute(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	providerResp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -99,10 +96,7 @@ func TestAdminCreatesProviderModelAndRoute(t *testing.T) {
 }
 
 func TestAdminRouteRejectsKnownModelProviderProtocolMismatch(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{ID: "prv_native_anthropic", Name: "Native Anthropic", Type: ProviderAnthropic, Status: StatusActive, Healthy: true})
 	store.AddProviderModel(ProviderModel{ProviderID: provider.ID, UpstreamModel: "gpt-5.6-luna", Status: StatusActive})
 	store.AddModel(Model{Name: "gpt-5.6-luna", Modality: "chat", Status: StatusActive, Metadata: map[string]string{"endpoints": "responses,chat/completions"}})
@@ -116,10 +110,7 @@ func TestAdminRouteRejectsKnownModelProviderProtocolMismatch(t *testing.T) {
 }
 
 func TestAdminModelCreateRejectsInitialRouteProtocolMismatch(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{ID: "prv_initial_anthropic", Name: "Native Anthropic", Type: ProviderAnthropic, Status: StatusActive, Healthy: true})
 	store.AddProviderModel(ProviderModel{ProviderID: provider.ID, UpstreamModel: "responses-only", Status: StatusActive})
 
@@ -133,10 +124,7 @@ func TestAdminModelCreateRejectsInitialRouteProtocolMismatch(t *testing.T) {
 }
 
 func TestAdminRouteAllowsCatalogModelWithMatchingProviderProtocol(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{ID: "prv_protocol_openai", Name: "OpenAI Compatible", Type: ProviderOpenAICompatible, Status: StatusActive, Healthy: true})
 	store.AddProviderModel(ProviderModel{ProviderID: provider.ID, UpstreamModel: "gpt-5.6-luna", Status: StatusActive})
 	store.AddModel(Model{Name: "gpt-5.6-luna", Modality: "chat", Status: StatusActive, Metadata: map[string]string{"endpoints": "responses,chat/completions"}})
@@ -531,10 +519,7 @@ func TestAdminProviderCatalogAndInventoryImport(t *testing.T) {
 }
 
 func TestAdminProviderCreationRejectsAutomaticRouteCreation(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -557,10 +542,7 @@ func TestAdminProviderCreationRejectsAutomaticRouteCreation(t *testing.T) {
 }
 
 func TestAdminProviderUpdateRejectsAutomaticRouteCreation(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	updated := doJSON(t, app, http.MethodPatch, "/api/admin/providers/prv_mock", map[string]any{
@@ -857,10 +839,7 @@ func TestProviderCatalogUsesStandardModelCategories(t *testing.T) {
 }
 
 func TestAdminImportsProviderModelWithoutPublishing(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	imported := doJSON(t, app, http.MethodPost, "/api/admin/provider-models/import", map[string]any{
@@ -895,10 +874,7 @@ func TestAdminImportsProviderModelWithoutPublishing(t *testing.T) {
 }
 
 func TestAdminRejectsProviderModelImportPublication(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	imported := doJSON(t, app, http.MethodPost, "/api/admin/provider-models/import", map[string]any{
@@ -925,10 +901,7 @@ func TestAdminRejectsProviderModelImportPublication(t *testing.T) {
 }
 
 func TestAdminProviderCreationImportsSelectedModelsWithoutPublishing(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -967,10 +940,7 @@ func TestAdminProviderCreationImportsSelectedModelsWithoutPublishing(t *testing.
 }
 
 func TestAdminProviderCreationImportsSelectedCodexModels(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -1008,10 +978,7 @@ func TestAdminProviderCreationImportsSelectedCodexModels(t *testing.T) {
 }
 
 func TestAdminRejectsDeletingProviderModelUsedByRoute(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	var providerModel ProviderModel
 	for _, item := range store.ListProviderModels() {
@@ -1031,10 +998,7 @@ func TestAdminRejectsDeletingProviderModelUsedByRoute(t *testing.T) {
 }
 
 func TestAdminUpdatesProviderModelInventory(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	providerModel := store.AddProviderModel(ProviderModel{
 		ProviderID:    "prv_mock",
 		UpstreamModel: "vendor/editable-model",
@@ -1069,10 +1033,7 @@ func TestAdminUpdatesProviderModelInventory(t *testing.T) {
 }
 
 func TestAdminDeletesUnusedProviderModelInventory(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	providerModel := store.AddProviderModel(ProviderModel{
 		ProviderID:    "prv_mock",
 		UpstreamModel: "vendor/unused-model",
@@ -1093,10 +1054,7 @@ func TestAdminDeletesUnusedProviderModelInventory(t *testing.T) {
 }
 
 func TestAdminDeletingProviderRemovesProviderModelInventory(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	provider := store.AddProvider(Provider{
 		ID:      "prv_inventory_cascade",
 		Name:    "Inventory Cascade Provider",
@@ -1124,10 +1082,7 @@ func TestAdminDeletingProviderRemovesProviderModelInventory(t *testing.T) {
 }
 
 func TestAdminRouteUpdateRequiresImportedProviderModelInventory(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	var route ModelRoute
 	for _, item := range store.ListRoutes() {
 		if item.ProviderID == "prv_mock" && item.ProviderModel == "mock-chat" {
@@ -1161,10 +1116,7 @@ func TestAdminRouteUpdateRequiresImportedProviderModelInventory(t *testing.T) {
 }
 
 func TestAdminCreatesExternalModelWithValidatedImportedRoute(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	invalid := doJSON(t, app, http.MethodPost, "/api/admin/models", map[string]any{
@@ -1225,10 +1177,7 @@ func TestAdminCreatesExternalModelWithValidatedImportedRoute(t *testing.T) {
 }
 
 func TestAdminExternalModelCreationRollsBackWhenRouteWriteFails(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddProviderModel(ProviderModel{
 		ProviderID:    "prv_mock",
 		UpstreamModel: "atomic-upstream",
@@ -1270,10 +1219,7 @@ func TestAdminExternalModelCreationRollsBackWhenRouteWriteFails(t *testing.T) {
 }
 
 func TestAdminRejectsUnimportedAndDuplicateProviderModelRoutes(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	unimported := doJSON(t, app, http.MethodPost, "/api/admin/routing-rules", map[string]any{
@@ -1424,10 +1370,7 @@ func TestAdminProviderCatalogItemDecodesEscapedID(t *testing.T) {
 // route create ordering: when the route write itself fails, the model
 // directory must not be marked external as if the route had been created.
 func TestAdminRouteCreationDoesNotMarkExternalModelWhenRouteWriteFails(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddModel(Model{Name: "atomic-route-model", Family: "atomic", Modality: "chat", Status: StatusActive})
 	store.AddProviderModel(ProviderModel{
 		ProviderID:    "prv_mock",

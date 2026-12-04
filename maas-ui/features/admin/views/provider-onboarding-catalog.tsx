@@ -1,3 +1,4 @@
+import { Input, InputShell, UnstyledButton, FilterBar, Select } from "@/components/ui";
 import { useState } from "react";
 import { Boxes, Check, Plus, Search } from "lucide-react";
 import type { AdminUIContribution, Provider, ProviderCatalogEntry, ProviderCredentialMode } from "../core/types";
@@ -18,7 +19,7 @@ function ProviderBrandIcon({ entry, label }: { entry: ProviderCatalogEntry; labe
   </span>;
 }
 
-export function ProviderOnboardingCatalog({ directEntries, accountEntries, providers, query, onQueryChange, onSelect, onCustom, contributions }: {
+export function ProviderOnboardingCatalog({ directEntries, accountEntries, providers, query, onQueryChange, onSelect, onCustom, contributions, selectedID }: {
   directEntries: ProviderCatalogEntry[];
   accountEntries: ProviderCatalogEntry[];
   providers: Provider[];
@@ -27,6 +28,7 @@ export function ProviderOnboardingCatalog({ directEntries, accountEntries, provi
   onSelect: (entry: ProviderCatalogEntry, mode: ProviderCredentialMode) => void;
   onCustom: () => void;
   contributions: AdminUIContribution[];
+  selectedID?: string;
 }) {
   const [filter, setFilter] = useState<CatalogFilter>("all");
   const normalized = query.trim().toLowerCase();
@@ -58,25 +60,25 @@ export function ProviderOnboardingCatalog({ directEntries, accountEntries, provi
   const filteredGroups = searchedGroups.filter(group => activeFilter === "all" || activeFilter === group.id);
   return <section className="provider-onboarding-catalog" aria-label={tx("选择供应商")}>
     <p className="provider-onboarding-intro">{tx("选择你要接入的服务，下一步填写密钥或登录账号。")}</p>
-    <label className="search-box provider-onboarding-search"><Search size={16} /><input autoFocus value={query} onChange={event => onQueryChange(event.target.value)} placeholder={tx("搜索供应商名称或地址")} /></label>
-    <div className="provider-onboarding-filters" role="group" aria-label={tx("供应商分类")}>
-      {filters.map(item => <button key={item.id} type="button" aria-pressed={activeFilter === item.id} onClick={() => setFilter(item.id)}>
-        {item.label}{" "}<span>{new Intl.NumberFormat(languageLocale()).format(item.count)}</span>
-      </button>)}
-    </div>
+    <FilterBar className="provider-onboarding-filters">
+      <Select aria-label={tx("供应商分类")} value={activeFilter} onChange={event => setFilter(event.target.value as CatalogFilter)}>
+        {filters.map(item => <option key={item.id} value={item.id}>{item.label} ({new Intl.NumberFormat(languageLocale()).format(item.count)})</option>)}
+      </Select>
+      <InputShell as="label"><Search size={16} /><Input autoFocus type="search" value={query} onChange={event => onQueryChange(event.target.value)} placeholder={tx("搜索供应商名称或地址")} /></InputShell>
+    </FilterBar>
     {filteredGroups.map(group => group.entries.length > 0 ? <section className="provider-onboarding-group" key={group.id}>
       <h3>{group.title}</h3>
       <div className="provider-onboarding-grid">{group.entries.map(entry => {
         const details = cardDetails(entry);
         const connected = isConnected(entry);
-        return <button className="provider-onboarding-card" key={entry.id} onClick={() => onSelect(entry, group.mode)} type="button">
+        return <UnstyledButton className="provider-onboarding-card" aria-pressed={selectedID === entry.id} key={entry.id} onClick={() => onSelect(entry, group.mode)} type="button">
           <ProviderBrandIcon entry={entry} label={details.title} />
           <span className="provider-onboarding-card-copy"><strong>{details.title}</strong><small title={details.description}>{details.description || tx(group.mode === "account_integration" ? "账号授权" : "API Key")}</small></span>
           {connected ? <span className="provider-onboarding-connected"><Check size={13} />{tx("已接入")}</span> : null}
-        </button>;
+        </UnstyledButton>;
       })}</div>
     </section> : null)}
     {filteredGroups.every(group => group.entries.length === 0) ? <p className="empty compact-empty">{tx("没有匹配的供应商，可使用自定义接入。")}</p> : null}
-    <button className="provider-onboarding-card provider-onboarding-custom" onClick={onCustom} type="button"><Plus size={22} /><span className="provider-onboarding-card-copy"><strong>{tx("自定义供应商")}</strong><small>{tx("填写名称和 Base URL")}</small></span></button>
+    <UnstyledButton className="provider-onboarding-card provider-onboarding-custom" aria-pressed={selectedID === "custom"} onClick={onCustom} type="button"><Plus size={22} /><span className="provider-onboarding-card-copy"><strong>{tx("自定义供应商")}</strong><small>{tx("填写名称和 Base URL")}</small></span></UnstyledButton>
   </section>;
 }

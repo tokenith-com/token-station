@@ -41,10 +41,7 @@ func newTracedTestServer(t *testing.T) (http.Handler, *recordingTraceEmitter) {
 
 func newTracedTestServerWithStore(t *testing.T) (http.Handler, *recordingTraceEmitter, Store) {
 	t.Helper()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store)
 	emitter := &recordingTraceEmitter{}
 	app.traceEmitter = emitter

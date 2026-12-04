@@ -7,7 +7,7 @@ import type { StatementResult } from "../features/admin/domain/billing-statement
 test("admin can convert and export a statement against the real backend", async ({ page }) => {
   await login(page);
   await page.goto("/billing");
-  const statement = page.locator("section.section").filter({ has: page.getByRole("heading", { name: "费用对账单", exact: true }) });
+  const statement = page.getByRole("region", { name: "费用对账单", exact: true });
   await expect(statement).toBeVisible();
   await statement.getByLabel("对账单类型").selectOption("provider");
   const currency = statement.getByLabel("对账单币种");

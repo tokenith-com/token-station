@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@/components/ui";
 import { Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type ApiContext, type ViewKey } from "../core/types";
@@ -32,10 +33,10 @@ export function BalanceCard({ api, activeView, teamID, onSelectView }: { api: Ap
   }, [api, activeView, teamID, revision]);
 
   return (
-    <button className="console-topbar-balance" onClick={() => onSelectView("balance-recharge")} title={tx("余额充值")} type="button">
+    <UnstyledButton className="console-topbar-balance" onClick={() => onSelectView("balance-recharge")} title={tx("余额充值")} type="button">
       <Wallet size={15} />
       <span>{tx("账户余额")}</span>
       <strong>{micros === null ? "--" : formatWalletMicros(micros)}</strong>
-    </button>
+    </UnstyledButton>
   );
 }

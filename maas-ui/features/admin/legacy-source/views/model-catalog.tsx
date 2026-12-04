@@ -1,18 +1,19 @@
-// Shared catalog tabs, route management, and model brand icons.
+import { EmptyState, FilterBar, InputShell, Select, Input, Button, RefreshButton } from "@/components/ui";
+// Shared catalog filters, route management, and model brand icons.
 // The model directory is rendered by model-directory.tsx.
-import { Boxes, Gauge, Plus, Search } from "lucide-react";
+import { Boxes, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { type AppData, type Model, type ModelRoute, type ModelRoutePolicy, type ResourceConfig, type ViewKey } from "../core/types";
-import { modelCatalogFilterLabel, modelCategory, modelCategoryInitial, modelCategoryLabel, modelCategoryTabs, notificationChannelTabs } from "../domain/catalog";
+import { modelCategory, modelCategoryInitial, modelCategoryLabel, modelCategoryTabs, notificationChannelTabs } from "../domain/catalog";
 import { filterRouteModels, modelIsInDirectory, modelRoutesFor, reorderRoutes, routeModelCategories } from "../domain/entities";
-import { countRatioWithUnit, tx } from "../i18n/runtime";
+import { tx } from "../i18n/runtime";
 import { DataSection, StatusPill } from "../shared/ui";
 import { modelBrandIconSource } from "./database-model-pricing";
 import { ModelRoutingPolicyEditor, modelRoutePolicySignature } from "./model-routing-policy";
 import { ModelGovernanceEmptyState } from "./model-governance-empty-state";
 import { RouteConfigurationDialog, RouteSummaryTable } from "./route-management";
 
-export function ModelCategoryTabs({
+export function ModelCategorySelect({
   data,
   view,
   active,
@@ -26,23 +27,13 @@ export function ModelCategoryTabs({
   const tabs = modelCategoryTabs(data, view);
   if (tabs.length <= 1) return null;
   return (
-    <div className="category-tabs" role="tablist" aria-label={tx("模型分类")}>
-      {tabs.map((tab) => (
-        <button
-          className={active === tab.key ? "category-tab active" : "category-tab"}
-          key={tab.key}
-          onClick={() => onChange(tab.key)}
-          type="button"
-        >
-          <span>{tx(tab.label)}</span>
-          <em>{tab.count}</em>
-        </button>
-      ))}
-    </div>
+    <Select aria-label={tx("模型分类")} value={active} onChange={event => onChange(event.target.value)}>
+      {tabs.map(tab => <option key={tab.key} value={tab.key}>{tx(tab.label)} ({tab.count})</option>)}
+    </Select>
   );
 }
 
-export function NotificationChannelTabs({
+export function NotificationChannelSelect({
   data,
   active,
   onChange,
@@ -53,21 +44,9 @@ export function NotificationChannelTabs({
 }) {
   const tabs = notificationChannelTabs(data);
   return (
-    <div className="category-tabs" role="tablist" aria-label={tx("通知渠道类型")}>
-      {tabs.map((tab) => (
-        <button
-          aria-selected={active === tab.key}
-          className={active === tab.key ? "category-tab active" : "category-tab"}
-          key={tab.key}
-          onClick={() => onChange(tab.key)}
-          role="tab"
-          type="button"
-        >
-          <span>{tab.label}</span>
-          <em>{tab.count}</em>
-        </button>
-      ))}
-    </div>
+    <Select aria-label={tx("通知渠道类型")} value={active} onChange={event => onChange(event.target.value)}>
+      {tabs.map(tab => <option key={tab.key} value={tab.key}>{tx(tab.label)} ({tab.count})</option>)}
+    </Select>
   );
 }
 
@@ -81,6 +60,7 @@ export function RouteStrategyView({
   onCreate,
   onOpenModels,
   onOpenProviders,
+  onReload,
   onEdit,
   onDelete,
   onReorder,
@@ -95,6 +75,7 @@ export function RouteStrategyView({
   onCreate: (model: Model) => void;
   onOpenModels: () => void;
   onOpenProviders: () => void;
+  onReload?: () => void;
   onEdit: (item: ModelRoute) => void;
   onDelete: (item: ModelRoute) => void;
   onReorder: (model: Model, routes: ModelRoute[]) => void;
@@ -117,13 +98,13 @@ export function RouteStrategyView({
   );
   const configuredCount = data.models.filter((model) => modelRoutesFor(model, data).length > 0).length;
   const directoryModelCount = data.models.filter((model) => modelIsInDirectory(model, data)).length;
-  const activeRouteCount = data.routes.filter((route) => route.status === "active").length;
   const firstDirectoryModel = data.models.find((model) => modelIsInDirectory(model, data));
   const deepLinkedDirectoryModel = Boolean(initialQuery.trim() && data.models.some((model) => model.name === initialQuery.trim() && modelIsInDirectory(model, data)));
   const hasImportedProviderModels = data.providers.length > 0 && data.providerModels.length > 0;
   const emptyStage = !hasImportedProviderModels ? "providers" : directoryModelCount === 0 ? "models" : "routes";
 
-  if (!loading && !selectedModel && !deepLinkedDirectoryModel && (directoryModelCount === 0 || data.routes.length === 0)) {
+  let empty = <EmptyState title={tx("没有匹配的模型路由")} />;
+  if (!query.trim() && !loading && !selectedModel && !deepLinkedDirectoryModel && (directoryModelCount === 0 || data.routes.length === 0)) {
     const title = emptyStage === "providers"
       ? "先引入可用的 Provider 模型"
       : emptyStage === "models"
@@ -142,69 +123,34 @@ export function RouteStrategyView({
         : () => {
             if (firstDirectoryModel) onCreate(firstDirectoryModel);
           };
-    return (
-      <DataSection title={config.eyebrow}>
-        <ModelGovernanceEmptyState
-          stage={emptyStage}
-          title={title}
-          description={description}
-          actionLabel={actionLabel}
-          onAction={onAction}
-        />
-      </DataSection>
-    );
+    empty = <ModelGovernanceEmptyState
+      stage={emptyStage}
+      title={title}
+      description={description}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />;
   }
 
   return (
-    <DataSection title={config.eyebrow}>
-      <div className="route-management">
-          <div className="model-filterbar">
-            <div className="model-capability-tabs" role="tablist" aria-label={tx("路由显示范围")}>
-              <button
-                aria-selected={scope === "configured"}
-                className={scope === "configured" ? "model-capability-tab active" : "model-capability-tab"}
-                onClick={() => setScope("configured")}
-                role="tab"
-                type="button"
-              >
-                <Gauge size={14} />
-                <span>{tx("已配置")}</span>
-                <em>{configuredCount}</em>
-              </button>
-              <button
-                aria-selected={scope === "all"}
-                className={scope === "all" ? "model-capability-tab active" : "model-capability-tab"}
-                onClick={() => setScope("all")}
-                role="tab"
-                type="button"
-              >
-                <Boxes size={14} />
-                <span>{tx("全部模型")}</span>
-                <em>{directoryModelCount}</em>
-              </button>
-            </div>
-            <div className="model-catalog-actions">
-              <select className="route-category-filter" aria-label={tx("模型分类")} value={category} onChange={(event) => setCategory(event.target.value)}>
-                {categories.map((item) => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
-              </select>
-              <div className="search-box model-search">
-                <Search size={16} />
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索模型或 Provider")} />
-              </div>
-            </div>
-          </div>
+    <DataSection list label={config.eyebrow}>
+      <div className="route-management list-card">
+          <FilterBar className="list-card-toolbar">
+            <Select aria-label={tx("路由显示范围")} value={scope} onChange={(event) => setScope(event.target.value as "configured" | "all")}>
+              <option value="configured">{`${tx("已配置")} (${configuredCount})`}</option>
+              <option value="all">{`${tx("全部模型")} (${directoryModelCount})`}</option>
+            </Select>
+            <Select className="route-category-filter" aria-label={tx("模型分类")} value={category} onChange={(event) => setCategory(event.target.value)}>
+              {categories.map((item) => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
+            </Select>
+            <InputShell>
+              <Search size={16} aria-hidden="true" />
+              <Input size="md" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索模型或 Provider")} />
+            </InputShell>
+            {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+          </FilterBar>
 
-          <div className="model-catalog-summary">
-            <span>{tx(modelCatalogFilterLabel(categories, category))}</span>
-            <strong>{filtered.length}</strong>
-            <em>{tx("个模型")} · {countRatioWithUnit(activeRouteCount, data.routes.length, "条启用线路", "active route", "件の有効ルート")}</em>
-          </div>
-
-          {filtered.length === 0 ? (
-            <div className="empty model-catalog-empty">{tx("没有匹配的模型路由")}</div>
-          ) : (
-            <RouteSummaryTable models={filtered} data={data} loading={loading} onConfigure={(model) => { onClearError?.(); setSelectedModelName(model.name); }} />
-          )}
+          <RouteSummaryTable models={filtered} empty={empty} data={data} loading={loading} onConfigure={(model) => { onClearError?.(); setSelectedModelName(model.name); }} />
       </div>
       {selectedModel ? (
         <RouteConfigurationDialog
@@ -292,10 +238,10 @@ export function RouteModelCard({
         <div className="route-model-stats">
           <div className="route-model-actions">
             <StatusPill status={routes.length > 0 ? "active" : "disabled"} label={routes.length > 0 ? `${activeRoutes.length}/${routes.length} ${tx("启用")}` : tx("未配置")} />
-            <button className="secondary-button route-model-add" disabled={loading} onClick={onCreate} type="button">
+            <Button variant="secondary" className="secondary-button route-model-add" disabled={loading} onClick={onCreate} type="button">
               <Plus size={15} />
               {tx("添加线路")}
-            </button>
+            </Button>
           </div>
           <span>{tx("模型级路由策略")}</span>
         </div>

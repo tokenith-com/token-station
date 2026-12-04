@@ -40,12 +40,11 @@ describe("Plugin marketplace update review regressions", () => {
       }} onReload={onReload} />);
     });
     const view = render(<PluginsView api={api} data={data} onReload={onReload} />);
-    const row = screen.getByText("Installed Theme").closest("article")!;
+    const row = screen.getByText("Installed Theme").closest("tr")!;
     expect(within(row).getByText("1.0.0")).toBeVisible();
     expect(within(row).getByText("已禁用")).toBeVisible();
     expect(screen.queryByText("Marketplace Theme")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "可更新" })).toHaveTextContent("1");
-    fireEvent.click(screen.getByRole("button", { name: "可更新" }));
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "updates" } });
     fireEvent.click(within(row).getByRole("button", { name: "更新" }));
     await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
     expect(fetchMock).toHaveBeenCalledWith("/api/backend/api/admin/plugins/review.theme/update", expect.objectContaining({
@@ -57,10 +56,9 @@ describe("Plugin marketplace update review regressions", () => {
         signature_key_id: "review-key",
       }),
     }));
-    expect(screen.getByRole("button", { name: "可更新" })).toHaveTextContent("0");
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("插件已更新至 2.0.0，重启后生效"));
-    expect(screen.getByText("Installed Theme").closest("article")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "全部插件" }));
+    expect(screen.getByText("Installed Theme").closest("tr")).toBeNull();
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "all" } });
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("插件已更新至 2.0.0，重启后生效");
     expect(screen.getByText("2.0.0")).toBeVisible();
@@ -85,7 +83,6 @@ describe("Plugin marketplace update review regressions", () => {
     else entry.update_available = false;
     render(<PluginsView api={api} data={fixture(entry)} />);
     expect(screen.queryByRole("button", { name: "更新" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "可更新" })).toHaveTextContent("0");
   });
 
   it("prepares a marketplace URL after selecting a ZIP and removes the previous upload", async () => {
@@ -93,15 +90,17 @@ describe("Plugin marketplace update review regressions", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { plugin: { id: installed.id } } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<PluginsView api={api} data={data} activeTab="install" />);
-    fireEvent.click(screen.getByRole("tab", { name: "上传 ZIP" }));
+    fireEvent.click(screen.getByRole("button", { name: "安装本地插件" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "安装方式" }), { target: { value: "upload" } });
     fireEvent.change(screen.getByLabelText("插件 ZIP 包"), { target: { files: [new File(["synthetic"], "previous.zip", { type: "application/zip" })] } });
     expect(screen.getByText("previous.zip")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
     fireEvent.click(screen.getByRole("button", { name: "准备安装" }));
-    expect(screen.getByRole("tab", { name: "URL 安装" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByLabelText("下载 URL")).toHaveValue(marketplace.plugin.distribution!.download_url);
-    fireEvent.click(screen.getByRole("tab", { name: "上传 ZIP" }));
+    expect(screen.getByRole("combobox", { name: "安装方式" })).toHaveValue("url");
+    expect(screen.getByLabelText(/^下载 URL\*?$/)).toHaveValue(marketplace.plugin.distribution!.download_url);
+    fireEvent.change(screen.getByRole("combobox", { name: "安装方式" }), { target: { value: "upload" } });
     expect(screen.getByText("未选择文件")).toBeVisible();
-    fireEvent.click(screen.getByRole("tab", { name: "URL 安装" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "安装方式" }), { target: { value: "url" } });
     fireEvent.click(screen.getByRole("button", { name: "安装插件" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({

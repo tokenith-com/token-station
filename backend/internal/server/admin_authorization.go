@@ -588,7 +588,22 @@ func (s *Server) accessibleModelsForAdminUser(user AdminUser) []Model {
 	if s.canViewGlobalOperations(user) {
 		return s.store.ListModels()
 	}
-	projects := s.filterProjectsForUser(user, s.store.ListProjects())
+	return publicPricedModels(s.store, s.routedModelsForAdminUser(user))
+}
+
+func (s *Server) routedModelsForAdminUser(user AdminUser) []Model {
+	var projects []Project
+	if normalizeAdminRole(user.Role) == "consumer" {
+		// Consumers use the shared project through their personal keys. This
+		// applies its model policy without granting access to the project itself.
+		project, err := s.consumerAPIKeyProject()
+		if err != nil {
+			return []Model{}
+		}
+		projects = []Project{project}
+	} else {
+		projects = s.filterProjectsForUser(user, s.store.ListProjects())
+	}
 	routed := s.activeRoutedModelNameSet()
 	models := s.store.ListModels()
 	// This list answers "what can this account use", so the account's own model
@@ -609,7 +624,7 @@ func (s *Server) accessibleModelsForAdminUser(user AdminUser) []Model {
 			}
 		}
 	}
-	return publicPricedModels(s.store, out)
+	return out
 }
 
 func (s *Server) activeRoutedModelNameSet() map[string]bool {

@@ -1,5 +1,18 @@
 export const billingWorkspaceTranslations = {
   en: {
+    "移除项目 {name}": "Remove project {name}",
+    "+{count} 项": "+{count} more",
+    "已选 {count} 项": "{count} selected",
+    "清空": "Clear",
+    "全选当前结果": "Select all results",
+    "加载更多": "Load more",
+    "基础充值规则": "Basic recharge rules",
+    "充值档位配置": "Recharge plan settings",
+    "成本分摊明细": "Cost allocation details",
+    "费率配置与试算": "Rate configuration and estimate",
+    "预览结果": "Preview results",
+    "金额合计": "Amount totals",
+    "Token 总量": "Total tokens",
     "加载更早记录": "Load earlier records", "搜索已加载的记录，可加载更早记录继续核对。": "Search loaded records. Load earlier records to continue reviewing.",
     "支付与钱包对账": "Payments and wallet reconciliation",
     "计费管理": "Billing management",
@@ -17,6 +30,19 @@ export const billingWorkspaceTranslations = {
     "搜索项目": "Search projects", "请选择至少一个客户项目": "Select at least one customer project"
   },
   ja: {
+    "移除项目 {name}": "プロジェクト {name} を削除",
+    "+{count} 项": "ほか {count} 件",
+    "已选 {count} 项": "{count} 件選択済み",
+    "清空": "クリア",
+    "全选当前结果": "検索結果をすべて選択",
+    "加载更多": "さらに表示",
+    "基础充值规则": "基本チャージルール",
+    "充值档位配置": "チャージプラン設定",
+    "成本分摊明细": "コスト配分明細",
+    "费率配置与试算": "レート設定と試算",
+    "预览结果": "プレビュー結果",
+    "金额合计": "金額合計",
+    "Token 总量": "合計トークン数",
     "加载更早记录": "以前の記録を読み込む", "搜索已加载的记录，可加载更早记录继续核对。": "読み込み済みの記録を検索します。以前の記録を読み込んで照合を続けられます。",
     "支付与钱包对账": "支払い・ウォレット照合",
     "计费管理": "課金管理",
@@ -32,5 +58,12 @@ export const billingWorkspaceTranslations = {
     "对账记录": "照合記録", "搜索订单或请求": "注文またはリクエストを検索",
     "账期与币种": "期間と通貨", "核对范围": "照合範囲", "对账说明": "明細について",
     "搜索项目": "プロジェクトを検索", "请选择至少一个客户项目": "顧客のプロジェクトを1つ以上選択してください"
+  },
+  ru: {
+    "移除项目 {name}": "Убрать проект {name}",
+    "+{count} 项": "Ещё {count}",
+    "已选 {count} 项": "Выбрано: {count}",
+    "全选当前结果": "Выбрать все результаты",
+    "加载更多": "Загрузить ещё"
   }
 };

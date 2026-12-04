@@ -58,10 +58,7 @@ func TestAdminRerankLoadsProviderAndResourceExecutionConfig(t *testing.T) {
 				writeJSON(w, 200, body)
 			}))
 			defer upstream.Close()
-			store := newTestMemoryStore(t)
-			if err := SeedDemoData(store); err != nil {
-				t.Fatal(err)
-			}
+			store := newDemoTestMemoryStore(t)
 			store.AddProvider(Provider{ID: "admin-rerank", Type: ProviderOpenAICompatible, BaseURL: upstream.URL + "/provider", APIKey: "synthetic-provider-key", Headers: map[string]string{"X-Test-Secret": "provider-header"}, SensitiveHeaders: []string{"X-Test-Secret"}, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "jina"}})
 			payload := map[string]any{"provider_id": "admin-rerank", "request": map[string]any{"model": "m", "query": "q", "documents": []string{"d"}, "top_n": 1}}
 			if withResource {

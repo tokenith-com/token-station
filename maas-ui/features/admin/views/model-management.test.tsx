@@ -56,8 +56,8 @@ describe("Model creation progressive disclosure", () => {
     expect(screen.getByRole("dialog", { name: "新建对外模型" })).toHaveFocus();
     const user = await selectTemplate();
     expect(screen.getByRole("button", { name: "高级模型设置" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByLabelText("系列")).not.toBeVisible();
-    expect(screen.getByLabelText("对外模型 ID")).toBeVisible();
+    expect(screen.getByLabelText(/^系列\*?$/)).not.toBeVisible();
+    expect(screen.getByLabelText(/^对外模型 ID\*?$/)).toBeVisible();
     expect(screen.getByLabelText(/^对外输入价 \$\/1M/)).toBeVisible();
     expect(screen.getByLabelText(/^对外缓存写价 \$\/1M/)).not.toBeVisible();
     expect(screen.getByLabelText(/^对外 5 分钟缓存写价 \$\/1M/)).not.toBeVisible();
@@ -121,14 +121,14 @@ describe("Model creation progressive disclosure", () => {
     await user.click(screen.getByRole("button", { name: /自定义对外模型/ }));
     await user.click(screen.getByRole("button", { name: "下一步：选择 Provider 模型" }));
     expect(screen.getByRole("button", { name: "高级模型设置" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("对外模型 ID")).toHaveFocus();
+    expect(screen.getByLabelText(/^对外模型 ID\*?$/)).toHaveFocus();
   });
 
   it("opens incomplete templates and focuses their missing required field", async () => {
     render(<CreateHarness selected={{ ...template, family: "" }} />);
     await selectTemplate();
     expect(screen.getByRole("button", { name: "高级模型设置" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("系列")).toHaveFocus();
+    expect(screen.getByLabelText(/^系列\*?$/)).toHaveFocus();
   });
 
   it("reveals and focuses an invalid folded field instead of trapping form submission", async () => {
@@ -137,11 +137,11 @@ describe("Model creation progressive disclosure", () => {
     const user = await selectTemplate();
     await user.click(screen.getByRole("checkbox", { name: "Test Provider / upstream-model" }));
     await user.click(screen.getByRole("button", { name: "高级模型设置" }));
-    await user.clear(screen.getByLabelText("系列"));
+    await user.clear(screen.getByLabelText(/^系列\*?$/));
     await user.click(screen.getByRole("button", { name: "高级模型设置" }));
     await user.click(screen.getByRole("button", { name: "创建对外模型" }));
-    await waitFor(() => expect(screen.getByLabelText("系列")).toHaveFocus());
-    expect(screen.getByLabelText("系列")).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText(/^系列\*?$/)).toHaveFocus());
+    expect(screen.getByLabelText(/^系列\*?$/)).toBeVisible();
     expect(screen.getByRole("alert")).toBeVisible();
     expect(save).not.toHaveBeenCalled();
   });
@@ -149,12 +149,12 @@ describe("Model creation progressive disclosure", () => {
   it("preserves edits and reveals configuration when the server rejects submission", async () => {
     const view = render(<CreateHarness />);
     const user = await selectTemplate();
-    await user.clear(screen.getByLabelText("对外模型 ID"));
-    await user.type(screen.getByLabelText("对外模型 ID"), "custom-alias");
+    await user.clear(screen.getByLabelText(/^对外模型 ID\*?$/));
+    await user.type(screen.getByLabelText(/^对外模型 ID\*?$/), "custom-alias");
     view.rerender(<CreateHarness submitError="Synthetic model validation failure" />);
     expect(screen.getByRole("alert")).toHaveFocus();
-    expect(screen.getByLabelText("系列")).toBeVisible();
-    expect(screen.getByLabelText("对外模型 ID")).toHaveValue("custom-alias");
+    expect(screen.getByLabelText(/^系列\*?$/)).toBeVisible();
+    expect(screen.getByLabelText(/^对外模型 ID\*?$/)).toHaveValue("custom-alias");
   });
 });
 
@@ -171,7 +171,7 @@ function directory(readOnly = false) {
   const edit = vi.fn();
   render(<ModelDirectoryView role="admin" api={{ baseURL: "", adminToken: "" }} config={modelConfig()} data={data} loading={false} readOnly={readOnly} onReload={vi.fn()} onCreateModel={vi.fn()} onOpenProviders={vi.fn()} onOpenRoutes={vi.fn()} onEditModel={edit} onDeleteModel={vi.fn()} />);
   // These cases assert the table layout; cards are the default now.
-  fireEvent.click(document.querySelector('[data-layout="table"]') as HTMLElement);
+  fireEvent.change(document.querySelector("select[data-layout-switch]")!, { target: { value: "table" } });
   return { edit };
 }
 
@@ -206,7 +206,7 @@ describe("Compact model directory", () => {
     expect(within(row).getByRole("button", { name: /更多操作/ })).toHaveFocus();
     await user.click(within(row).getByRole("button", { name: "编辑" }));
     expect(edit).toHaveBeenCalledWith(expect.objectContaining({ name: "published-model" }));
-    await user.click(screen.getByRole("button", { name: "草稿/待映射" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "发布状态" }), "draft");
     await user.click(screen.getByRole("button", { name: /更多操作/ }));
     expect(screen.getByRole("button", { name: "发布" })).toBeDisabled();
   });

@@ -35,7 +35,7 @@ describe("request detail privacy", () => {
     expect(metadata.compareDocumentPosition(payloadSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByText("展开报文内容"));
     expect(screen.getByText("Synthetic request content")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "响应内容" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "报文类型" }), { target: { value: "response" } });
     fireEvent.click(screen.getByText("展开报文内容"));
     expect(screen.getByText("Synthetic response content")).toBeInTheDocument();
   });

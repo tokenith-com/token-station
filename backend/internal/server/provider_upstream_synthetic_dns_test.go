@@ -246,10 +246,7 @@ func TestValidateProviderSyntheticDNSSettingsRejectsUnsafeCIDRs(t *testing.T) {
 }
 
 func TestAdminSettingsRejectInvalidSyntheticDNSCIDR(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	setting := store.ListResources("settings")[0]
 	setting.Fields[syntheticDNSEnabledField] = true
 	setting.Fields[syntheticDNSCIDRsField] = "169.254.0.0/16"
@@ -260,10 +257,7 @@ func TestAdminSettingsRejectInvalidSyntheticDNSCIDR(t *testing.T) {
 }
 
 func TestAdminSettingsRequireUnsafeTrustForPrivateSyntheticDNSCIDR(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	server := newManagedTestServer(t, store)
 	setting := store.ListResources("settings")[0]
 	setting.Fields[syntheticDNSEnabledField] = true
@@ -285,10 +279,7 @@ func TestAdminSettingsRequireUnsafeTrustForPrivateSyntheticDNSCIDR(t *testing.T)
 }
 
 func TestAdminSettingsApplySyntheticDNSPolicyWithoutRestart(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	server := newManagedTestServer(t, store)
 	address := net.ParseIP("198.18.0.1")
 	if server.syntheticDNSPolicy.allowsResolvedIP(address) {
@@ -306,10 +297,7 @@ func TestAdminSettingsApplySyntheticDNSPolicyWithoutRestart(t *testing.T) {
 }
 
 func TestAdminSettingsPostValidatesSyntheticDNSCIDR(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	server := newManagedTestServer(t, store)
 	setting := syntheticDNSSettings(true, "169.254.0.0/16")
 	response := doJSON(t, server.Handler(), http.MethodPost, "/api/admin/resources/settings", setting, "")
@@ -330,10 +318,7 @@ func (store failingSyntheticDNSCreateStore) CreateResourceChecked(kind string, r
 }
 
 func TestAdminSettingsPostDoesNotApplySyntheticDNSPolicyWhenPersistenceFails(t *testing.T) {
-	base := newTestMemoryStore(t)
-	if err := BootstrapBaseData(base); err != nil {
-		t.Fatal(err)
-	}
+	base := newBaseTestMemoryStore(t)
 	server := newManagedTestServer(t, failingSyntheticDNSCreateStore{Store: base})
 	address := net.ParseIP("198.18.0.1")
 	response := doJSON(t, server.Handler(), http.MethodPost, "/api/admin/resources/settings", syntheticDNSSettings(true, defaultSyntheticDNSCIDRs), "")
@@ -346,10 +331,7 @@ func TestAdminSettingsPostDoesNotApplySyntheticDNSPolicyWhenPersistenceFails(t *
 }
 
 func TestAdminSettingsDeleteDisablesSyntheticDNSPolicyImmediately(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	setting := store.ListResources("settings")[0]
 	setting.Fields[syntheticDNSEnabledField] = true
 	if _, err := store.UpdateResource("settings", gatewaySettingsID, setting); err != nil {
@@ -385,10 +367,7 @@ func (store *delayedSyntheticDNSUpdateStore) UpdateResource(kind string, id stri
 }
 
 func TestConcurrentAdminSettingsMutationsApplyInCommitOrder(t *testing.T) {
-	base := newTestMemoryStore(t)
-	if err := BootstrapBaseData(base); err != nil {
-		t.Fatal(err)
-	}
+	base := newBaseTestMemoryStore(t)
 	store := &delayedSyntheticDNSUpdateStore{
 		Store:     base,
 		committed: make(chan struct{}),

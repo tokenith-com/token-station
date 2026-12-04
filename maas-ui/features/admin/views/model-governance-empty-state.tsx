@@ -1,5 +1,6 @@
+import { Button, EmptyState } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { Boxes, ChevronRight, Plus, Route, ServerCog } from "lucide-react";
+import { Boxes, Plus, Route, ServerCog } from "lucide-react";
 import { tx } from "../i18n/runtime";
 
 export type ModelGovernanceStage = "providers" | "models" | "routes";
@@ -29,11 +30,11 @@ const governanceSteps: Array<{
 export function ModelGovernanceFlow({ currentStage }: { currentStage?: ModelGovernanceStage }) {
   const currentIndex = governanceSteps.findIndex((step) => step.stage === currentStage);
   return (
-    <div className="model-governance-flow" aria-label={tx("供应商、模型目录和路由策略的配置流程")}>
+    <ol className="model-governance-flow" aria-label={tx("供应商、模型目录和路由策略的配置流程")}>
       {governanceSteps.map((step, index) => {
         const state = currentIndex < 0 ? "" : index < currentIndex ? "is-complete" : index === currentIndex ? "is-current" : "is-upcoming";
         return (
-          <div
+          <li
             aria-current={index === currentIndex ? "step" : undefined}
             className={`model-governance-flow-step ${state}`.trim()}
             key={step.stage}
@@ -43,11 +44,10 @@ export function ModelGovernanceFlow({ currentStage }: { currentStage?: ModelGove
               <strong>{tx(step.title)}</strong>
               <small>{tx(step.detail)}</small>
             </div>
-            {index < governanceSteps.length - 1 ? <ChevronRight size={17} /> : null}
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
 
@@ -57,31 +57,27 @@ export function ModelGovernanceEmptyState({
   description,
   actionLabel,
   onAction,
+  showFlow = true,
 }: {
   stage: ModelGovernanceStage;
   title: string;
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  showFlow?: boolean;
 }) {
   const ui = useCustomerTerminology();
   const StageIcon = stage === "providers" ? ServerCog : stage === "models" ? Boxes : Route;
   return (
     <div className="model-governance-empty-state">
-      <div className="model-governance-empty-heading">
-        <div className={`model-governance-empty-emblem ${stage}`} aria-hidden="true">
-          <StageIcon size={29} strokeWidth={1.8} />
-        </div>
-        <h3>{ui(title)}</h3>
-        <p>{ui(description)}</p>
-        {actionLabel && onAction ? (
-          <button className="button model-governance-empty-action" onClick={onAction} type="button">
+      <EmptyState icon={<StageIcon size={20} />} title={<span role="heading" aria-level={3}>{ui(title)}</span>} description={ui(description)}
+        action={actionLabel && onAction ? (
+          <Button variant="primary" size="md" className="button model-governance-empty-action" onClick={onAction} type="button">
             <Plus size={16} />
             {tx(actionLabel)}
-          </button>
-        ) : null}
-      </div>
-      <ModelGovernanceFlow currentStage={stage} />
+          </Button>
+        ) : null} />
+      {showFlow ? <ModelGovernanceFlow currentStage={stage} /> : null}
     </div>
   );
 }

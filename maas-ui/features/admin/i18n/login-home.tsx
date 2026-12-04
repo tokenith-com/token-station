@@ -1,5 +1,6 @@
 export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, string>> = {
   en: {
+    "一个网关，连接所有模型。": "One Gateway. Every Model.",
     "支持的模型": "Supported models",
     "暂停滚动": "Pause scrolling",
     "继续滚动": "Resume scrolling",
@@ -78,6 +79,7 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "登录中...": "Signing in...",
   },
   ja: {
+    "一个网关，连接所有模型。": "ひとつのゲートウェイで、すべてのモデルへ。",
     "支持的模型": "対応モデル",
     "暂停滚动": "スクロールを一時停止",
     "继续滚动": "スクロールを再開",
@@ -156,6 +158,7 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "登录中...": "ログイン中...",
   },
   ru: {
+    "一个网关，连接所有模型。": "Один шлюз. Все модели.",
     "支持的模型": "Поддерживаемые модели",
     "暂停滚动": "Приостановить прокрутку",
     "继续滚动": "Продолжить прокрутку",
@@ -234,3 +237,5 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "登录中...": "Вход...",
   },
 };
+
+export const loginBrandTagline = loginHomeTranslations.en["一个网关，连接所有模型。"];

@@ -641,6 +641,7 @@ export const adminResourcesRuTranslations: Record<string, string> = {
   "输入 Tokens": "Токены ввода",
   "输入指纹：{fingerprint}": "Отпечаток ввода: {fingerprint}",
   "输入指纹：{fingerprint} · 规则版本：v{version}": "Отпечаток ввода: {fingerprint} · Версия правила: v{version}",
+  "消息": "Сообщение",
   "输入用于诊断模型的消息...": "Введите сообщение для диагностики модели...",
   "输入要真实发送给上游的内容": "Введите содержимое для фактической отправки в апстрим",
   "输出 Tokens": "Токены вывода",

@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
 import { Play, Route } from "lucide-react";
 import { useState } from "react";
@@ -92,14 +93,14 @@ export function AdminUIRouteDetailPanels({
                   {fields.map((field) => <RoutePanelFieldView data={data} field={field} key={field.name} route={route} />)}
                 </div>
               ) : null}
-              {!registered ? <p className="provider-quota-error">{tx("该插件动作尚未注册。")}</p> : null}
+              {!registered ? <Alert compact>{tx("该插件动作尚未注册。")}</Alert> : null}
               {contribution.action ? (
-                <button className="secondary-button" disabled={state.busy || !registered} onClick={() => void runPanelAction(contribution)} type="button">
+                <Button variant="secondary" disabled={state.busy || !registered} onClick={() => void runPanelAction(contribution)} type="button">
                   <Play size={14} />
                   {tx(state.busy ? "执行中" : "执行插件面板")}
-                </button>
+                </Button>
               ) : null}
-              {state.error ? <p className="provider-quota-error">{state.error}</p> : null}
+              {state.error ? <Alert compact>{state.error}</Alert> : null}
               {state.result ? <pre className="plugin-action-result">{state.result}</pre> : null}
             </article>
           );

@@ -1,3 +1,4 @@
+import { Button, UnstyledButton } from "@/components/ui";
 import { Check, Settings2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { tx } from "../i18n/runtime";
@@ -52,16 +53,16 @@ export function PlaygroundSendModeMenu({ mode, onChange }: { mode: PlaygroundSen
   ];
   return (
     <div className="playground-send-mode" ref={rootRef}>
-      <button type="button" className="playground-send-mode-trigger" aria-haspopup="menu" aria-expanded={open} title={tx("发送设置")} onClick={() => setOpen((value) => !value)}>
+      <Button size="sm" className="playground-send-mode-trigger" aria-haspopup="menu" aria-expanded={open} title={tx("发送设置")} onClick={() => setOpen((value) => !value)}>
         <Settings2 size={15} />
-      </button>
+      </Button>
       {open ? (
         <div className="playground-send-mode-menu" role="menu">
           {options.map((option) => (
-            <button type="button" role="menuitemradio" aria-checked={mode === option.key} className={mode === option.key ? "active" : ""} key={option.key} onClick={() => { onChange(option.key); setOpen(false); }}>
+            <UnstyledButton type="button" role="menuitemradio" aria-checked={mode === option.key} className={mode === option.key ? "active" : ""} key={option.key} onClick={() => { onChange(option.key); setOpen(false); }}>
               <span><strong>{option.label}</strong><small>{option.hint}</small></span>
               {mode === option.key ? <Check size={14} /> : null}
-            </button>
+            </UnstyledButton>
           ))}
         </div>
       ) : null}

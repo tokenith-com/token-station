@@ -2,6 +2,7 @@ import type { Provider } from "../../features/admin/core/types";
 import type { Locator } from "@playwright/test";
 import { test, expect, capture } from "./harness";
 import type { MockAPI } from "./network";
+import { expectCompactFilterGaps } from "./shared-layout";
 
 function installProviders(api: MockAPI) {
   const providers: Provider[] = [
@@ -27,6 +28,26 @@ function installProviders(api: MockAPI) {
 
 }
 
+test("providers empty state has three static onboarding steps", async ({ page, api }, info) => {
+  installProviders(api);
+  api.replaceResponse("GET", "/api/admin/providers", { data: [] });
+  await page.goto("/providers/");
+  const card = page.locator(".resource-table-pane.list-card");
+  await expect(card.getByPlaceholder("搜索名称、ID、状态")).toBeVisible();
+  await expect(card.locator("thead")).toBeVisible();
+  await expect(card.locator("tbody .ui-empty-state")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  const empty = card.locator(".model-governance-empty-state");
+  await expect(empty.getByRole("heading", { name: "还没有供应商" })).toBeVisible();
+  await expect(page.locator(".page-context-header")).not.toContainText("已启用供应商");
+  const guideCard = page.locator(".provider-onboarding-guide-card");
+  await expect(guideCard).toBeVisible();
+  const steps = guideCard.getByRole("listitem");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.first()).toHaveAttribute("aria-current", "step");
+  await expect(steps.locator("svg")).toHaveCount(0);
+  await capture(page, info, card, "providers-empty-onboarding", "供应商空状态与静态接入步骤", "viewport");
+});
+
 test("providers local-provider-labels", async ({ page, api }, testInfo) => {
   installProviders(api);
   await page.goto("/providers");
@@ -40,9 +61,9 @@ test("providers local-provider-labels", async ({ page, api }, testInfo) => {
   const providerReads = () => api.calls.filter(call => call.path === "/api/admin/providers").length;
   const initialProviderReads = providerReads();
   for (const locale of [
-    { language: "en", option: "English", label: "Local Provider", edit: "Edit", advanced: "Advanced", type: "Provider Type", close: "Close" },
-    { language: "ja", option: "日本語", label: "ローカルサービス", edit: "編集", advanced: "詳細", type: "Provider タイプ", close: "閉じる" },
-    { language: "zh-CN", option: "简体中文", label: "本地服务", edit: "编辑", advanced: "高级", type: "渠道商类型", close: "关闭" },
+    { language: "en", option: "English", label: "Local Provider", edit: "Edit", sections: "Provider editor sections", advanced: "Advanced", type: "Provider Type", close: "Close" },
+    { language: "ja", option: "日本語", label: "ローカルサービス", edit: "編集", sections: "Provider 編集セクション", advanced: "詳細", type: "Provider タイプ", close: "閉じる" },
+    { language: "zh-CN", option: "简体中文", label: "本地服务", edit: "编辑", sections: "Provider 编辑区", advanced: "高级", type: "渠道商类型", close: "关闭" },
   ]) {
     await page.getByRole("button", { name: /^(界面语言|Interface Language|表示言語)$/ }).click();
     await page.getByRole("option", { name: locale.option, exact: true }).click();
@@ -50,7 +71,7 @@ test("providers local-provider-labels", async ({ page, api }, testInfo) => {
     await expect(local.getByText(`${locale.label} · ${locale.label}`, { exact: true })).toBeVisible();
     await local.getByRole("button", { name: locale.edit, exact: true }).click();
     const editor = page.locator(".provider-modal");
-    await editor.getByRole("tab", { name: locale.advanced, exact: true }).click();
+    await editor.getByRole("combobox", { name: locale.sections, exact: true }).selectOption({ label: locale.advanced });
     const providerType = editor.getByRole("combobox", { name: locale.type, exact: true });
     await expect(providerType).toHaveValue("mock");
     await expect(providerType.locator("option:checked")).toHaveText(locale.label);
@@ -67,27 +88,39 @@ for (const mobile of [false, true]) {
     await page.goto("/providers");
     const listing = page.locator(".provider-channel-list");
     await expect(listing).toHaveClass(/provider-channel-list-manage/);
-    await expect(listing.locator(".provider-management-table-wrap")).toHaveCSS("overflow-y", "visible");
-    await expect(page.locator(".page-context-header")).toContainText("2/2已启用供应商");
-    await expect(page.locator(".page-context-header")).not.toContainText("健康 Provider");
+    await expect(listing.locator(".ui-table-scroll")).toHaveCSS("overflow-x", "auto");
+    const header = page.locator(".page-context-header");
+    await expect(header.getByRole("navigation", { name: "当前位置" })).toContainText("供应商");
+    await expect(header).not.toContainText("已启用供应商");
     await expect(listing.getByText("待观测", { exact: true })).toHaveCount(2);
     await expect(listing.getByRole("columnheader", { name: "账号配额" })).toHaveCount(0);
     await capture(page, testInfo, listing, `providers-management-${mobile ? "mobile" : "desktop"}`, "供应商简洁列表与独立健康状态");
     const actions = listing.getByRole("row").filter({ hasText: "UI Internal Cluster" }).locator(".provider-management-actions");
     await expect(actions.locator(":scope > button")).toHaveText(["测试", "编辑", "配置路由", "删除"]);
+    const remove = actions.getByRole("button", { name: "删除", exact: true });
+    await expect(remove).toHaveAttribute("data-variant", "ghost");
+    await expect(remove.locator("svg")).toHaveCount(0);
+    await expect(remove).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(actions.locator(".provider-management-more")).toHaveCount(0);
     await expectActionControlsWithinRow(actions);
     const search = page.getByPlaceholder("搜索名称、ID、状态");
+    const mode = page.getByRole("combobox", { name: "供应商管理", exact: true });
+    const toolbar = page.locator('.resource-table-pane > [data-ui="filter-bar"]');
+    await expectCompactFilterGaps(toolbar, 4);
+    if (!mobile) {
+      const [select, input] = await Promise.all([mode.boundingBox(), search.boundingBox()]);
+      expect(Math.abs(select!.y - input!.y)).toBeLessThanOrEqual(1);
+    }
     await search.fill("Internal");
     await expect(listing.getByRole("row").filter({ hasText: "UI Local Cluster" })).toHaveCount(0);
-    await listing.getByRole("button", { name: "可用性监控", exact: true }).click();
+    await mode.selectOption("monitoring");
     await expect(listing).not.toHaveClass(/provider-channel-list-manage/);
     await expect(listing.getByRole("columnheader", { name: "账号配额" })).toBeVisible();
     await expect(listing.getByText("待观测", { exact: true })).toHaveCount(1);
     await expect(search).toHaveValue("Internal");
     await expect(listing.getByRole("row").filter({ hasText: "UI Internal Cluster" })).toBeVisible();
     await capture(page, testInfo, listing, `providers-monitoring-${mobile ? "mobile" : "desktop"}`, "可用性监控：无观测数据时保持待观测状态", "viewport");
-    await listing.getByRole("button", { name: "供应商列表", exact: true }).click();
+    await mode.selectOption("manage");
     await expect(search).toHaveValue("Internal");
     await expect(listing.getByRole("row").filter({ hasText: "UI Local Cluster" })).toHaveCount(0);
     await expect(listing.getByRole("row").filter({ hasText: "UI Internal Cluster" })).toBeVisible();
@@ -112,7 +145,7 @@ async function expectOverflowMenuUnclipped(menu: Locator) {
   await expect.poll(() => menu.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     const clippingAncestors: string[] = [];
-    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    for (let ancestor = element.matches(":popover-open") ? null : element.parentElement; ancestor; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor);
       const ancestorBounds = ancestor.getBoundingClientRect();
       const clipsX = style.overflowX !== "visible" && (bounds.left < ancestorBounds.left - 1 || bounds.right > ancestorBounds.right + 1);
@@ -148,6 +181,7 @@ for (const locale of [
     await page.getByRole("button", { name: /^(界面语言|Interface Language|表示言語)$/ }).click();
     await page.getByRole("option", { name: locale.option, exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", locale.language);
+    await expectCompactFilterGaps(page.locator('.resource-table-pane > [data-ui="filter-bar"]'), 4);
     await expect(actions.locator(":scope > button")).toHaveText(locale.labels);
     await expect(actions.locator(".provider-management-more")).toHaveCount(0);
     await expectActionControlsWithinRow(actions);
@@ -182,7 +216,8 @@ for (const locale of [
         expect(before).not.toBeNull();
         await more.locator("summary").click();
         await expect(overflow).toBeVisible();
-        await expect(overflow).toHaveCSS("position", "absolute");
+        await expect(overflow).toHaveCSS("position", "fixed");
+        await expect(overflow).toHaveJSProperty("popover", "manual");
         const after = await row.boundingBox();
         expect(after).not.toBeNull();
         expect(Math.abs(after!.height - before!.height), "Opening More must not change the provider row height").toBeLessThanOrEqual(1);

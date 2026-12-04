@@ -103,16 +103,17 @@ describe("Usage aligned with the master report page", () => {
     vi.stubGlobal("fetch", fetch);
     render(<UsageView api={api} data={data} user={{ ...member, role }} />);
 
-    for (const [index, label] of ["全部", "今日", "7 天", "30 天"].entries()) {
-      if (index) fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(await screen.findByRole("cell", { name: `model-${ranges[index]}` })).toBeInTheDocument();
+    const selector = screen.getByRole("combobox", { name: "用量时间范围" });
+    for (const [index, range] of ranges.entries()) {
+      if (index) fireEvent.change(selector, { target: { value: range } });
+      expect(await screen.findByRole("cell", { name: `model-${range}` })).toBeInTheDocument();
       const tokens = (index + 1) * 100;
-      expect(within(screen.getByRole("group", { name: "Token 消耗" })).getByText(String(tokens))).toBeInTheDocument();
+      expect(within(screen.getByRole("group", { name: "总 Token" })).getByText(String(tokens))).toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "推理 Token" })).getByText(String(tokens / 10))).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Token 用量趋势" })).toBeInTheDocument();
       const trend = screen.getByRole("button", { name: new RegExp(`输入 ${tokens}，输出 0，请求 1`) });
       expect(trend).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+      expect(selector).toHaveValue(range);
       expect(screen.queryByText("111")).not.toBeInTheDocument();
       expect(screen.queryByText("222")).not.toBeInTheDocument();
     }
@@ -153,10 +154,10 @@ describe("Usage aligned with the master report page", () => {
     render(<UsageView api={api} data={emptyData()} user={member} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Synthetic report unavailable");
-    expect(screen.queryByRole("group", { name: "Token 消耗" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "总 Token" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(await screen.findByRole("heading", { name: "Token 用量趋势" })).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Token 消耗" })).getByText("321")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "总 Token" })).getByText("321")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(todayAttempts).toBe(2);

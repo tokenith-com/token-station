@@ -479,6 +479,9 @@ func TestProviderProxyAuthenticationFailureHasSafeStageError(t *testing.T) {
 }
 
 func TestProviderProxyPolicyRefreshesSharedSettingsWithinFiveSeconds(t *testing.T) {
+	if providerProxyRefreshInterval != 5*time.Second {
+		t.Fatalf("shared proxy settings refresh interval = %s, want 5s", providerProxyRefreshInterval)
+	}
 	base := newTestMemoryStore(t)
 	setting := AdminResource{ID: gatewaySettingsID, Name: "Gateway", Status: StatusActive, Fields: map[string]any{}}
 	setConfiguredProxyFields(t, setting.Fields, "http://proxy-one.example:8080")
@@ -495,15 +498,17 @@ func TestProviderProxyPolicyRefreshesSharedSettingsWithinFiveSeconds(t *testing.
 		t.Fatal(err)
 	}
 
-	deadline := time.Now().Add(providerProxyRefreshInterval + time.Second)
-	for time.Now().Before(deadline) {
-		current, refreshErr := policy.proxyForRequest(request)
-		if refreshErr == nil && current != nil && current.Host == "proxy-two.example:8081" {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	cached, err := policy.proxyForRequest(request)
+	if err != nil || cached == nil || cached.Host != "proxy-one.example:8080" {
+		t.Fatalf("proxy before cache expiry = %v, %v", cached, err)
 	}
-	t.Fatal("shared Provider proxy settings did not refresh within five seconds")
+	policy.mu.Lock()
+	policy.loadedAt = time.Now().Add(-providerProxyRefreshInterval)
+	policy.mu.Unlock()
+	refreshed, err := policy.proxyForRequest(request)
+	if err != nil || refreshed == nil || refreshed.Host != "proxy-two.example:8081" {
+		t.Fatalf("proxy after cache expiry = %v, %v", refreshed, err)
+	}
 }
 
 func TestProviderProxyPolicyKeepsLastKnownConfigurationOnTemporaryReadFailure(t *testing.T) {

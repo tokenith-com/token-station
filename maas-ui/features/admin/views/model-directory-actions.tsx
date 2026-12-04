@@ -1,3 +1,4 @@
+import { FloatingPanel, Button, UnstyledButton } from "@/components/ui";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -107,7 +108,7 @@ export function ModelDirectoryActions({ api, model, busy, publication, activeRou
       setOpen(false);
     }
     function keydown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog"))) return;
+      if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest('[role="dialog"]'))) return;
       setOpen(false);
       trigger.current?.focus();
     }
@@ -129,21 +130,21 @@ export function ModelDirectoryActions({ api, model, busy, publication, activeRou
       { id: "publication", label: labels[3], disabled: busy || (publication !== "published" && activeRoutes === 0), onClick: () => onPublish(model, publication !== "published") },
       { id: "delete", label: labels[4], disabled: busy, onClick: () => onDelete(model) },
     ];
-    const renderAction = (action: typeof actions[number], overflow = false) => <button aria-label={action.ariaLabel} className={`text-button${action.id === "delete" ? " danger" : ""}`} data-action-id={action.id} disabled={action.disabled} key={action.id} onClick={() => {
+    const renderAction = (action: typeof actions[number], overflow = false) => <Button variant="ghost" size="sm" aria-label={action.ariaLabel} className={`text-button${action.id === "delete" ? " danger" : ""}`} data-action-id={action.id} disabled={action.disabled} key={action.id} onClick={() => {
       if (overflow) { setOpen(false); trigger.current?.focus(); }
       action.onClick();
-    }} type="button">{action.label}</button>;
+    }} type="button">{action.label}</Button>;
     return <div className="directory-row-actions model-management-actions" ref={container}>
       {actions.slice(0, visibleCount).map(action => renderAction(action))}
-      {visibleCount < actions.length ? <button aria-controls={menuID} aria-expanded={open} aria-label={formatTranslationTemplate(tx("更多操作：{name}"), { name: model.name })} className="icon-button" data-action-id="more" onClick={() => setOpen(current => !current)} ref={trigger} type="button"><MoreHorizontal size={17} /></button> : null}
+      {visibleCount < actions.length ? <UnstyledButton aria-controls={menuID} aria-expanded={open} aria-label={formatTranslationTemplate(tx("更多操作：{name}"), { name: model.name })} className="icon-button" data-action-id="more" onClick={() => setOpen(current => !current)} ref={trigger} type="button"><MoreHorizontal size={17} /></UnstyledButton> : null}
       {typeof document !== "undefined" ? createPortal(
-        <div aria-label={formatTranslationTemplate(tx("模型操作：{name}"), { name: model.name })} className="model-management-menu" hidden={!open || visibleCount === actions.length} id={menuID} ref={menu} role="group" style={position}>
+        <FloatingPanel aria-label={formatTranslationTemplate(tx("模型操作：{name}"), { name: model.name })} className="model-management-menu" hidden={!open || visibleCount === actions.length} id={menuID} ref={menu} role="group" position={position}>
           {actions.slice(visibleCount).map(action => renderAction(action, true))}
-        </div>, document.body,
+        </FloatingPanel>, document.body,
       ) : null}
       <div className="model-management-actions-measure" aria-hidden="true" inert><div ref={measurement}>
-        {actions.map(action => <button className="text-button" data-measure-action data-label={action.label} key={action.id} tabIndex={-1} type="button" />)}
-        <button className="icon-button" data-measure-more tabIndex={-1} type="button"><MoreHorizontal size={17} /></button>
+        {actions.map(action => <Button variant="ghost" size="sm" className="text-button" data-measure-action data-label={action.label} key={action.id} tabIndex={-1} type="button" />)}
+        <UnstyledButton className="icon-button" data-measure-more tabIndex={-1} type="button"><MoreHorizontal size={17} /></UnstyledButton>
       </div></div>
     </div>;
   }} />;

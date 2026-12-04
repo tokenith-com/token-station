@@ -1,11 +1,27 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { emptyData } from "../domain/catalog";
 import { PluginsView } from "./plugins";
 
 describe("PluginsView marketplace view", () => {
+  it("offers settings for a missing marketplace and respects a configured server catalog", () => {
+    const data = emptyData();
+    const api = { baseURL: "http://localhost:8080", adminToken: "synthetic-admin" };
+    const onOpenMarketplaceSettings = vi.fn();
+    const { rerender } = render(<PluginsView api={api} data={data} activeTab="install" onOpenMarketplaceSettings={onOpenMarketplaceSettings} />);
+    expect(screen.getByText(/尚未配置插件市场地址/)).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "前往基础设置" }));
+    expect(onOpenMarketplaceSettings).toHaveBeenCalledOnce();
+
+    rerender(<PluginsView api={api} data={{ ...data, pluginMarketplaceSourceURL: "https://catalog.example.test/index.json" }}
+      activeTab="install" onOpenMarketplaceSettings={onOpenMarketplaceSettings} />);
+    expect(screen.getByText("暂无可安装插件")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "前往基础设置" })).not.toBeInTheDocument();
+  });
+
   it("renders marketplace access controls in the top bar", () => {
     const data = emptyData();
     data.pluginMarketplaceAvailable = true;
@@ -79,5 +95,5 @@ describe("PluginsView marketplace view", () => {
 });
 
 function pluginStyles() {
-  return readFileSync(resolve("app/styles/redesign/plugins.css"), "utf8");
+  return readFileSync(resolve("app/styles/plugins-settings.css"), "utf8");
 }

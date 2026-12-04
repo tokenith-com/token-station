@@ -1,8 +1,9 @@
+import { Alert, ActionBar, Button, RefreshButton, EmptyState, FilterBar, Select, Input } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiContext } from "../core/types";
 import { tx } from "../i18n/runtime";
 import { formatWalletMicros, walletRequest } from "../resources/wallet";
-import { SimpleTable } from "../shared/ui";
+import { DataSection, SimpleTable } from "../shared/ui";
 import { WalletActionDialog, type WalletAction } from "./wallet-action-dialog";
 
 type PaymentOrder = { order_no: string; amount_fen: number; status: string; channel: string };
@@ -65,22 +66,29 @@ export function WalletOperations({ api }: { api: ApiContext }) {
   }
   const matches = (value: string) => value.toLowerCase().includes(search.trim().toLowerCase());
   return <section className="billing-panel" aria-label={tx("支付与钱包对账")}>
-    <header className="billing-panel-heading"><div><h2>{tx("支付与钱包对账")}</h2><p>{tx("按订单处理退款，按请求核对冻结金额并完成结算。")}</p></div><button className="secondary-button" type="button" disabled={busy} onClick={() => void refresh()}>{tx("刷新")}</button></header>
-    {error && !action && <p className="billing-notice error" role="alert">{error}</p>}
-    {notice && <p className="billing-notice success" role="status">{notice}</p>}
-    <div className="billing-list-toolbar"><div className="billing-segmented" role="group" aria-label={tx("对账记录")}><button type="button" aria-pressed={view === "orders"} onClick={() => setView("orders")}>{tx("充值订单")}</button><button type="button" aria-pressed={view === "pending"} onClick={() => setView("pending")}>{tx("待结算请求")}</button></div><input type="search" aria-label={tx("搜索订单或请求")} placeholder={tx("搜索订单或请求")} value={search} onChange={event => setSearch(event.target.value)} /></div>
-    <p className="billing-help">{tx("搜索已加载的记录，可加载更早记录继续核对。")}</p>
-    <div aria-busy={busy} className="billing-results">
-      {busy && orders.length === 0 && pending.length === 0 ? <p className="billing-empty" role="status">{tx("加载中")}</p> : view === "orders" ? <SimpleTable columns={["订单号", "支付方式", "金额（元）", "状态", "操作"]} paginationKey="payment-reconciliation-orders" rows={orders.filter(order => matches(order.order_no)).map(order => [
-        <span className="billing-identifier" key="id">{order.order_no}</span>, order.channel === "alipay" ? tx("支付宝") : order.channel === "wechat" ? tx("微信支付") : order.channel,
-        formatWalletMicros(order.amount_fen * 10000), <span className={`billing-status ${order.status}`} key="status">{paymentStatus(order.status)}</span>,
-        <button className="text-button" type="button" key="action" disabled={busy || order.status !== "succeeded"} onClick={() => { setError(""); setAction({ kind: "refund", id: order.order_no, amountMicros: order.amount_fen * 10000 }); }}>{tx("申请全额退款")}</button>,
-      ])} /> : <SimpleTable columns={["请求 ID", "模型", "冻结金额", "操作"]} paginationKey="payment-reconciliation-pending" rows={pending.filter(entry => matches(`${entry.request_id} ${entry.model}`)).map(entry => [
-        <span className="billing-identifier" key="id">{entry.request_id}</span>, entry.model, formatWalletMicros(entry.reserved_micros),
-        <button className="text-button" key="action" type="button" disabled={busy} onClick={() => { setError(""); setAction({ kind: "settlement", id: entry.request_id, amountMicros: entry.reserved_micros, model: entry.model }); }}>{tx("结算待核对请求")}</button>,
-      ])} />}
-    </div>
-    {more[view] && <div className="billing-form-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => void loadMore()}>{tx("加载更早记录")}</button></div>}
+    <DataSection list>
+      {error && !action && <Alert>{error}</Alert>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      <FilterBar className="billing-list-toolbar"><Select aria-label={tx("对账记录")} value={view} onChange={event => setView(event.target.value as "orders" | "pending")}>
+        <option value="orders">{tx("充值订单")}</option>
+        <option value="pending">{tx("待结算请求")}</option>
+      </Select>
+        <Input size="md" type="search" aria-label={tx("搜索订单或请求")} placeholder={tx("搜索订单或请求")} value={search} onChange={event => setSearch(event.target.value)} />
+        <RefreshButton onClick={() => void refresh()} disabled={busy} />
+      </FilterBar>
+      <p className="billing-help">{tx("搜索已加载的记录，可加载更早记录继续核对。")}</p>
+      <div aria-busy={busy} className="billing-results">
+        {busy && orders.length === 0 && pending.length === 0 ? <div role="status"><EmptyState compact title={tx("加载中")} /></div> : view === "orders" ? <SimpleTable columns={["订单号", "支付方式", "金额（元）", "状态", "操作"]} paginationKey="payment-reconciliation-orders" rows={orders.filter(order => matches(order.order_no)).map(order => [
+          <span className="billing-identifier" key="id">{order.order_no}</span>, order.channel === "alipay" ? tx("支付宝") : order.channel === "wechat" ? tx("微信支付") : order.channel,
+          formatWalletMicros(order.amount_fen * 10000), <span className={`billing-status ${order.status}`} key="status">{paymentStatus(order.status)}</span>,
+          <Button variant="ghost" size="sm" className="text-button" type="button" key="action" disabled={busy || order.status !== "succeeded"} onClick={() => { setError(""); setAction({ kind: "refund", id: order.order_no, amountMicros: order.amount_fen * 10000 }); }}>{tx("申请全额退款")}</Button>,
+        ])} /> : <SimpleTable columns={["请求 ID", "模型", "冻结金额", "操作"]} paginationKey="payment-reconciliation-pending" rows={pending.filter(entry => matches(`${entry.request_id} ${entry.model}`)).map(entry => [
+          <span className="billing-identifier" key="id">{entry.request_id}</span>, entry.model, formatWalletMicros(entry.reserved_micros),
+          <Button variant="ghost" size="sm" className="text-button" key="action" type="button" disabled={busy} onClick={() => { setError(""); setAction({ kind: "settlement", id: entry.request_id, amountMicros: entry.reserved_micros, model: entry.model }); }}>{tx("结算待核对请求")}</Button>,
+        ])} />}
+      </div>
+      {more[view] && <ActionBar className="billing-form-actions"><Button variant="secondary" type="button" disabled={busy} onClick={() => void loadMore()}>{tx("加载更早记录")}</Button></ActionBar>}
+    </DataSection>
     {action && <WalletActionDialog action={action} busy={busy} error={error} onDismiss={() => { setAction(undefined); setError(""); }} onConfirm={confirm} />}
   </section>;
 }

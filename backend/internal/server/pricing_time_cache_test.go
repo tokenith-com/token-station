@@ -79,10 +79,7 @@ func TestTimeCachePricingCrossMidnightAndFreeOverrides(t *testing.T) {
 }
 
 func TestModelPricePatchPreservesOmittedFieldsAndExplicitFreeCache(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	models := store.ListModels()
 	if len(models) == 0 {
 		t.Fatal("missing seeded models")

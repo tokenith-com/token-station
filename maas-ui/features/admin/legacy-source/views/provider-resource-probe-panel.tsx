@@ -1,3 +1,4 @@
+import { Alert, Textarea, Select, Button } from "@/components/ui";
 import { Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { type ApiContext, type PluginActionDescriptor, type ProviderCatalogEntry, type ProviderResource } from "../core/types";
@@ -114,47 +115,47 @@ export function ProviderResourceProbePanel({
         {fields.has("model") ? (
           <label className="field">
             <span>{tx("模型")}</span>
-            <select disabled={accountCatalogLoading || probeModels.length === 0} value={values.model} onChange={(event) => setValues((current) => ({ ...current, model: event.target.value }))}>
+            <Select disabled={accountCatalogLoading || probeModels.length === 0} value={values.model} onChange={(event) => setValues((current) => ({ ...current, model: event.target.value }))}>
               {probeModels.map((model) => <option key={model.id} value={model.id}>{model.display_name || model.name}</option>)}
-            </select>
+            </Select>
             {accountCatalogLoading ? <small>{tx("正在从所选账号加载模型目录...")}</small> : null}
           </label>
         ) : null}
         {fields.has("reasoning_effort") ? (
           <label className="field">
             <span>{tx("推理强度")}</span>
-            <select disabled={accountCatalogLoading || probeModels.length === 0} value={values.reasoning_effort} onChange={(event) => setValues((current) => ({ ...current, reasoning_effort: event.target.value }))}>
+            <Select disabled={accountCatalogLoading || probeModels.length === 0} value={values.reasoning_effort} onChange={(event) => setValues((current) => ({ ...current, reasoning_effort: event.target.value }))}>
               {reasoningEfforts.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            </Select>
           </label>
         ) : null}
         {fields.has("speed") ? (
           <label className="field">
             <span>{tx("速度")}</span>
-            <select disabled={accountCatalogLoading || probeModels.length === 0} value={values.speed} onChange={(event) => setValues((current) => ({ ...current, speed: event.target.value }))}>
+            <Select disabled={accountCatalogLoading || probeModels.length === 0} value={values.speed} onChange={(event) => setValues((current) => ({ ...current, speed: event.target.value }))}>
               <option value="standard">{tx("标准")}</option>
               <option value="fast">{tx("快速")}</option>
-            </select>
+            </Select>
           </label>
         ) : null}
         {fields.has("prompt") ? (
           <label className="field provider-resource-probe-prompt">
             <span>{tx("真实提示词")}</span>
-            <textarea rows={3} value={values.prompt} onChange={(event) => setValues((current) => ({ ...current, prompt: event.target.value }))} placeholder={tx("输入要真实发送给上游的内容")} />
+            <Textarea rows={3} value={values.prompt} onChange={(event) => setValues((current) => ({ ...current, prompt: event.target.value }))} placeholder={tx("输入要真实发送给上游的内容")} />
           </label>
         ) : null}
       </div>
-      {Object.entries(accountCatalogErrors).map(([resourceID, message]) => <p className="provider-quota-error" key={resourceID}>{accountResources.find((resource) => resource.id === resourceID)?.name || resourceID}：{message}</p>)}
+      {Object.entries(accountCatalogErrors).map(([resourceID, message]) => <Alert key={resourceID} compact>{accountResources.find((resource) => resource.id === resourceID)?.name || resourceID}：{message}</Alert>)}
       <div className="provider-resource-probe-actions">
-        <button className="primary-button" disabled={probeDisabled(busyID, accountCatalogLoading, probeModels.length, values, fields)} onClick={() => void runProbe()} type="button">
+        <Button variant="ghost" className="primary-button" disabled={probeDisabled(busyID, accountCatalogLoading, probeModels.length, values, fields)} onClick={() => void runProbe()} type="button">
           <Send size={14} />
           {tx(busyID ? "正在真实调用" : selectedAccountID === "all" ? "测试全部账号" : "发送真实测试")}
-        </button>
+        </Button>
       </div>
       <div className="provider-quota-list">
         {selectedAccountResources.map((resource) => <ProbeResourceResultCard error={errors[resource.id]} key={resource.id} resource={resource} result={results[resource.id]} />)}
       </div>
-      {errors.selection ? <p className="provider-quota-error">{errors.selection}</p> : null}
+      {errors.selection ? <Alert compact>{errors.selection}</Alert> : null}
     </section>
   );
 }
@@ -192,7 +193,7 @@ function ProbeResourceResultCard({ error, resource, result }: { error?: string; 
           </div>
           {result.output_text ? <pre>{result.output_text}</pre> : null}
         </div>
-      ) : error ? <p className="provider-quota-error">{error}</p> : <p className="provider-credential-note">{tx("填写提示词后发送；返回内容来自真实上游。")}</p>}
+      ) : error ? <Alert compact>{error}</Alert> : <p className="provider-credential-note">{tx("填写提示词后发送；返回内容来自真实上游。")}</p>}
     </article>
   );
 }

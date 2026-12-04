@@ -31,7 +31,7 @@ describe("LoginView", () => {
     expect(screen.getByLabelText("密码")).toBeInTheDocument();
     expect(screen.queryByText("设计预览")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "切回原版" })).not.toBeInTheDocument();
-    expect(screen.getByText("示例数据 · 非真实业务用量")).toBeInTheDocument();
+    expect(screen.queryByText("用量，一目了然")).not.toBeInTheDocument();
   });
 
   it("keeps the new homepage and login submission with legacy query parameters", async () => {
@@ -119,8 +119,8 @@ describe("LoginView", () => {
 
   it("opens the embedded login without persisting an account by default", async () => {
     const user = userEvent.setup();
-    render(<LoginView {...baseProps} embedded onLogin={vi.fn()} />);
-    expect(screen.getByRole("main")).toHaveClass("tc-login", "embedded");
+    render(<PortalHome {...baseProps}><LoginView {...baseProps} embedded onLogin={vi.fn()} /></PortalHome>);
+    expect(screen.getByRole("main").querySelector(".tc-login.embedded")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "记住账号" })).not.toBeChecked();
     await user.type(screen.getByLabelText("账号"), "tester@example.test");
     await user.type(screen.getByLabelText("密码"), "fixture-password");
@@ -217,7 +217,7 @@ describe("LoginView", () => {
       />,
     );
 
-    expect(screen.getByText("login 401")).toHaveAttribute("class", "login-error");
+    expect(screen.getByRole("alert")).toHaveTextContent("login 401");
     const sso = screen.getByRole("link", { name: "使用 Company Google 登录" });
     expect(sso).toHaveTextContent("Company Google");
     expect(sso).toHaveAttribute("href", expect.stringContaining("/api/admin/auth/oauth/start"));

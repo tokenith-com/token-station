@@ -79,10 +79,7 @@ func TestRerankPluginUnitMustMatchRoute(t *testing.T) {
 				name += "_mismatch"
 			}
 			t.Run(name, func(t *testing.T) {
-				store := newTestMemoryStore(t)
-				if err := SeedDemoData(store); err != nil {
-					t.Fatal(err)
-				}
+				store := newDemoTestMemoryStore(t)
 				store.AddProvider(Provider{ID: "rank-unit", Type: ProviderOpenAICompatible, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "jina"}})
 				store.AddModel(Model{Name: "rank-unit", Modality: "rerank", Status: StatusActive, InputPriceUSDPer1M: 0.5, Metadata: map[string]string{"retrieval_pricing_confirmed": "true"}})
 				store.AddProviderModel(ProviderModel{ProviderID: "rank-unit", UpstreamModel: "up", Modality: "rerank", InputPriceUSDPer1M: 0.2})

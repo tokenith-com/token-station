@@ -54,3 +54,9 @@ export function readStatementQuery(body: unknown): StatementQuery {
   if (value.display_currency === "USD" && value.display_exchange_rate !== "1") throw new Error("USD statement conversion requires rate one");
   return value as StatementQuery;
 }
+
+export function installStatementCustomers(api: import("../network").MockAPI, names = ["UI Review Customer", "Synthetic Other Customer"]) {
+  api.respond("GET", "/api/admin/resources/teams", {
+    data: names.map((name, index) => ({ id: `team-billing-${index}`, name, status: "active" })),
+  });
+}

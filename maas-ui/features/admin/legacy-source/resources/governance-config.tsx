@@ -344,15 +344,14 @@ export function reportExportActions(): ToolbarAction[] {
   }));
 }
 
-export async function downloadReport(ctx: ApiContext, dataset: string) {
-  const period = reportPeriodPrompt(dataset);
+export async function downloadReport(ctx: ApiContext, dataset: string, period = reportPeriodPrompt(dataset)) {
   if (period === null) return null;
   const resp = await adminFetch(ctx, reportExportPath(dataset, period));
   if (!resp.ok) throw new Error(`export ${dataset} ${resp.status}`);
   const blob = await resp.blob();
   const fileName = reportFilename(dataset, period);
   downloadBlob(blob, fileName);
-  return { fileName, period };
+  return { fileName, period, blob };
 }
 
 export function reportPeriodPrompt(dataset: string) {

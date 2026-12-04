@@ -1,12 +1,14 @@
 "use client";
+import { ActionBar, RequiredMark, Alert, DataTableFrame, EmptyState, EmptyTableRow, FilterBar, FormSection, Textarea, Button, RefreshButton, Input, InputShell, Select, UnstyledButton, ModalFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
 
-import { AlertCircle, ChevronDown, ChevronRight, FlaskConical, Info, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, FlaskConical, Info, Pencil, Plus, Search, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ApiContext, type AppData } from "../core/types";
 import { formatTime } from "../domain/formatting";
 import { countWithUnit, guardrailDetectionItemName, millisecondsText, tx } from "../i18n/runtime";
 import { adminFetch, isAuthExpiredError, readAdminError } from "../resources/payloads";
+import { PaginationControls, usePagination } from "../shared/pagination";
 import { ConfirmDialog, StatusPill } from "../shared/ui";
 
 type GuardrailDetectorType = "pattern" | "sensitive_data" | "model";
@@ -82,20 +84,16 @@ const sensitiveDataTestSample = `姓名：王浩宇
 出生日期：1992 年 05 月 16 日
 户籍地址：上海市黄浦区人民路 89 号`;
 
-export function SecurityPolicyTabs({ active, onChange }: { active: "access" | "content"; onChange: (value: "access" | "content") => void }) {
+export function SecurityPolicySelect({ active, onChange }: { active: "access" | "content"; onChange: (value: "access" | "content") => void }) {
   return (
-    <div className="security-policy-tabs settings-tabs" role="tablist" aria-label={tx("安全策略分类")}>
-      <button aria-selected={active === "access"} className={active === "access" ? "settings-tab active" : "settings-tab"} onClick={() => onChange("access")} role="tab" type="button">
-        {tx("访问安全")}
-      </button>
-      <button aria-selected={active === "content"} className={active === "content" ? "settings-tab active" : "settings-tab"} onClick={() => onChange("content")} role="tab" type="button">
-        {tx("内容安全")}
-      </button>
-    </div>
+    <Select aria-label={tx("安全策略分类")} value={active} onChange={event => onChange(event.target.value as "access" | "content")}>
+      <option value="access">{tx("访问安全")}</option>
+      <option value="content">{tx("内容安全")}</option>
+    </Select>
   );
 }
 
-export function ContentSecurityPolicies({ api, data }: { api: ApiContext; data: AppData }) {
+export function ContentSecurityPolicies({ api, data, toolbarFilters }: { api: ApiContext; data: AppData; toolbarFilters: React.ReactNode }) {
   const ui = useCustomerTerminology();
   const [policies, setPolicies] = useState<GuardrailPolicy[]>([]);
   const [query, setQuery] = useState("");
@@ -111,6 +109,9 @@ export function ContentSecurityPolicies({ api, data }: { api: ApiContext; data: 
     if (!normalized) return policies;
     return policies.filter((policy) => `${policy.name} ${policy.description ?? ""} ${policy.status}`.toLowerCase().includes(normalized));
   }, [policies, query]);
+
+  const pagination = usePagination(filteredPolicies.length, query);
+  const visiblePolicies = filteredPolicies.slice(pagination.startIndex, pagination.endIndex);
 
   async function loadPolicies() {
     setLoading(true);
@@ -176,65 +177,62 @@ export function ContentSecurityPolicies({ api, data }: { api: ApiContext; data: 
   }
 
   return (
-    <section className="section content-security-section">
-      <div className="section-header">
-        <h2>{tx("内容安全策略")}</h2>
-      </div>
+    <section className="section section-list content-security-section">
       <div className="section-body">
-        <div className="content-security-tip" role="note">
-          <Info aria-hidden="true" size={17} />
-          <div>
-            <strong>{tx("内容安全如何工作")}</strong>
-            <span>{tx("检查发给模型的请求和返回应用的响应。当前版本仅支持请求发送前；多条策略累积，保存后立即生效。")}</span>
-          </div>
+        {error ? <Alert><AlertCircle size={16} /><span>{error}</span><UnstyledButton aria-label={tx("关闭")} className="icon-button subtle" onClick={() => setError("")} type="button"><X size={14} /></UnstyledButton></Alert> : null}
+        {notice ? <Alert variant="success"><ShieldCheck size={16} /><span>{notice}</span><UnstyledButton aria-label={tx("关闭")} className="icon-button subtle" onClick={() => setNotice("")} type="button"><X size={14} /></UnstyledButton></Alert> : null}
+
+        <div className="list-card">
+          <FilterBar className="list-card-toolbar">
+            {toolbarFilters}
+            <InputShell>
+              <Search size={16} aria-hidden="true" />
+              <Input aria-label={tx("搜索策略名称或说明")} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索策略名称或说明")} type="search" value={query} />
+            </InputShell>
+            <ActionBar>
+              <span className="table-result-count">{countWithUnit(filteredPolicies.length, "条策略", "policy", "件のポリシー")}</span>
+              <RefreshButton onClick={() => void loadPolicies()} refreshing={loading} disabled={saving} />
+              <Button variant="primary" onClick={() => setDraft(newPolicyDraft())}><Plus size={17} />{tx("新增策略")}</Button>
+            </ActionBar>
+          </FilterBar>
+          <DataTableFrame label={tx("内容安全策略")} aria-busy={loading}
+            footer={<PaginationControls pagination={pagination} totalItems={filteredPolicies.length} alwaysVisible disabled={loading} />}>
+            <table className="guardrail-policy-table">
+              <thead>
+                <tr>
+                  <th scope="col">{tx("安全策略")}</th><th scope="col">{tx("检测项")}</th>
+                  <th scope="col">{tx("应用范围")}</th><th scope="col">{tx("检查位置")}</th>
+                  <th scope="col">{tx("更新时间")}</th><th scope="col">{tx("操作")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePolicies.length === 0 && (
+                  <EmptyTableRow columns={6}>
+                    <EmptyState icon={loading ? undefined : <ShieldCheck size={20} />}
+                      title={loading ? tx("正在读取内容安全策略...") : query ? tx("没有匹配的内容安全策略") : tx("还没有内容安全策略")}
+                      description={loading ? undefined : query ? tx("请调整搜索条件。") : ui("创建一条策略，添加检测项并选择应用项目。")} />
+                  </EmptyTableRow>
+                )}
+                {visiblePolicies.map((policy) => (
+                  <tr key={policy.id}>
+                    <td><UnstyledButton className="guardrail-policy-main" onClick={() => setDraft(editPolicyDraft(policy))}>
+                      <span><strong>{policy.name}</strong><small>{policy.description || tx("暂无说明")}</small></span>
+                      <StatusPill status={policy.status} />
+                    </UnstyledButton></td>
+                    <td>{countWithUnit(policy.detection_items.length, "项", "item", "件")}</td>
+                    <td>{scopeSummary(policy, data, ui)}</td>
+                    <td>{tx("请求发送前")}</td>
+                    <td>{formatTime(policy.updated_at ?? "")}</td>
+                    <td><span className="guardrail-row-actions">
+                      <UnstyledButton aria-label={tx("编辑策略")} className="icon-button subtle" onClick={() => setDraft(editPolicyDraft(policy))} title={tx("编辑策略")}><Pencil size={15} /></UnstyledButton>
+                      <Button variant="ghost" size="sm" aria-label={tx("删除策略")} className="text-button danger" onClick={() => setDeletePolicy(policy)} title={tx("删除策略")}>{tx("删除")}</Button>
+                    </span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTableFrame>
         </div>
-
-        {error ? <div className="guardrail-inline-message error"><AlertCircle size={16} /><span>{error}</span><button aria-label={tx("关闭")} className="icon-button subtle" onClick={() => setError("")} title={tx("关闭")} type="button"><X size={14} /></button></div> : null}
-        {notice ? <div className="guardrail-inline-message success"><ShieldCheck size={16} /><span>{notice}</span><button aria-label={tx("关闭")} className="icon-button subtle" onClick={() => setNotice("")} title={tx("关闭")} type="button"><X size={14} /></button></div> : null}
-
-        <div className="table-toolbar guardrail-toolbar">
-          <div className="search-box">
-            <Search size={16} />
-            <input onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索策略名称或说明")} type="search" value={query} />
-          </div>
-          <div className="table-toolbar-actions">
-            <span className="table-result-count">{countWithUnit(filteredPolicies.length, "条策略", "policy", "件のポリシー")}</span>
-            <button className="button" onClick={() => setDraft(newPolicyDraft())} type="button"><Plus size={17} />{tx("新增策略")}</button>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="guardrail-empty"><span>{tx("正在读取内容安全策略...")}</span></div>
-        ) : filteredPolicies.length === 0 ? (
-          <div className="guardrail-empty">
-            <ShieldCheck size={22} />
-            <strong>{query ? tx("没有匹配的内容安全策略") : tx("还没有内容安全策略")}</strong>
-            <span>{query ? tx("请调整搜索条件。") : ui("创建一条策略，添加检测项并选择应用项目。")}</span>
-            {!query ? <button className="secondary-button" onClick={() => setDraft(newPolicyDraft())} type="button"><Plus size={16} />{tx("新增策略")}</button> : null}
-          </div>
-        ) : (
-          <div className="guardrail-policy-list">
-            <div className="guardrail-policy-row guardrail-policy-head" aria-hidden="true">
-              <span>{tx("安全策略")}</span><span>{tx("检测项")}</span><span>{tx("应用范围")}</span><span>{tx("检查位置")}</span><span>{tx("更新时间")}</span><span />
-            </div>
-            {filteredPolicies.map((policy) => (
-              <div className="guardrail-policy-row" key={policy.id}>
-                <button className="guardrail-policy-main" onClick={() => setDraft(editPolicyDraft(policy))} type="button">
-                  <span><strong>{policy.name}</strong><small>{policy.description || tx("暂无说明")}</small></span>
-                  <StatusPill status={policy.status} />
-                </button>
-                <span>{countWithUnit(policy.detection_items.length, "项", "item", "件")}</span>
-                <span>{scopeSummary(policy, data, ui)}</span>
-                <span>{tx("请求发送前")}</span>
-                <span>{formatTime(policy.updated_at ?? "")}</span>
-                <span className="guardrail-row-actions">
-                  <button aria-label={tx("编辑策略")} className="icon-button subtle" onClick={() => setDraft(editPolicyDraft(policy))} title={tx("编辑策略")} type="button"><Pencil size={15} /></button>
-                  <button aria-label={tx("删除策略")} className="icon-button subtle danger" onClick={() => setDeletePolicy(policy)} title={tx("删除策略")} type="button"><Trash2 size={15} /></button>
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {draft ? <GuardrailPolicyEditor api={api} data={data} draft={draft} saving={saving} onChange={setDraft} onClose={() => !saving && setDraft(null)} onSave={() => void savePolicy()} /> : null}
@@ -296,24 +294,24 @@ function GuardrailPolicyEditor({ api, data, draft, saving, onChange, onClose, on
 
   return (
     <div className="guardrail-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside aria-labelledby="guardrail-editor-title" aria-modal="true" className={testOpen ? "guardrail-editor testing" : "guardrail-editor"} role="dialog">
-        <header className="guardrail-editor-header">
-          <div><p className="eyebrow">{tx(draft.id ? "编辑内容安全策略" : "新增内容安全策略")}</p><h2 id="guardrail-editor-title">{draft.id ? draft.name : tx("新增策略")}</h2><span>{tx("保存后立即应用，不需要发布或审批。")}</span></div>
-          <button aria-label={tx("关闭")} className="icon-button" disabled={saving} onClick={onClose} title={tx("关闭")} type="button"><X size={18} /></button>
+      <ModalFrame as="aside" aria-labelledby="guardrail-editor-title" className={testOpen ? "guardrail-editor modal-frame testing" : "guardrail-editor modal-frame"}>
+        <header className="guardrail-editor-header modal-fixed">
+          <div><h2 id="guardrail-editor-title">{draft.id ? draft.name : tx("新增策略")}</h2><span>{tx("保存后立即应用，不需要发布或审批。")}</span></div>
+          <Button variant="ghost" aria-label={tx("关闭")} disabled={saving} onClick={onClose} type="button" title={tx("关闭")}><X size={16} /></Button>
         </header>
-        <div className={testOpen ? "guardrail-editor-workspace testing" : "guardrail-editor-workspace"}>
+        <div className={testOpen ? "guardrail-editor-workspace modal-scroll-body testing" : "guardrail-editor-workspace modal-scroll-body"}>
         <div className="guardrail-editor-body">
           <section className="guardrail-editor-section">
             <div className="guardrail-editor-section-title"><h3>{tx("基本信息")}</h3></div>
             <div className="guardrail-field-grid">
-              <label className="field"><span>{tx("策略名称")}</span><input maxLength={120} onChange={(event) => onChange({ ...draft, name: event.target.value })} placeholder={tx("例如：研发数据保护")} required value={draft.name} /></label>
-              <label className="field"><span>{tx("状态")}</span><select onChange={(event) => onChange({ ...draft, status: event.target.value as GuardrailPolicyDraft["status"] })} value={draft.status}><option value="active">{tx("已启用")}</option><option value="disabled">{tx("已停用")}</option></select></label>
-              <label className="field guardrail-description-field"><span>{tx("说明")}</span><textarea onChange={(event) => onChange({ ...draft, description: event.target.value })} placeholder={tx("简要说明这条策略保护什么内容")} value={draft.description ?? ""} /></label>
+              <label className="field"><span>{tx("策略名称")}<RequiredMark /></span><Input size="md" maxLength={120} onChange={(event) => onChange({ ...draft, name: event.target.value })} placeholder={tx("例如：研发数据保护")} required value={draft.name} /></label>
+              <label className="field"><span>{tx("说明")}</span><Input size="md" onChange={(event) => onChange({ ...draft, description: event.target.value })} placeholder={tx("简要说明这条策略保护什么内容")} value={draft.description ?? ""} /></label>
+              <label className="field"><span>{tx("状态")}</span><Select onChange={(event) => onChange({ ...draft, status: event.target.value as GuardrailPolicyDraft["status"] })} value={draft.status}><option value="active">{tx("已启用")}</option><option value="disabled">{tx("已停用")}</option></Select></label>
             </div>
           </section>
 
           <section className="guardrail-editor-section">
-            <div className="guardrail-editor-section-title"><div><h3>{tx("检测项")}</h3><span>{tx("命中时执行每个检测项配置的动作；冲突时采用最严格动作。")}</span></div><button className="secondary-button" onClick={() => onChange({ ...draft, detection_items: [...draft.detection_items, newDetectionItem("sensitive_data")] })} type="button"><Plus size={15} />{tx("添加检测项")}</button></div>
+            <div className="guardrail-editor-section-title"><div><h3>{tx("检测项")}</h3><span>{tx("命中时执行每个检测项配置的动作；冲突时采用最严格动作。")}</span></div><Button variant="secondary" onClick={() => onChange({ ...draft, detection_items: [...draft.detection_items, newDetectionItem("sensitive_data")] })} type="button"><Plus size={15} />{tx("添加检测项")}</Button></div>
             <div className="guardrail-detector-list">
               {draft.detection_items.map((item, index) => (
                 <DetectionItemEditor item={item} itemNumber={index + 1} key={`${item.id ?? "new"}-${index}`} onChange={(nextItem) => updateItem(index, nextItem)} onRemove={() => onChange({ ...draft, detection_items: draft.detection_items.filter((_, itemIndex) => itemIndex !== index) })} />
@@ -324,8 +322,8 @@ function GuardrailPolicyEditor({ api, data, draft, saving, onChange, onClose, on
           <section className="guardrail-editor-section">
             <div className="guardrail-editor-section-title"><div><h3>{tx("应用范围")}</h3><span>{ui("API Key 自动继承所属项目的内容安全策略。")}</span></div></div>
             <div className="guardrail-scope-switch" role="radiogroup" aria-label={tx("应用范围")}>
-              <button aria-checked={allProjects} className={allProjects ? "active" : ""} onClick={() => onChange({ ...draft, bindings: [{ scope_type: "all_projects" }] })} role="radio" type="button">{ui("全部项目")}</button>
-              <button aria-checked={!allProjects} className={!allProjects ? "active" : ""} onClick={() => onChange({ ...draft, bindings: [] })} role="radio" type="button">{ui("指定项目")}</button>
+              <UnstyledButton aria-checked={allProjects} className={allProjects ? "active" : ""} onClick={() => onChange({ ...draft, bindings: [{ scope_type: "all_projects" }] })} role="radio" type="button">{ui("全部项目")}</UnstyledButton>
+              <UnstyledButton aria-checked={!allProjects} className={!allProjects ? "active" : ""} onClick={() => onChange({ ...draft, bindings: [] })} role="radio" type="button">{ui("指定项目")}</UnstyledButton>
             </div>
             {!allProjects ? (
               <div className="guardrail-project-list">
@@ -345,8 +343,8 @@ function GuardrailPolicyEditor({ api, data, draft, saving, onChange, onClose, on
         </div>
         {testOpen ? <GuardrailPolicyTestPanel error={testError} result={testResult} text={testText} testing={testing} onClose={() => setTestOpen(false)} onLoadSample={() => setTestText(sensitiveDataTestSample)} onRun={() => void runTest()} onTextChange={(value) => { setTestText(value); setTestResult(null); setTestError(""); }} /> : null}
         </div>
-        <footer className="guardrail-editor-footer"><span><ShieldCheck size={15} />{tx("当前检查位置：请求发送前")}</span><div><button aria-label={tx("测试当前配置")} className="secondary-button" disabled={saving || testing} onClick={() => setTestOpen((value) => !value)} title={tx("测试当前配置")} type="button"><FlaskConical size={15} />{tx("测试")}</button><button className="secondary-button" disabled={saving || testing} onClick={onClose} type="button">{tx("取消")}</button><button className="button" disabled={saving || testing} onClick={onSave} type="button">{saving ? tx("保存中...") : tx("保存并应用")}</button></div></footer>
-      </aside>
+        <footer className="guardrail-editor-footer modal-fixed"><span><ShieldCheck size={15} />{tx("当前检查位置：请求发送前")}</span><div><Button aria-label={tx("测试当前配置")} variant="secondary" disabled={saving || testing} onClick={() => setTestOpen((value) => !value)} title={tx("测试当前配置")} type="button"><FlaskConical size={15} />{tx("测试")}</Button><Button variant="secondary" disabled={saving || testing} onClick={onClose} type="button">{tx("取消")}</Button><Button variant="primary" disabled={saving || testing} onClick={onSave} type="button">{saving ? tx("保存中...") : tx("保存并应用")}</Button></div></footer>
+      </ModalFrame>
     </div>
   );
 }
@@ -355,12 +353,12 @@ function GuardrailPolicyTestPanel({ error, result, text, testing, onClose, onLoa
   const highlightedSegments = result ? testHighlightSegments(text, result.findings) : [];
   return (
     <aside aria-label={tx("测试当前配置")} className="guardrail-test-panel">
-      <header><div><h3>{tx("测试当前配置")}</h3><span>{tx("使用未保存配置，不记录测试内容。")}</span></div><button aria-label={tx("关闭测试")} className="icon-button subtle" onClick={onClose} title={tx("关闭测试")} type="button"><X size={16} /></button></header>
+      <header><div><h3>{tx("测试当前配置")}</h3><span>{tx("使用未保存配置，不记录测试内容。")}</span></div><UnstyledButton aria-label={tx("关闭测试")} className="icon-button subtle" onClick={onClose} title={tx("关闭测试")} type="button"><X size={16} /></UnstyledButton></header>
       <div className="guardrail-test-body">
-        <label className="field"><span>{tx("测试内容")}</span><textarea autoFocus onChange={(event) => onTextChange(event.target.value)} placeholder={tx("输入一段待检查的请求内容")} value={text} /></label>
-        <div className="guardrail-test-sample"><button className="secondary-button" onClick={onLoadSample} type="button"><FlaskConical size={14} />{tx("载入敏感数据样例")}</button><span>{tx("样例均为虚构数据，仅用于本地策略测试。")}</span></div>
-        <button className="button guardrail-test-run" disabled={testing || !text.trim()} onClick={onRun} type="button"><FlaskConical size={15} />{testing ? tx("测试中...") : tx("运行测试")}</button>
-        {error ? <div className="guardrail-test-error"><AlertCircle size={15} /><span>{error}</span></div> : null}
+        <label className="field"><span>{tx("测试内容")}</span><Textarea autoFocus onChange={(event) => onTextChange(event.target.value)} placeholder={tx("输入一段待检查的请求内容")} value={text} /></label>
+        <div className="guardrail-test-sample"><Button variant="secondary" onClick={onLoadSample} type="button"><FlaskConical size={14} />{tx("载入敏感数据样例")}</Button><span>{tx("样例均为虚构数据，仅用于本地策略测试。")}</span></div>
+        <Button variant="primary" size="md" className="button guardrail-test-run" disabled={testing || !text.trim()} onClick={onRun} type="button"><FlaskConical size={15} />{testing ? tx("测试中...") : tx("运行测试")}</Button>
+        {error ? <Alert><AlertCircle size={15} /><span>{error}</span></Alert> : null}
         {result ? (
           <div className="guardrail-test-result">
             <div className={`guardrail-test-decision ${result.action}`}><span>{tx("最终动作")}</span><strong>{tx(testActionLabel(result.action))}</strong><small>{millisecondsText(result.duration_ms)}{result.short_circuited ? ` · ${tx("已短路")}` : ""}{result.detection_degraded ? ` · ${tx("检测降级")}` : ""}</small></div>
@@ -383,14 +381,14 @@ function DetectionItemEditor({ item, itemNumber, onChange, onRemove }: { item: G
   return (
     <article className={open ? "guardrail-detector open" : "guardrail-detector"}>
       <header>
-        <button aria-expanded={open} className="guardrail-detector-toggle" onClick={() => setOpen((value) => !value)} type="button">{open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span><strong>{item.name || guardrailDetectionItemName(itemNumber)}</strong><small>{tx(detectorTypeLabel(item.detector_type))} · {tx(actionLabel(item.action))}</small></span></button>
-        <button aria-label={tx("移除检测项")} className="icon-button subtle danger" onClick={onRemove} title={tx("移除检测项")} type="button"><Trash2 size={15} /></button>
+        <UnstyledButton aria-expanded={open} className="guardrail-detector-toggle" onClick={() => setOpen((value) => !value)} type="button">{open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span><strong>{item.name || guardrailDetectionItemName(itemNumber)}</strong><small>{tx(detectorTypeLabel(item.detector_type))} · {tx(actionLabel(item.action))}</small></span></UnstyledButton>
+        <Button variant="ghost" size="sm" aria-label={tx("移除检测项")} className="text-button danger" onClick={onRemove} title={tx("移除检测项")} type="button">{tx("删除")}</Button>
       </header>
       {open ? (
         <div className="guardrail-detector-body">
-          <label className="field"><span>{tx("名称")}</span><input onChange={(event) => onChange({ ...item, name: event.target.value })} placeholder={tx("检测项名称")} value={item.name} /></label>
-          <label className="field"><span>{tx("检测类型")}</span><select onChange={(event) => onChange(newDetectionItem(event.target.value as GuardrailDetectorType))} value={item.detector_type}>{detectorTypes.map((type) => <option key={type} value={type}>{tx(detectorTypeLabel(type))}</option>)}</select><small>{tx(detectorTypeDescription(item.detector_type))}</small></label>
-          <label className="field"><span>{tx("命中动作")}</span><select onChange={(event) => onChange({ ...item, action: event.target.value as GuardrailAction })} value={item.action}>{supportedActions.map((action) => <option key={action} value={action}>{tx(actionLabel(action))}</option>)}</select></label>
+          <label className="field"><span>{tx("名称")}</span><Input size="md" onChange={(event) => onChange({ ...item, name: event.target.value })} placeholder={tx("检测项名称")} value={item.name} /></label>
+          <label className="field"><span>{tx("检测类型")}</span><Select onChange={(event) => onChange(newDetectionItem(event.target.value as GuardrailDetectorType))} value={item.detector_type}>{detectorTypes.map((type) => <option key={type} value={type}>{tx(detectorTypeLabel(type))}</option>)}</Select><small>{tx(detectorTypeDescription(item.detector_type))}</small></label>
+          <label className="field"><span>{tx("命中动作")}</span><Select onChange={(event) => onChange({ ...item, action: event.target.value as GuardrailAction })} value={item.action}>{supportedActions.map((action) => <option key={action} value={action}>{tx(actionLabel(action))}</option>)}</Select></label>
           {item.detector_type === "pattern" ? <PatternConfig item={item} onChange={onChange} /> : null}
           {item.detector_type === "sensitive_data" ? <SensitiveDataConfig item={item} onChange={onChange} /> : null}
           {item.detector_type === "model" ? <ModelConfig item={item} onChange={onChange} /> : null}
@@ -401,16 +399,16 @@ function DetectionItemEditor({ item, itemNumber, onChange, onRemove }: { item: G
 }
 
 function PatternConfig({ item, onChange }: { item: GuardrailDetectionItem; onChange: (item: GuardrailDetectionItem) => void }) {
-  return <><div className="guardrail-pattern-note guardrail-wide-field"><Info size={14} /><span>{tx("任意一个关键词或正则表达式匹配时，即视为命中。")}</span></div><label className="field guardrail-wide-field"><span>{tx("关键词（直接匹配）")}</span><textarea onChange={(event) => onChange({ ...item, config: { ...item.config, keywords: lines(event.target.value) } })} placeholder={tx("每行一项，例如：内部机密")} value={stringList(item.config.keywords).join("\n")} /><small>{tx("适合禁止词、内部代号和固定短语。")}</small></label><label className="field guardrail-wide-field"><span>{tx("正则表达式（高级）")}</span><textarea onChange={(event) => onChange({ ...item, config: { ...item.config, regex: lines(event.target.value) } })} placeholder={tx("每行一个表达式，例如：TH-[0-9]{6}")} value={stringList(item.config.regex).join("\n")} /><small>{tx("适合编号、格式规则或需要灵活匹配的内容。")}</small></label></>;
+  return <><div className="guardrail-pattern-note guardrail-wide-field"><Info size={14} /><span>{tx("任意一个关键词或正则表达式匹配时，即视为命中。")}</span></div><label className="field guardrail-wide-field"><span>{tx("关键词（直接匹配）")}</span><Textarea onChange={(event) => onChange({ ...item, config: { ...item.config, keywords: lines(event.target.value) } })} placeholder={tx("每行一项，例如：内部机密")} value={stringList(item.config.keywords).join("\n")} /><small>{tx("适合禁止词、内部代号和固定短语。")}</small></label><label className="field guardrail-wide-field"><span>{tx("正则表达式（高级）")}</span><Textarea onChange={(event) => onChange({ ...item, config: { ...item.config, regex: lines(event.target.value) } })} placeholder={tx("每行一个表达式，例如：TH-[0-9]{6}")} value={stringList(item.config.regex).join("\n")} /><small>{tx("适合编号、格式规则或需要灵活匹配的内容。")}</small></label></>;
 }
 
 function SensitiveDataConfig({ item, onChange }: { item: GuardrailDetectionItem; onChange: (item: GuardrailDetectionItem) => void }) {
   const selected = new Set(stringList(item.config.data_types));
-  return <fieldset className="guardrail-data-types guardrail-wide-field"><legend>{tx("敏感数据类型")}</legend>{dataTypes.map((type) => <label key={type}><input checked={selected.has(type)} onChange={(event) => { const next = new Set(selected); if (event.target.checked) next.add(type); else next.delete(type); onChange({ ...item, config: { data_types: Array.from(next) } }); }} type="checkbox" /><span><strong>{tx(dataTypeLabel(type))}</strong><small>{tx("样例")}：{sensitiveDataExamples[type]}</small></span></label>)}</fieldset>;
+  return <FormSection className="guardrail-data-types guardrail-wide-field" heading={tx("敏感数据类型")}>{dataTypes.map((type) => <label key={type}><input checked={selected.has(type)} onChange={(event) => { const next = new Set(selected); if (event.target.checked) next.add(type); else next.delete(type); onChange({ ...item, config: { data_types: Array.from(next) } }); }} type="checkbox" /><span><strong>{tx(dataTypeLabel(type))}</strong><small>{tx("样例")}：{sensitiveDataExamples[type]}</small></span></label>)}</FormSection>;
 }
 
 function ModelConfig({ item, onChange }: { item: GuardrailDetectionItem; onChange: (item: GuardrailDetectionItem) => void }) {
-  return <><div className="guardrail-model-note guardrail-wide-field"><Info size={14} /><span>{tx("使用独立配置的 Qwen3Guard 服务；未配置或不可用时执行下方策略。")}</span></div><label className="field"><span>{tx("阻断范围")}</span><select onChange={(event) => onChange({ ...item, config: { ...item.config, block_on: event.target.value } })} value={String(item.config.block_on ?? "unsafe")}><option value="unsafe">{tx("不安全")}</option><option value="controversial_or_unsafe">{tx("有争议或不安全")}</option></select></label><label className="field"><span>{tx("模型不可用时")}</span><select onChange={(event) => onChange({ ...item, config: { ...item.config, on_unavailable: event.target.value } })} value={String(item.config.on_unavailable ?? "allow_and_audit")}><option value="allow_and_audit">{tx("放行并记录")}</option><option value="block">{tx("阻断请求")}</option></select></label></>;
+  return <><div className="guardrail-model-note guardrail-wide-field"><Info size={14} /><span>{tx("使用独立配置的 Qwen3Guard 服务；未配置或不可用时执行下方策略。")}</span></div><label className="field"><span>{tx("阻断范围")}</span><Select onChange={(event) => onChange({ ...item, config: { ...item.config, block_on: event.target.value } })} value={String(item.config.block_on ?? "unsafe")}><option value="unsafe">{tx("不安全")}</option><option value="controversial_or_unsafe">{tx("有争议或不安全")}</option></Select></label><label className="field"><span>{tx("模型不可用时")}</span><Select onChange={(event) => onChange({ ...item, config: { ...item.config, on_unavailable: event.target.value } })} value={String(item.config.on_unavailable ?? "allow_and_audit")}><option value="allow_and_audit">{tx("放行并记录")}</option><option value="block">{tx("阻断请求")}</option></Select></label></>;
 }
 
 function newPolicyDraft(): GuardrailPolicyDraft {

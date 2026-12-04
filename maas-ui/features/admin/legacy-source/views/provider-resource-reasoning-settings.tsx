@@ -1,3 +1,4 @@
+import { Alert, Button, UnstyledButton } from "@/components/ui";
 import { useEffect, useMemo, useState } from "react";
 import type { AdapterDescriptor, ApiContext, PluginDescriptor, Provider, ProviderResource } from "../core/types";
 import { providerReasoningFieldConfigs, providerReasoningOverrideFormValues, providerTypeSupportsReasoningConfig } from "../domain/provider-reasoning";
@@ -118,12 +119,12 @@ export function ProviderResourceReasoningSettings({
               {showReasoning ? <div className="provider-reasoning-scope">
                 <span>{tx("配置来源")}</span>
                 <div className="boolean-toggle" role="radiogroup" aria-label={tx("配置来源")}>
-                  <button aria-checked={!overridden} className={!overridden ? "active" : ""} onClick={() => update(resource.id, "_reasoning_override", "false")} role="radio" type="button">
+                  <UnstyledButton aria-checked={!overridden} className={!overridden ? "active" : ""} onClick={() => update(resource.id, "_reasoning_override", "false")} role="radio" type="button">
                     {tx("继承 Provider")}
-                  </button>
-                  <button aria-checked={overridden} className={overridden ? "active" : ""} onClick={() => update(resource.id, "_reasoning_override", "true")} role="radio" type="button">
+                  </UnstyledButton>
+                  <UnstyledButton aria-checked={overridden} className={overridden ? "active" : ""} onClick={() => update(resource.id, "_reasoning_override", "true")} role="radio" type="button">
                     {tx("自定义覆盖")}
-                  </button>
+                  </UnstyledButton>
                 </div>
                 <small>{tx(overridden ? "保存后，该资源使用下面的完整规则覆盖 Provider 默认规则。" : "当前使用 Provider 默认规则；保存后会清除已有资源级覆盖。")}</small>
               </div> : null}
@@ -148,12 +149,12 @@ export function ProviderResourceReasoningSettings({
                 validationErrors={resource.header_validation_errors}
                 value={values.custom_headers ?? "[]"}
               />
-              {errors[resource.id] ? <p className="provider-quota-error">{errors[resource.id]}</p> : null}
+              {errors[resource.id] ? <Alert compact>{errors[resource.id]}</Alert> : null}
               {savedID === resource.id ? <p className="provider-credential-note">{tx("Provider Resource 高级设置已保存。")}</p> : null}
               <div className="provider-form-actions">
-                <button className="secondary-button" disabled={busyID === resource.id} onClick={() => void save(resource)} type="button">
+                <Button variant="secondary" disabled={busyID === resource.id} onClick={() => void save(resource)} type="button">
                   {tx(busyID === resource.id ? "保存中" : "保存资源设置")}
-                </button>
+                </Button>
               </div>
             </details>
           );

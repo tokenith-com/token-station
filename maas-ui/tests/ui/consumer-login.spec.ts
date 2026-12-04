@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { inspectControlStyles } from "./control-styles";
 import { capture, expect, test } from "./harness";
 import type { MockAPI } from "./network";
 
@@ -67,6 +68,15 @@ test("consumer-login unified branding and password visibility", async ({ page },
   await page.getByRole("button", { name: "隐藏密码", exact: true }).click();
   await expect(secret).toHaveAttribute("type", "password");
   await secret.fill("");
+  for (const field of [page.getByLabel("账号", { exact: true }), secret]) {
+    const textClearsIcon = await field.evaluate(input => {
+      const icon = input.closest('[data-ui="input-shell"]')?.querySelector(".tc-login-input-icon");
+      const textStart = input.getBoundingClientRect().left + parseFloat(getComputedStyle(input).paddingLeft);
+      return Boolean(icon && textStart > icon.getBoundingClientRect().right);
+    });
+    expect(textClearsIcon).toBe(true);
+  }
+  expect(await inspectControlStyles(page.locator(".tc-login-form"))).toEqual([]);
   await capture(page, info, page.locator(".tc-login"), "consumer-login-desktop", "统一登录：居中品牌与账号表单", "viewport");
 });
 
@@ -95,18 +105,87 @@ test("consumer-login registration preserves branding and returns to login", asyn
     captcha_id: "ui-consumer-captcha", image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", expires_in_secs: 300,
   });
   await openLogin(page);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const overview = page.locator(".tc-login-preview-overview");
+  await expect(overview).toBeVisible();
+  const overviewTop = () => overview.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+  const loginTop = await overviewTop();
   await page.getByRole("button", { name: "邮箱注册", exact: true }).click();
   await expect(page.getByRole("heading", { name: "注册账号", exact: true })).toBeVisible();
   await expectBrand(page);
   await expect(page.getByRole("textbox", { name: "邮箱", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "验证码", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "发送激活邮件", exact: true })).toBeVisible();
+  expect(Math.abs(await overviewTop() - loginTop)).toBeLessThanOrEqual(1);
+  for (const name of ["《用户服务协议》", "《支付协议》"]) {
+    const link = page.getByRole("button", { name, exact: true });
+    await link.click();
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog).toBeInViewport();
+    await dialog.getByRole("button", { name: "我已阅读", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(link).toBeFocused();
+  }
   await capture(page, info, page.locator(".tc-login"), "consumer-login-registration", "邮箱注册：保留品牌并可返回登录", "viewport");
   await page.getByRole("button", { name: "已有账号？返回登录", exact: true }).click();
   await expect(page.getByRole("heading", { name: "欢迎回来", exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "记住账号" })).not.toBeChecked();
+  expect(Math.abs(await overviewTop() - loginTop)).toBeLessThanOrEqual(1);
   expect(api.calls.filter(call => call.path === "/api/admin/auth/register/captcha")).toHaveLength(1);
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const compactDesktopTop = await overviewTop();
+  await page.getByRole("button", { name: "邮箱注册", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "注册账号", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "验证码", exact: true })).toBeVisible();
+  expect(Math.abs(await overviewTop() - compactDesktopTop)).toBeLessThanOrEqual(1);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`registration captcha aligns with its input and refreshes in ${theme} theme`, async ({ context, page, api }, info) => {
+    const captchaPath = "/api/admin/auth/register/captcha";
+    const captchaImage = (code: string) => "data:image/svg+xml," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="42" viewBox="0 0 144 42"><rect width="144" height="42" fill="#e0f2fe"/><text x="72" y="29" text-anchor="middle" fill="#0c4a6e" font-family="monospace" font-size="25">${code}</text></svg>`,
+    );
+    const images = [captchaImage("K7M4TA"), captchaImage("P6X9NB")];
+    let challenge = 0;
+    api.define("GET", captchaPath, () => ({
+      json: { captcha_id: `fixture-captcha-${challenge}`, image: images[challenge++], expires_in_secs: 300 },
+    }));
+    await context.addInitScript(value => localStorage.setItem("tokenhub.theme", value), theme);
+    await openLogin(page);
+    const intro = page.locator(".tc-login-preview-intro");
+    await page.evaluate(() => document.fonts.ready);
+    const heroTop = () => intro.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+    const loginHeroTop = await heroTop();
+    await page.getByRole("button", { name: "邮箱注册", exact: true }).click();
+    expect(await heroTop()).toBe(loginHeroTop);
+    const row = page.locator(".consumer-captcha-row");
+    const input = row.getByRole("textbox", { name: "验证码", exact: true });
+    const refresh = row.getByRole("button", { name: "刷新验证码", exact: true });
+    const image = refresh.getByRole("img", { name: "验证码", exact: true });
+    await expect(image).toHaveAttribute("src", images[0]);
+    await expect(image).toHaveCSS("object-fit", "contain");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const [field, control] = await Promise.all([input.boundingBox(), refresh.boundingBox()]);
+      expect(field!.height).toBe(32);
+      expect(control!.height).toBe(32);
+      expect(Math.abs(field!.y - control!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(field!.y + field!.height - control!.y - control!.height)).toBeLessThanOrEqual(1);
+      expect(control!.x - field!.x - field!.width).toBeGreaterThanOrEqual(7);
+      await expect(refresh).toHaveCSS("border-radius", await input.evaluate(element => getComputedStyle(element).borderRadius));
+      await expect(refresh).toHaveCSS("border-top-color", await input.evaluate(element => getComputedStyle(element).borderTopColor));
+      await capture(page, info, page.locator(".consumer-registration"), `registration-captcha-${theme}-${width}`, "注册验证码与输入框对齐", "viewport");
+    }
+    await input.fill("K7M4TA");
+    await refresh.click();
+    await expect(image).toHaveAttribute("src", images[1]);
+    await expect(input).toHaveValue("");
+    expect(api.calls.filter(call => call.path === captchaPath)).toHaveLength(2);
+  });
+}
 
 test("consumer-login rejected credentials keep the branded login visible", async ({ page, api }, info) => {
   rejectLogin(api);

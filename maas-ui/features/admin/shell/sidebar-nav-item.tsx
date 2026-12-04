@@ -1,10 +1,13 @@
+import { FloatingPanel, UnstyledButton } from "@/components/ui";
+import type { ViewKey } from "../core/types";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function SidebarNavItem({ active, collapsed, label, onSelect, children }: {
+export function SidebarNavItem({ active, collapsed, label, view, onSelect, children }: {
   active: boolean;
   collapsed: boolean;
   label: string;
+  view: ViewKey;
   onSelect: () => void;
   children: ReactNode;
 }) {
@@ -45,8 +48,10 @@ export function SidebarNavItem({ active, collapsed, label, onSelect, children }:
 
   return (
     <>
-      <button
+      <UnstyledButton
         aria-label={label}
+        aria-current={active ? "page" : undefined}
+        data-console-view={view}
         aria-describedby={collapsed && position ? tooltipID : undefined}
         className={active ? "nav-item active" : "nav-item"}
         onPointerEnter={event => { if (event.pointerType !== "touch") showTooltip(event.currentTarget); }}
@@ -67,9 +72,9 @@ export function SidebarNavItem({ active, collapsed, label, onSelect, children }:
         type="button">
         {children}
         <span>{label}</span>
-      </button>
+      </UnstyledButton>
       {collapsed && position ? createPortal(
-        <div className="sidebar-nav-tooltip" id={tooltipID} role="tooltip" style={position}>{label}</div>,
+        <FloatingPanel className="sidebar-nav-tooltip" id={tooltipID} role="tooltip" position={position}>{label}</FloatingPanel>,
         document.body,
       ) : null}
     </>

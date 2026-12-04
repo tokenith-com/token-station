@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { ShieldCheck } from "lucide-react";
 import {
   pluginPermissionDiffDisplay,
@@ -32,8 +33,8 @@ export function PluginPermissionDiffPreview({
   return (
     <div className="plugin-permission-diff-preview" data-plugin-permission-diff-preview>
       {showAction ? (
-        <button
-          className="secondary-button compact-button"
+        <Button
+          variant="secondary" size="sm"
           disabled={disabled || draft.busy}
           onClick={onPreview}
           title={tx("预览权限")}
@@ -41,9 +42,9 @@ export function PluginPermissionDiffPreview({
         >
           <ShieldCheck size={13} />
           <span>{tx(draft.busy ? "预览中" : "预览权限")}</span>
-        </button>
+        </Button>
       ) : null}
-      {draft.error ? <span className="provider-quota-error">{draft.error}</span> : null}
+      {draft.error ? <Alert compact>{draft.error}</Alert> : null}
       {state ? <PermissionDiffResult state={state} /> : null}
     </div>
   );

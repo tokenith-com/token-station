@@ -32,22 +32,22 @@ describe("quick access model capabilities", () => {
   it("selects a visible type and resets tool mode when switching models", () => {
     const { props } = setup();
     render(<QuickAccessView {...props} />);
-    const filters = screen.getByRole("group", { name: "模型能力筛选" });
-    fireEvent.click(within(filters).getByRole("button", { name: "对话" }));
+    const filters = screen.getByRole("combobox", { name: "模型能力筛选" });
+    fireEvent.change(filters, { target: { value: "chat" } });
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
-    fireEvent.click(screen.getByRole("tab", { name: "AI 工具接入" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "使用方式" }), { target: { value: "tools" } });
     expect(screen.getByText(/export OPENAI_API_KEY/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /选择模型/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: "模型能力筛选" })).getByRole("button", { name: "向量" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "模型能力筛选" }), { target: { value: "embedding" } });
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
-    expect(screen.queryByRole("tab", { name: "AI 工具接入" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("combobox", { name: "使用方式" })).queryByRole("option", { name: "AI 工具接入" })).not.toBeInTheDocument();
     expect(document.querySelector("pre")?.textContent).toContain("/v1/embeddings");
   });
   it("prevents confirmation of a hidden search result", () => {
     const { props } = setup(); render(<QuickAccessView {...props} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索模型" }), { target: { value: "no-match" } });
     expect(screen.getByRole("button", { name: "选择此模型并继续" })).toBeDisabled();
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(within(screen.getByRole("listbox", { name: "可用模型" })).queryAllByRole("option")).toHaveLength(0);
   });
   it("invalidates a confirmed model when operations disappear", () => {
     const { props, data } = setup(); const view = render(<QuickAccessView {...props} />);

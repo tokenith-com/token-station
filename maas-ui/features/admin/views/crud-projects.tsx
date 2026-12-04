@@ -1,5 +1,6 @@
+import { ActionBar, DataTableFrame, EmptyTableRow, FilterBar, Button, RefreshButton, FloatingPanel, Input, InputShell, Select, UnstyledButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { Plus, RefreshCw, Search, Trash2, UserRoundCheck, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, RefreshCw, Search, UserRoundCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appRole } from "../core/navigation";
@@ -11,12 +12,12 @@ import { providerLatencyLabel, providerPerformanceExplanation, providerQualitySc
 import { isProviderAccountResource } from "../domain/provider-resource-types";
 import { enumValueLabel, providerTypeLabelFromData, reportDatasetLabel, roleLabel } from "../domain/labels";
 import { countWithLabel, countWithUnit, languageLocale, tx } from "../i18n/runtime";
-import { reportExportDefinitions } from "../resources/governance-config";
+import { currentBillingPeriod, downloadBlob, reportExportDefinitions } from "../resources/governance-config";
 import { providerPluginActionForResourceCapability, runProviderResourcePluginAction } from "../resources/provider-model-config";
 import { DataSection, SimpleTable, StatusPill } from "../shared/ui";
 import { APIKeyEmptyState } from "./api-key-empty-state";
-import { ModelCategoryTabs, NotificationChannelTabs } from "./model-catalog";
-import { ModelGovernanceEmptyState } from "./model-governance-empty-state";
+import { ModelCategorySelect, NotificationChannelSelect } from "./model-catalog";
+import { ModelGovernanceEmptyState, ModelGovernanceFlow } from "./model-governance-empty-state";
 import { providerAccountQuotaIsLimited, providerAccountQuotaPrimaryWindow, providerAccountQuotaRemainingPercent } from "./provider-account-ui";
 import { ProviderManagementTable } from "./provider-management-table";
 import { latencyDisplay, requestLogFailed } from "./overview";
@@ -37,6 +38,7 @@ export function CrudView<T>({
   categoryFilter,
   onCategoryFilter,
   onQuery,
+  onReload,
   onCreate,
   onEdit,
   onDelete,
@@ -58,6 +60,7 @@ export function CrudView<T>({
   categoryFilter: string;
   onCategoryFilter: (value: string) => void;
   onQuery: (value: string) => void;
+  onReload?: () => void;
   onCreate: () => void;
   onEdit: (item: T) => void;
   onDelete: (item: T) => void;
@@ -68,6 +71,9 @@ export function CrudView<T>({
 }) {
   const ui = useCustomerTerminology();
   const [selectedTeamID, setSelectedTeamID] = useState("");
+  const [providerView, setProviderView] = useState<"manage" | "monitoring">("manage");
+  const [providerGuideOpen, setProviderGuideOpen] = useState(true);
+  const [providerStatusFilter, setProviderStatusFilter] = useState<"all" | "active" | "disabled">("all");
   const isTeamView = config.view === "teams";
   const isProjectView = config.view === "projects";
   const isPersonalKeyView = config.view === "api-keys" && Boolean(user && appRole(user.role) === "user");
@@ -88,86 +94,119 @@ export function CrudView<T>({
 
   const detailPanelOpen = isTeamView && selectedTeam;
 
-  if (config.view === "api-keys" && data.keys.length === 0 && !loading && !query.trim()) {
-    return (
-      <DataSection title={config.eyebrow}>
-        <APIKeyEmptyState onCreate={onCreate} />
-      </DataSection>
-    );
-  }
-
-  if (config.view === "providers" && data.providers.length === 0 && !loading && !query.trim()) {
-    return (
-      <DataSection title={config.eyebrow}>
-        <ModelGovernanceEmptyState
-          stage="providers"
-          title="还没有供应商"
-          description="先添加供应商并引入模型，再到模型页面配置对外调用。"
-          actionLabel={config.createLabel ?? "添加供应商"}
-          onAction={onCreate}
-        />
-      </DataSection>
-    );
-  }
-
+  const visibleProviders = config.view === "providers" && providerStatusFilter !== "all"
+    ? (items as Provider[]).filter((provider) => provider.status === providerStatusFilter)
+    : (items as Provider[]);
+  const showOnboarding = !loading && !query.trim();
+  const keyEmpty = showOnboarding && config.view === "api-keys" && data.keys.length === 0;
+  const providerEmpty = showOnboarding && config.view === "providers" && visibleProviders.length === 0;
+  const tableFooter = <PaginationControls pagination={pagination} totalItems={totalItems} alwaysVisible />;
   return (
-    <DataSection title={config.eyebrow}>
+    <DataSection list label={config.view === "notification-channels" ? config.eyebrow : undefined}>
       {config.view === "api-keys" && !isPersonalKeyView ? <APIKeyFlowHint data={data} /> : null}
       {config.view === "routes" ? <RouteStrategyHint data={data} /> : null}
       {isProjectView ? <ProjectTeamFlowHint /> : null}
-      {config.view === "providers" || config.view === "models" ? (
-        <ModelCategoryTabs
-          data={data}
-          view={config.view}
-          active={categoryFilter}
-          onChange={onCategoryFilter}
-        />
+      {config.view === "providers" ? (
+        <section className="provider-onboarding-guide-card" aria-label={tx("接入指引")}>
+          <div className="provider-onboarding-guide-head">
+            <strong>{tx("接入指引")}</strong>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              aria-expanded={providerGuideOpen}
+              onClick={() => setProviderGuideOpen((open) => !open)}
+            >
+              {providerGuideOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+              <span>{tx(providerGuideOpen ? "收起" : "展开")}</span>
+            </Button>
+          </div>
+          {providerGuideOpen ? <ModelGovernanceFlow currentStage="providers" /> : null}
+        </section>
       ) : null}
-      {config.view === "notification-channels" ? (
-        <NotificationChannelTabs
-          data={data}
-          active={categoryFilter}
-          onChange={onCategoryFilter}
-        />
-      ) : null}
-      <div className="table-toolbar">
-        <div className="search-box">
-          <Search size={16} />
-          <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder={tx("搜索名称、ID、状态")} />
-        </div>
-        <div className="table-toolbar-actions">
-          <span className="table-result-count">{resultCountLabel(totalItems, query)}</span>
-          {config.create ? (
-            <button className="button" disabled={loading} onClick={onCreate} type="button">
-              <Plus size={17} />
-              {isPersonalKeyView
-                ? tx("创建 Key")
-                : config.view === "notification-channels"
-                  ? `${tx("配置")} ${notificationChannelLabel(categoryFilter)}`
-                  : ui(config.createLabel ?? "新增")}
-            </button>
-          ) : null}
-          {(config.toolbarActions ?? []).map((action) => (
-            <button className="secondary-button" key={action.label} onClick={() => onToolbarAction(action)} title={ui(action.title ?? action.label)} type="button">
-              {ui(action.label)}
-            </button>
-          ))}
-        </div>
-      </div>
       <div className={detailPanelOpen ? "resource-detail-layout with-panel" : "resource-detail-layout"}>
-        <div className="resource-table-pane">
+        <div className="resource-table-pane list-card">
+          <FilterBar className="list-card-toolbar">
+            {config.view === "providers" && (
+              <Select aria-label={tx("供应商管理")} value={providerView} onChange={event => setProviderView(event.target.value as "manage" | "monitoring")}>
+                <option value="manage">{tx("供应商列表")}</option>
+                <option value="monitoring">{tx("可用性监控")}</option>
+              </Select>
+            )}
+            {config.view === "providers" || config.view === "models" ? (
+              <ModelCategorySelect
+                data={data}
+                view={config.view}
+                active={categoryFilter}
+                onChange={onCategoryFilter}
+              />
+            ) : null}
+            {config.view === "notification-channels" ? (
+              <NotificationChannelSelect
+                data={data}
+                active={categoryFilter}
+                onChange={onCategoryFilter}
+              />
+            ) : null}
+            <InputShell>
+              <Search size={16} aria-hidden="true" />
+              <Input aria-label={tx("搜索名称、ID、状态")} size="md" type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={tx("搜索名称、ID、状态")} />
+            </InputShell>
+            {config.view === "providers" ? (
+              <Select
+                size="md"
+                aria-label={tx("全部状态")}
+                value={providerStatusFilter}
+                onChange={(event) => setProviderStatusFilter(event.target.value as "all" | "active" | "disabled")}
+              >
+                <option value="all">{tx("全部状态")}</option>
+                <option value="active">{tx("已启用")}</option>
+                <option value="disabled">{tx("已停用")}</option>
+              </Select>
+            ) : null}
+            <ActionBar>
+              <span className="table-result-count">{resultCountLabel(totalItems, query)}</span>
+              {config.create ? (
+                <Button variant="primary" disabled={loading} onClick={onCreate} type="button">
+                  <Plus size={17} />
+                  {isPersonalKeyView
+                    ? tx("创建 Key")
+                    : config.view === "notification-channels"
+                      ? `${tx("配置")} ${notificationChannelLabel(categoryFilter)}`
+                      : ui(config.createLabel ?? "新增")}
+                </Button>
+              ) : null}
+              {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+              {(config.toolbarActions ?? []).map((action) => (
+                <Button variant="secondary" key={action.label} onClick={() => onToolbarAction(action)} title={ui(action.title ?? action.label)} type="button">
+                  {ui(action.label)}
+                </Button>
+              ))}
+            </ActionBar>
+          </FilterBar>
           {config.view === "providers" ? (
             <ProviderChannelTable
+              view={providerView}
               api={api}
               config={config as unknown as ResourceConfig<Provider>}
               currentUser={currentUser}
               data={data}
               loading={loading}
-              providers={items as Provider[]}
+              providers={visibleProviders}
+              footer={tableFooter}
               query={query}
+              empty={providerEmpty ? (
+                <ModelGovernanceEmptyState
+                  stage="providers"
+                  title="还没有供应商"
+                  description="先添加供应商并引入模型，再到模型目录配置对外调用"
+                  actionLabel={config.create ? (config.createLabel ?? "添加供应商") : undefined}
+                  onAction={config.create ? onCreate : undefined}
+                  showFlow={false}
+                />
+              ) : undefined}
               summaryProviders={monitorItems as Provider[]}
               onAction={(action, provider) => onAction(action as unknown as ResourceAction<T>, provider as T)}
-              onCreate={config.create ? onCreate : undefined}
               onDelete={(provider) => onDelete(provider as T)}
               onEdit={(provider) => onEdit(provider as T)}
             />
@@ -177,10 +216,11 @@ export function CrudView<T>({
               data={data}
               apiBaseURL={api?.baseURL}
               items={items}
+              footer={tableFooter}
+              empty={keyEmpty ? <APIKeyEmptyState /> : undefined}
               loading={loading}
               query={query}
               currentUser={currentUser}
-              onCreate={config.create ? onCreate : undefined}
               onEdit={onEdit}
               onDelete={onDelete}
               onAction={onAction}
@@ -195,7 +235,6 @@ export function CrudView<T>({
               selectedRowID={isTeamView ? selectedTeam?.id : undefined}
             />
           )}
-          <PaginationControls pagination={pagination} totalItems={totalItems} />
         </div>
         {isTeamView && selectedTeam ? (
           <TeamMembersPanel data={data} team={selectedTeam} onClose={() => setSelectedTeamID("")} />
@@ -266,10 +305,12 @@ export function ProviderChannelTable({
   data,
   loading,
   providers,
+  footer,
   query,
+  empty,
   summaryProviders,
+  view = "manage",
   onAction,
-  onCreate,
   onDelete,
   onEdit,
 }: {
@@ -279,15 +320,16 @@ export function ProviderChannelTable({
   data: AppData;
   loading: boolean;
   providers: Provider[];
+  footer?: React.ReactNode;
   query: string;
+  empty?: React.ReactNode;
   summaryProviders: Provider[];
+  view?: "manage" | "monitoring";
   onAction: (action: ResourceAction<Provider>, provider: Provider) => void;
-  onCreate?: () => void;
   onDelete: (provider: Provider) => void;
   onEdit: (provider: Provider) => void;
 }) {
   const ui = useCustomerTerminology();
-  const [view, setView] = useState<"manage" | "monitoring">("manage");
   const [quotaOverrides, setQuotaOverrides] = useState<Record<string, ProviderQuotaSummary>>({});
   const [quotaRefreshing, setQuotaRefreshing] = useState<Record<string, boolean>>({});
 
@@ -327,22 +369,17 @@ export function ProviderChannelTable({
   }
 
   if (loading && providers.length === 0) return <TableSkeleton columns={7} rows={5} />;
-  if (providers.length === 0) return <ResourceEmptyState config={config} query={query} onCreate={onCreate} />;
 
   const summaryRows = providerMonitorRowsFromSnapshots(data, summaryProviders, quotaOverrides);
   const rowsByID = new Map(summaryRows.map((row) => [row.provider.id, row]));
   const rows = providers.map((provider) => rowsByID.get(provider.id) ?? providerMonitorRow(data, provider));
   const summary = providerMonitorSummary(summaryRows);
+  const emptyState = empty ?? <ResourceEmptyState config={config} query={query} />;
   return (
     <section className={`provider-channel-list${view === "manage" ? " provider-channel-list-manage" : ""}`} aria-label={tx("供应商管理")}>
-      <div className="provider-management-tabs" role="group" aria-label={tx("供应商管理")}>
-        <button className={view === "manage" ? "active" : ""} aria-pressed={view === "manage"} onClick={() => setView("manage")} type="button">{tx("供应商列表")}</button>
-        <button className={view === "monitoring" ? "active" : ""} aria-pressed={view === "monitoring"} onClick={() => setView("monitoring")} type="button">{tx("可用性监控")}</button>
-      </div>
-      {view === "manage" ? <ProviderManagementTable rows={rows} data={data} config={config} currentUser={currentUser} onAction={onAction} onEdit={onEdit} onDelete={onDelete} /> : <>
+      {view === "manage" ? <ProviderManagementTable footer={footer} empty={emptyState} rows={rows} data={data} config={config} currentUser={currentUser} onAction={onAction} onEdit={onEdit} onDelete={onDelete} /> : <>
       <div className="provider-monitor-head">
         <div>
-          <p className="eyebrow">{tx("上游可用性")}</p>
           <h2>{tx("供应商与可用性")}</h2>
         </div>
         <div className="provider-monitor-summary" aria-label={tx("Provider 健康摘要")}>
@@ -352,7 +389,7 @@ export function ProviderChannelTable({
           <span><strong>{summary.unknown}</strong>{tx("待观测")}</span>
         </div>
       </div>
-      <div className="provider-monitor-table-wrap">
+      <DataTableFrame label={tx("供应商与可用性")} footer={footer}>
         <table className="provider-channel-table">
           <thead>
             <tr>
@@ -366,6 +403,7 @@ export function ProviderChannelTable({
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && <EmptyTableRow columns={7}>{emptyState}</EmptyTableRow>}
             {rows.map((row) => {
               const routeSummary = tx(providerRouteSummary(row.provider, data));
               const accountDetail = providerChannelAccountDetail(row.resources);
@@ -433,7 +471,7 @@ export function ProviderChannelTable({
                     {(config.actions ?? [])
                       .filter((action) => action.visible?.(row.provider, currentUser, data) ?? true)
                       .map((action) => (
-                        <button
+                        <Button variant="ghost" size="sm"
                           className="text-button"
                           key={action.label}
                           onClick={() => onAction(action, row.provider)}
@@ -441,17 +479,17 @@ export function ProviderChannelTable({
                           type="button"
                         >
                           {ui(action.label)}
-                        </button>
+                        </Button>
                       ))}
                     {config.update && (config.canUpdate?.(row.provider, currentUser, data) ?? true) ? (
-                      <button className="text-button" onClick={() => onEdit(row.provider)} type="button">
+                      <Button variant="ghost" size="sm" className="text-button" onClick={() => onEdit(row.provider)} type="button">
                         {tx("编辑")}
-                      </button>
+                      </Button>
                     ) : null}
                     {config.remove && (config.canRemove?.(row.provider, currentUser, data) ?? true) ? (
-                      <button className="danger-button" onClick={() => onDelete(row.provider)} title={tx("删除")} type="button">
-                        <Trash2 size={15} />
-                      </button>
+                      <Button variant="ghost" size="sm" className="text-button danger" onClick={() => onDelete(row.provider)} title={tx("删除")} type="button">
+                        {tx("删除")}
+                      </Button>
                     ) : null}
                   </div>
                 </td>
@@ -459,7 +497,7 @@ export function ProviderChannelTable({
             })}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
       <div className="provider-monitor-legend">
         <span><i className="success" />{tx("正常")}</span>
         <span><i className="warning" />{tx("降级/慢响应")}</span>
@@ -519,7 +557,7 @@ export function ProviderAccountQuota({
   const limited = quota.limit_reached;
   return (
     <div className="provider-account-quota-wrap" onMouseLeave={schedulePopoverClose}>
-      <button
+      <UnstyledButton
         className={`provider-account-quota ${limited ? "limited" : "available"}`}
         onBlur={schedulePopoverClose}
         onFocus={(event) => showPopover(event.currentTarget)}
@@ -529,15 +567,15 @@ export function ProviderAccountQuota({
         <strong>{formatQuotaPercent(remaining)}%</strong>
         <span>{plan} · {quotaSummaryResetLabel(quota.earliest_reset_at)}</span>
         <small>{accounts.length} {tx("个账号，显示最低余量")}</small>
-      </button>
+      </UnstyledButton>
       {popoverPosition && typeof document !== "undefined" ? createPortal(
-        <div
+        <FloatingPanel
           className="provider-account-quota-popover"
           onFocus={keepPopover}
           onMouseEnter={keepPopover}
           onMouseLeave={schedulePopoverClose}
           role="tooltip"
-          style={popoverPosition}
+          position={popoverPosition}
         >
           {accounts.map((account) => {
             const resource = resources.find((item) => item.id === account.resource_id);
@@ -559,18 +597,18 @@ export function ProviderAccountQuota({
                     </span>
                   )}
                 </div>
-                <button
+                <UnstyledButton
                   aria-label={`${tx("刷新额度")} ${accountLabel}`}
                   disabled={!resource || refreshing[account.resource_id]}
                   onClick={() => resource && onRefresh(resource)}
                   type="button"
                 >
                   <RefreshCw size={13} />
-                </button>
+                </UnstyledButton>
               </div>
             );
           })}
-        </div>,
+        </FloatingPanel>,
         document.body,
       ) : null}
     </div>
@@ -1001,9 +1039,9 @@ export function TeamMembersPanel({ data, team, onClose }: { data: AppData; team:
           <strong>{team.name || team.id}</strong>
         </div>
         <span>{countWithUnit(users.length, "人", "member", "人")}</span>
-        <button className="icon-button subtle" onClick={onClose} type="button" title={tx("关闭成员列表")}>
+        <UnstyledButton className="icon-button subtle" onClick={onClose} type="button" title={tx("关闭成员列表")}>
           <X size={15} />
-        </button>
+        </UnstyledButton>
       </div>
       <SimpleTable
         columns={["姓名", "邮箱", "用户名", "角色", "状态", "最近登录"]}
@@ -1045,10 +1083,10 @@ export function ProjectMemberRow({
         </div>
       </div>
       <div className="project-member-actions">
-        <button className="text-button" onClick={onEdit} type="button">{tx("编辑")}</button>
-        <button className="danger-button" onClick={onDelete} type="button" title={tx("删除")}>
-          <Trash2 size={15} />
-        </button>
+        <Button variant="ghost" size="sm" className="text-button" onClick={onEdit} type="button">{tx("编辑")}</Button>
+        <Button variant="ghost" size="sm" className="text-button danger" onClick={onDelete} type="button" title={tx("删除")}>
+          {tx("删除")}
+        </Button>
       </div>
     </div>
   );
@@ -1073,28 +1111,42 @@ export function ReportsView({
   onEdit: (item: AdminResource) => void;
   onDelete: (item: AdminResource) => void;
   onAction: (action: ResourceAction<AdminResource>, item: AdminResource) => void;
-  onExport: (dataset: string) => void;
+  onExport: (dataset: string, period: string) => void;
 }) {
   const ui = useCustomerTerminology();
   const savedReports = config.list(data);
   const exports = reportExportDefinitions();
+  const [range, setRange] = useState("all");
+  const [month, setMonth] = useState(currentBillingPeriod);
+  const period = range === "current" ? currentBillingPeriod() : range === "month" ? month : "";
+  const bytes = new Intl.NumberFormat(languageLocale(), { style: "unit", unit: "byte" });
+  const kilobytes = new Intl.NumberFormat(languageLocale(), { style: "unit", unit: "kilobyte", maximumFractionDigits: 1 });
   return (
     <div className="reports-center">
       <div className="reports-export-head">
         <div>
           <h2>{tx("按需导出")}</h2>
-          <span>CSV</span>
+          <span className="reports-export-format">CSV</span>
+        </div>
+        <div className="reports-export-range">
+          <label htmlFor="report-export-range">{tx("用量导出范围")}</label>
+          <Select id="report-export-range" value={range} onChange={event => setRange(event.target.value)}>
+            <option value="all">{tx("全部")}</option>
+            <option value="current">{tx("本月")}</option>
+            <option value="month">{tx("指定月份")}</option>
+          </Select>
+          {range === "month" ? <Input aria-label={tx("账期")} type="month" value={month} onChange={event => setMonth(event.target.value)} /> : null}
         </div>
       </div>
       <div className="reports-export-grid">
         {exports.map((item) => {
           const Icon = item.icon;
           return (
-            <button
+            <UnstyledButton
               className={`report-export-card ${item.tone}`}
-              disabled={loading}
+              disabled={loading || (item.dataset === "usage" && range === "month" && !month)}
               key={item.dataset}
-              onClick={() => onExport(item.dataset)}
+              onClick={() => onExport(item.dataset, item.dataset === "usage" ? period : "")}
               title={`${tx("导出")} ${item.label}`}
               type="button"
             >
@@ -1105,44 +1157,43 @@ export function ReportsView({
                 <strong>{item.label}</strong>
                 <span>{ui(item.description)}</span>
               </span>
-              <em>CSV</em>
-            </button>
+              <span className="report-export-action">{tx("导出")}</span>
+            </UnstyledButton>
           );
         })}
       </div>
 
       {history.length > 0 ? (
-        <DataSection title="最近导出">
+        <DataSection list title="最近导出">
           <SimpleTable
-            columns={["数据集", "文件", "时间", "账期"]}
+            columns={["数据集", "文件", "时间", "文件大小", "操作"]} numericColumns={[3]}
             rows={history.map((item) => [
               reportDatasetLabel(item.dataset),
               item.file_name,
               formatTime(item.exported_at),
-              item.period || "-",
+              item.blob.size < 1000 ? bytes.format(item.blob.size) : kilobytes.format(item.blob.size / 1000),
+              <Button key={item.id} variant="secondary" size="sm" onClick={() => downloadBlob(item.blob, item.file_name)}>{tx("重新下载")}</Button>,
             ])}
           />
         </DataSection>
       ) : null}
 
-      {savedReports.length > 0 ? (
-        <DataSection title="自动导出配置">
-          <div className="reports-config-toolbar">
-            <button className="button" onClick={onCreate} type="button">
-              <Plus size={16} />
-              {tx("新增配置")}
-            </button>
-          </div>
-          <EntityTable
-            config={config}
-            data={data}
-            items={savedReports}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onAction={onAction}
-          />
-        </DataSection>
-      ) : null}
+      <DataSection list title="自动导出配置">
+        <div className="reports-config-toolbar">
+          <Button variant="primary" onClick={onCreate} type="button">
+            <Plus size={16} />
+            {tx("新增配置")}
+          </Button>
+        </div>
+        <EntityTable
+          config={config}
+          data={data}
+          items={savedReports}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onAction={onAction}
+        />
+      </DataSection>
     </div>
   );
 }

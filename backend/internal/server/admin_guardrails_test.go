@@ -14,10 +14,7 @@ import (
 )
 
 func TestAdminGuardrailPolicyLifecycle(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	secondProject := store.CreateProject(Project{Name: "Second project", Status: StatusActive})
 	app := newManagedTestServer(t, store).Handler()
 

@@ -11,14 +11,14 @@ export type ProjectQuotaValues = {
   max_concurrency: string;
 };
 
-export const projectQuotaFields: Array<{ key: keyof ProjectQuotaValues; label: string; suffix?: string }> = [
+export const projectQuotaFields: Array<{ key: keyof ProjectQuotaValues; label: string }> = [
   { key: "rate_limit_rpm", label: "每分钟请求（RPM）" },
   { key: "token_limit_tpm", label: "每分钟 Token（TPM）" },
   { key: "daily_requests", label: "日请求" },
   { key: "monthly_requests", label: "月请求" },
   { key: "daily_tokens", label: "日 Token" },
   { key: "monthly_tokens", label: "月 Token" },
-  { key: "daily_cost_usd", label: "日成本", suffix: "$" },
-  { key: "monthly_cost_usd", label: "月成本", suffix: "$" },
+  { key: "daily_cost_usd", label: "每日成本上限（USD）" },
+  { key: "monthly_cost_usd", label: "每月成本上限（USD）" },
   { key: "max_concurrency", label: "最大并发" },
 ];

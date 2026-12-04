@@ -1,3 +1,4 @@
+import { UnstyledButton } from "@/components/ui";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { ApiContext, APIKey } from "../core/types";
@@ -101,12 +102,12 @@ export function APIKeyValue({ apiKey }: { apiKey: APIKey }) {
   return (
     <div className="personal-api-key-value" onClick={event => event.stopPropagation()}>
       <span title={visible ? displayValue : undefined}>{visible ? displayValue : "********"}</span>
-      <button aria-label={tx(visible ? "隐藏 Key" : "显示 Key")} disabled={pending} onClick={() => void toggleVisible()} title={tx(visible ? "隐藏 Key" : "显示 Key")} type="button">
+      <UnstyledButton aria-label={tx(visible ? "隐藏 Key" : "显示 Key")} disabled={pending} onClick={() => void toggleVisible()} title={tx(visible ? "隐藏 Key" : "显示 Key")} type="button">
         {visible ? <EyeOff size={14} /> : <Eye size={14} />}
-      </button>
-      <button aria-label={tx("复制 Key")} className={copied ? "is-copied" : undefined} disabled={pending} onClick={() => void copyKey()} title={tx("复制 Key")} type="button">
+      </UnstyledButton>
+      <UnstyledButton aria-label={tx("复制 Key")} className={copied ? "is-copied" : undefined} disabled={pending} onClick={() => void copyKey()} title={tx("复制 Key")} type="button">
         {copied ? <Check size={14} /> : <Copy size={14} />}
-      </button>
+      </UnstyledButton>
       {copyNotice && (
         <em className={`personal-api-key-copy-notice ${copyNotice.ok ? "is-ok" : "is-error"}`} role="status">
           {copyNotice.text}

@@ -1,3 +1,4 @@
+import { Button, FloatingPanel, Input, UnstyledButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -286,12 +287,12 @@ export function ModelAccessList({ label, models, selected, onChange }: {
   return (
     <div className="field project-model-access-list">
       <strong>{ui(label)}</strong>
-      <input className="project-model-access-search" aria-label={tx("按模型名称搜索")} placeholder={tx("按模型名称搜索")} value={query} onChange={(event) => setQuery(event.target.value)} type="search" />
+      <Input className="project-model-access-search" aria-label={tx("按模型名称搜索")} placeholder={tx("按模型名称搜索")} value={query} onChange={(event) => setQuery(event.target.value)} type="search" />
       <div className="project-model-access-toolbar">
         <span role="status">{formatTranslationTemplate(tx("已选 {count} 个模型"), { count: new Intl.NumberFormat(languageLocale()).format(selected.length) })}</span>
         <div>
-          <button className="text-button" type="button" disabled={visible.length === 0} onClick={() => onChange(Array.from(new Set([...selected, ...visible])))}>{tx("全选当前搜索结果")}</button>
-          <button className="text-button" type="button" disabled={selected.length === 0} onClick={() => onChange([])}>{tx("清空")}</button>
+          <Button variant="ghost" className="text-button" type="button" disabled={visible.length === 0} onClick={() => onChange(Array.from(new Set([...selected, ...visible])))}>{tx("全选当前搜索结果")}</Button>
+          <Button variant="ghost" className="text-button" type="button" disabled={selected.length === 0} onClick={() => onChange([])}>{tx("清空")}</Button>
         </div>
       </div>
       <div className="project-model-access-options">
@@ -328,7 +329,7 @@ export function APIKeyStatusSwitch({
   const enabled = item.status === "active";
   const nextStatus = enabled ? "disabled" : "active";
   return (
-    <button
+    <UnstyledButton
       aria-checked={enabled}
       className={enabled ? "status-switch active" : "status-switch"}
       onClick={(event) => {
@@ -343,7 +344,7 @@ export function APIKeyStatusSwitch({
         <span className="status-switch-thumb" />
       </span>
       <strong>{enabled ? tx("启用") : tx("停用")}</strong>
-    </button>
+    </UnstyledButton>
   );
 }
 
@@ -396,7 +397,7 @@ export function APIKeyDownloadMenu({ item, data, baseURL }: { item: APIKey; data
 
   return (
     <div className="api-key-download-menu" ref={menuRef}>
-      <button
+      <UnstyledButton
         aria-expanded={open}
         aria-haspopup="menu"
         className="text-button api-key-download-trigger"
@@ -408,16 +409,16 @@ export function APIKeyDownloadMenu({ item, data, baseURL }: { item: APIKey; data
         <Download size={13} />
         <span>{tx("下载")}</span>
         <ChevronDown size={12} />
-      </button>
+      </UnstyledButton>
       {open ? createPortal(
-        <div className="api-key-download-options" ref={optionsRef} role="menu" style={position}>
+        <FloatingPanel className="api-key-download-options" ref={optionsRef} role="menu" position={position}>
           {projectKeyDownloadTemplates.map((template) => (
-            <button key={template.id} onClick={() => downloadTemplate(template)} role="menuitem" type="button">
+            <UnstyledButton key={template.id} onClick={() => downloadTemplate(template)} role="menuitem" type="button">
               <strong>{tx(template.menuLabel)}</strong>
               <span>{tx(template.menuSubtitle)}</span>
-            </button>
+            </UnstyledButton>
           ))}
-        </div>,
+        </FloatingPanel>,
         document.body,
       ) : null}
     </div>

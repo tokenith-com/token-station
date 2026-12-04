@@ -1,6 +1,7 @@
+import { RequiredMark, Alert, Textarea, Button, Select, Input, ModalFrame, FilterBar } from "@/components/ui";
 import { ModelCatalogNotices } from "./model-catalog-notices";
 import { preserveRetrievalCatalog } from "../domain/retrieval-settings";
-import { AlertCircle, Ban, Check, Copy, Send, Trash2 } from "lucide-react";
+import { X, AlertCircle, Ban, Check, Copy } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearPendingProviderAccountOAuthSession, consumePendingProviderAccountOAuthResult, hasPendingProviderAccountOAuthResult, parseProviderAccountOAuthResult, providerAccountOAuthCallbackURL, type ProviderAccountOAuthResult, readPendingProviderAccountOAuthSession, savePendingProviderAccountOAuthSession } from "../core/session";
 import { type AdapterDescriptor, type AdminUIContribution, type ApiContext, type ModelRoute, type PluginActionDescriptor, type PluginDescriptor, type Provider, type ProviderAccountQuota, type ProviderCatalogEntry, type ProviderCredentialMode, type ProviderModel, type ProviderResource } from "../core/types";
@@ -32,7 +33,7 @@ import { ProviderPluginPanels, providerQuotaPanelDescription, providerQuotaPanel
 import { ProviderPluginFormSections } from "./provider-plugin-form-sections";
 import { providerHeaderFormError, providerHeadersFormValue, providerHeadersPayload } from "../domain/provider-headers";
 import { isProviderAccountResourceForData, isProviderAccountResourceTypeForData } from "../domain/provider-resource-types";
-import { formatImageGenerationCapability, formatImageGenerationCapabilityTag, formatQuotaPercent, launchProviderAccountAuthorization, type ProviderAccountOAuthAction, ProviderAccountDetails, providerAccountQuotaIsLimited, providerAccountQuotaMetrics, providerAccountQuotaPrimaryWindow, providerAccountQuotaSecondaryWindow, providerAccountQuotaStatusLabel, ProviderAccountTokenRenewal, providerAccountQuotaUsedPercent, ProviderOAuthCallbackModal, ProviderOAuthNoticeModal, providerResourceAccountLabel, QuotaMetric, quotaWindowResetLabel } from "./provider-account-ui";
+import { formatImageGenerationCapability, formatImageGenerationCapabilityTag, formatQuotaPercent, launchProviderAccountAuthorization, type ProviderAccountOAuthAction, ProviderAccountDetails, providerAccountQuotaIsLimited, providerAccountQuotaMetrics, providerAccountQuotaPrimaryWindow, providerAccountQuotaSecondaryWindow, providerAccountQuotaStatusLabel, ProviderAccountTokenRenewal, providerAccountQuotaUsedPercent, ProviderOAuthAuthorizationRow, ProviderOAuthCallbackModal, ProviderOAuthNoticeModal, providerResourceAccountLabel, QuotaMetric, quotaWindowResetLabel } from "./provider-account-ui";
 type ProviderEditTab = "connect" | "models" | "advanced";
 type ProviderAccountConfirmation = { action: "enable" | "disable" | "delete"; resource: ProviderResource };
 const deleteAccountConfirmationPhrase = "DELETE THIS ACCOUNT";
@@ -1057,16 +1058,15 @@ export function ProviderUpsertModal({
   return (
     <ModalErrorProvider onClose={onClose}>
     <div className="modal-backdrop" role="presentation">
-      <form className={mode === "create" ? "modal provider-modal provider-wizard-modal" : "modal provider-modal"} ref={modalRef} onSubmit={submit}>
-        {error ? <div className="status-line error provider-modal-error" role="alert">{error}</div> : null}
+      <ModalFrame as="form" className={mode === "create" ? "modal provider-modal provider-wizard-modal" : "modal provider-modal"} ref={modalRef} onSubmit={submit} aria-labelledby="provider-editor-title">
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{tx(mode === "edit" ? "编辑" : "新增")}</p>
-            <h2>{tx(mode === "create" ? createStep === 0 ? "选择供应商" : "添加供应商" : "供应商")}</h2>
+            <h2 id="provider-editor-title">{tx(mode === "create" ? createStep === 0 ? "选择供应商" : "添加供应商" : "编辑供应商")}</h2>
           </div>
-          <button className="icon-button" onClick={onClose} type="button" title={tx("关闭")}>×</button>
+          <Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button" title={tx("关闭")}><X size={16} /></Button>
         </div>
-        <div className="provider-modal-body provider-wizard-single">
+        <div className="provider-modal-body modal-scroll-body provider-wizard-single">
+          {error ? <Alert compact>{error}</Alert> : null}
           <section className="provider-config-pane">
             {mode === "edit" && editingAccountProvider ? (
               <div className="provider-account-selector">
@@ -1074,7 +1074,7 @@ export function ProviderUpsertModal({
                   <strong>{tx("账号列表")}</strong>
                   <span>{tx("额度、真实测试和模型映射均使用这里选择的账号。")}</span>
                 </div>
-                <select
+                <Select
                   aria-label={tx("账号列表")}
                   value={selectedAccountID}
                   onChange={(event) => {
@@ -1090,47 +1090,25 @@ export function ProviderUpsertModal({
                       {resource.status !== "active" ? ` · ${tx("已停用")}` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             ) : mode === "create" && createStep > 0 ? (
               <div className="provider-onboarding-selection">
                 <div><strong>{values.name || selectedEntry?.display_name || tx("自定义供应商")}</strong><span>{values.base_url || selectedEntry?.base_url}</span></div>
-                <button className="text-button" onClick={() => setCreateStep(0)} type="button" disabled={loading}>{tx("更换供应商")}</button>
+                <Button variant="secondary" size="sm" onClick={() => setCreateStep(0)} type="button" disabled={loading}>{tx("更换供应商")}</Button>
               </div>
             ) : null}
             {mode === "edit" ? (
-              <div className="provider-editor-tabs" role="tablist" aria-label={tx("Provider 编辑区")}>
-                <button
-                  aria-selected={editTab === "connect"}
-                  className={editTab === "connect" ? "active" : ""}
-                  onClick={() => setEditTab("connect")}
-                  role="tab"
-                  type="button"
-                >
-                  {tx("连接")}
-                </button>
-                <button
-                  aria-selected={editTab === "models"}
-                  className={editTab === "models" ? "active" : ""}
-                  onClick={() => setEditTab("models")}
-                  role="tab"
-                  type="button"
-                >
-                  {tx("模型")}
-                </button>
-                <button
-                  aria-selected={editTab === "advanced"}
-                  className={editTab === "advanced" ? "active" : ""}
-                  onClick={() => setEditTab("advanced")}
-                  role="tab"
-                  type="button"
-                >
-                  {tx("高级")}
-                </button>
-              </div>
+              <FilterBar>
+                <Select aria-label={tx("Provider 编辑区")} value={editTab} onChange={event => setEditTab(event.target.value as ProviderEditTab)}>
+                  <option value="connect">{tx("连接")}</option>
+                  <option value="models">{tx("模型")}</option>
+                  <option value="advanced">{tx("高级")}</option>
+                </Select>
+              </FilterBar>
             ) : null}
             {mode === "create" && createStep === 0 ? (
-              <ProviderOnboardingCatalog directEntries={directCredentialCatalog} accountEntries={accountProviderCatalogOptions} providers={existingProviders} query={catalogQuery} onQueryChange={setCatalogQuery} onSelect={selectOnboardingProvider} onCustom={selectOnboardingCustom} contributions={pluginUI} />
+              <ProviderOnboardingCatalog selectedID={credentialMode ? catalogID : undefined} directEntries={directCredentialCatalog} accountEntries={accountProviderCatalogOptions} providers={existingProviders} query={catalogQuery} onQueryChange={setCatalogQuery} onSelect={selectOnboardingProvider} onCustom={selectOnboardingCustom} contributions={pluginUI} />
             ) : null}
             {quickAPIConnect ? (
                 <><ProviderAPIQuickConnect api={api}
@@ -1173,11 +1151,11 @@ export function ProviderUpsertModal({
                   <h3>{tx("选择引入模型")}</h3>
                   <p>{tx("这里只建立 Provider 上游模型库存；对外模型和路由将在后续步骤独立配置。")}</p>
                 </div>
-                <div className="wizard-review-grid provider-create-review">
+                <dl className="wizard-review-grid provider-create-review">
                   <ReviewItem label="渠道商" value={values.name || selectedEntry?.display_name || selectedEntry?.name || "-"} />
                   <ReviewItem label="凭据方式" value={tx(providerCredentialModeLabel(credentialMode))} />
                   <ReviewItem label="待引入模型" value={selectedModelCount ? String(selectedModelCount) : tx("无")} />
-                </div>
+                </dl>
               </section>
             ) : null}
             {mode === "create" && createStep === 2 ? (
@@ -1185,8 +1163,8 @@ export function ProviderUpsertModal({
                 {credentialMode === "provider_api_key" ? (
                   <div className="provider-direct-key-fields">
                     <label className="field">
-                      <span>API Key</span>
-                      <input
+                      <span>API Key<RequiredMark /></span>
+                      <Input size="md"
                         autoComplete="new-password"
                         value={values.api_key ?? ""}
                         type="password"
@@ -1207,8 +1185,8 @@ export function ProviderUpsertModal({
                     </div>
                     <div className="provider-account-auth-grid">
                       <label className={`field provider-account-auth-wide provider-account-name-field${accountResourceNameConflict ? " conflict" : ""}`}>
-                        <span>{tx("账号资源名称")}</span>
-                        <input
+                        <span>{tx("账号资源名称")}<RequiredMark /></span>
+                        <Input size="md"
                           aria-invalid={accountResourceNameConflict}
                           aria-describedby={accountResourceNameConflict ? "provider-account-name-conflict" : undefined}
                           ref={accountNameInputRef}
@@ -1217,31 +1195,21 @@ export function ProviderUpsertModal({
                           required
                         />
                         {accountResourceNameConflict ? (
-                          <div className="provider-account-name-conflict" id="provider-account-name-conflict" role="alert">
-                            <AlertCircle aria-hidden="true" size={18} />
-                            <div>
-                              <strong>{tx("账号资源名称已存在，请立即修改名称")}</strong>
-                              <span>{tx("当前名称已被其他账号资源占用。请先修改为新的唯一名称，再继续授权。")}</span>
-                            </div>
-                          </div>
+                          <Alert id="provider-account-name-conflict" title={tx("账号资源名称已存在，请立即修改名称")} compact>
+                            {tx("当前名称已被其他账号资源占用。请先修改为新的唯一名称，再继续授权。")}
+                          </Alert>
                         ) : (
                           <small>{tx("账号资源名称需全局唯一，用于在资源池中区分账号。")}</small>
                         )}
                       </label>
-                      <label className="field provider-account-auth-wide">
-                        <span>{tx("账号 OAuth 授权")}</span>
-                        <div className="field-action-row">
-                          <input readOnly value={accountOAuthRedirectURI} />
-                          <button className="secondary-button" onClick={requestProviderAccountAuthorization} type="button" disabled={accountOAuthBusy}>
-                            <Send size={14} />
-                            {tx(accountOAuthBusy ? "授权中" : "打开授权")}
-                          </button>
-                        </div>
-                        <small>{tx("点击后由后端生成授权地址；授权完成后复制完整 callback URL 回填。")}</small>
-                      </label>
+                      <ProviderOAuthAuthorizationRow
+                        redirectURI={accountOAuthRedirectURI}
+                        busy={accountOAuthBusy}
+                        onAuthorize={requestProviderAccountAuthorization}
+                      />
                       <label className="field provider-account-auth-wide">
                         <span>{tx("回调结果")}</span>
-                        <textarea
+                        <Textarea
                           value={accountOAuthCallback}
                           onChange={(event) => parseAccountOAuthCallback(event.target.value)}
                           placeholder="http://localhost:1455/auth/callback?code=...&state=..."
@@ -1249,14 +1217,14 @@ export function ProviderUpsertModal({
                         <small>{tx("授权完成后，即使 localhost 页面显示无法访问，也请复制地址栏中的完整 callback URL 粘贴到这里。")}</small>
                       </label>
                       <div className="provider-account-auth-actions">
-                        <button className="secondary-button" onClick={parseAccountOAuthCallbackNow} type="button">
+                        <Button variant="secondary" onClick={parseAccountOAuthCallbackNow} type="button">
                           <Check size={14} />
                           {tx("解析回填")}
-                        </button>
-                        <button className="secondary-button" onClick={copyProviderAccountCallbackURL} type="button">
+                        </Button>
+                        <Button variant="secondary" onClick={copyProviderAccountCallbackURL} type="button">
                           <Copy size={14} />
                           {tx("复制固定回调地址")}
-                        </button>
+                        </Button>
                         <div className={accountTokenSummary.ready ? "provider-account-token-status ready" : "provider-account-token-status"}>
                           {accountTokenSummary.ready ? <Check size={15} /> : <AlertCircle size={15} />}
                           <span>{tx(accountTokenSummary.ready ? "已回填账号 Token" : "等待授权回填")}</span>
@@ -1341,12 +1309,12 @@ export function ProviderUpsertModal({
                             {imageCapabilityProfile ? <span className={`provider-image-capability ${imageCapability || "unknown"}`}>
                               {tx(formatImageGenerationCapabilityTag(imageCapability, imageCapabilityProfile?.capabilitySupportedValue, imageCapabilityProfile?.capabilityUnsupportedValue))}
                             </span> : null}
-                            <button className="secondary-button" disabled={accountQuotaBusyIDs[resource.id]} onClick={() => void queryAccountQuota(resource, true)} type="button">
+                            <Button variant="secondary" disabled={accountQuotaBusyIDs[resource.id]} onClick={() => void queryAccountQuota(resource, true)} type="button">
                               {tx(accountQuotaBusyIDs[resource.id] ? "查询中" : quota ? "刷新用量与重置次数" : "查询用量与重置次数")}
-                            </button>
+                            </Button>
                             <ProviderAccountTokenRenewal api={api} pluginActions={pluginActions} providerType={values.type} resource={resource} onRenewed={async () => { await (onAccountsChanged ?? onSaved)(); }} />
                             {resource.status === "active" ? (
-                              <button
+                              <Button variant="secondary" size="md"
                                 className="secondary-button provider-account-disable-button"
                                 disabled={loading}
                                 onClick={() => requestAccountConfirmation("disable", resource)}
@@ -1354,26 +1322,25 @@ export function ProviderUpsertModal({
                               >
                                 <Ban size={14} />
                                 {tx("禁用")}
-                              </button>
+                              </Button>
                             ) : (
-                              <button
-                                className="secondary-button"
+                              <Button
+                                variant="secondary"
                                 disabled={loading}
                                 onClick={() => requestAccountConfirmation("enable", resource)}
                                 type="button"
                               >
                                 {tx("启用")}
-                              </button>
+                              </Button>
                             )}
-                            <button
-                              className="danger-button provider-account-delete-button"
+                            <Button variant="ghost" size="sm"
+                              className="text-button danger"
                               disabled={loading}
                               onClick={() => requestAccountConfirmation("delete", resource)}
                               type="button"
                             >
-                              <Trash2 size={14} />
                               {tx("删除")}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                         {quota ? (
@@ -1422,7 +1389,7 @@ export function ProviderUpsertModal({
                           </p>
                         )}
                         <ProviderAccountQuotaReset api={api} pluginActions={pluginActions} providerType={values.type} quotaBusy={Boolean(accountQuotaBusyIDs[resource.id])} resource={resource} onRefreshQuota={() => queryAccountQuota(resource, true)} />
-                        {accountQuotaErrors[resource.id] ? <p className="provider-quota-error">{accountQuotaErrors[resource.id]}</p> : null}
+                        {accountQuotaErrors[resource.id] ? <Alert compact>{accountQuotaErrors[resource.id]}</Alert> : null}
                       </article>
                     );
                   })}
@@ -1459,10 +1426,10 @@ export function ProviderUpsertModal({
                 <span>{effectiveCatalogError ? tx("加载失败") : effectiveCatalogLoading ? tx("加载中") : effectiveDetail ? countRatioWithUnit(models.length, effectiveDetail.models_count, "个可引入模型", "importable model", "件の取り込み可能モデル", "importable models") : tx("加载中")}</span>
               </div>
               <div className="provider-model-tools">
-                <input value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder={tx("搜索模型、能力、参数")} />
-                <button className="secondary-button" onClick={reloadSelectedCatalog} type="button">
+                <Input size="md" value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder={tx("搜索模型、能力、参数")} />
+                <Button variant="secondary" onClick={reloadSelectedCatalog} type="button">
                   {tx("重新加载")}
-                </button>
+                </Button>
               </div>
             </div>
             <div className="provider-model-list">
@@ -1503,33 +1470,30 @@ export function ProviderUpsertModal({
             ) : null}
           </section>
         </div>
-        {localError ? <p className="provider-onboarding-save-error" role="alert">{localError}</p> : null}
+        {localError ? <Alert>{localError}</Alert> : null}
         <div className="modal-actions">
-          <button className="secondary-button" onClick={onClose} type="button">{tx("取消")}</button>
+          <Button variant="secondary" onClick={onClose} type="button">{tx("取消")}</Button>
           {mode === "create" && createStep > 0 ? (
-            <button className="secondary-button" onClick={() => setCreateStep((current) => current === 3 ? 2 : 0)} type="button" disabled={loading}>
+            <Button variant="secondary" onClick={() => setCreateStep((current) => current === 3 ? 2 : 0)} type="button" disabled={loading}>
               {tx("上一步")}
-            </button>
+            </Button>
           ) : null}
-          {mode !== "create" || createStep > 0 ? <button className="button" disabled={loading} type="submit">
+          {mode !== "create" || createStep > 0 ? <Button variant="primary" disabled={loading} type="submit">
             {mode === "create"
               ? createStep === lastCreateStep
                 ? loading ? tx("保存中") : tx("添加供应商并引入模型")
                 : tx("下一步")
               : tx("保存")}
-          </button> : null}
+          </Button> : null}
         </div>
-      </form>
+      </ModalFrame>
       {accountConfirmation ? (
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
-          <div
+          <ModalFrame
             aria-labelledby="provider-account-confirmation-title"
-            aria-modal="true"
             className="confirm-modal provider-account-confirmation-modal"
-            role="dialog"
           >
-            <div>
-              <p className="eyebrow">{tx("账号安全操作")}</p>
+            <header className="modal-header">
               <h2 id="provider-account-confirmation-title">
                 {tx(accountConfirmation.action === "delete"
                   ? "确认彻底删除账号"
@@ -1537,42 +1501,44 @@ export function ProviderUpsertModal({
                     ? "确认启用账号"
                     : "确认禁用账号")}
               </h2>
+            </header>
+            <div className="modal-scroll-body">
+              <div className="provider-account-confirmation-target">
+                <span>{accountConfirmation.resource.name}</span>
+                <strong>{providerResourceAccountLabel(accountConfirmation.resource)}</strong>
+              </div>
+              <p>
+                {tx(accountConfirmation.action === "delete"
+                  ? "删除后，账号凭据、额度缓存、健康观测、会话绑定和运行状态都会被永久清除，且无法恢复。"
+                  : accountConfirmation.action === "enable"
+                    ? "启用后，该账号会重新加入路由调度，并恢复额度查询、真实测试和模型映射能力。"
+                    : "禁用后，该账号会立即退出路由调度；账号数据仍会保留，可稍后重新启用。")}
+              </p>
+              {accountConfirmation.action === "delete" ? (
+                <label className="field provider-account-delete-confirmation-field">
+                  <span>{tx("请输入以下英文短语以确认删除")}</span>
+                  <code>{deleteAccountConfirmationPhrase}</code>
+                  <Input size="md"
+                    autoComplete="off"
+                    autoFocus
+                    onChange={(event) => {
+                      setDeleteAccountConfirmation(event.target.value);
+                      setAccountConfirmationError("");
+                    }}
+                    placeholder={deleteAccountConfirmationPhrase}
+                    spellCheck={false}
+                    value={deleteAccountConfirmation}
+                  />
+                </label>
+              ) : null}
+              {accountConfirmationError ? <Alert compact>{accountConfirmationError}</Alert> : null}
             </div>
-            <div className="provider-account-confirmation-target">
-              <span>{accountConfirmation.resource.name}</span>
-              <strong>{providerResourceAccountLabel(accountConfirmation.resource)}</strong>
-            </div>
-            <p>
-              {tx(accountConfirmation.action === "delete"
-                ? "删除后，账号凭据、额度缓存、健康观测、会话绑定和运行状态都会被永久清除，且无法恢复。"
-                : accountConfirmation.action === "enable"
-                  ? "启用后，该账号会重新加入路由调度，并恢复额度查询、真实测试和模型映射能力。"
-                  : "禁用后，该账号会立即退出路由调度；账号数据仍会保留，可稍后重新启用。")}
-            </p>
-            {accountConfirmation.action === "delete" ? (
-              <label className="field provider-account-delete-confirmation-field">
-                <span>{tx("请输入以下英文短语以确认删除")}</span>
-                <code>{deleteAccountConfirmationPhrase}</code>
-                <input
-                  autoComplete="off"
-                  autoFocus
-                  onChange={(event) => {
-                    setDeleteAccountConfirmation(event.target.value);
-                    setAccountConfirmationError("");
-                  }}
-                  placeholder={deleteAccountConfirmationPhrase}
-                  spellCheck={false}
-                  value={deleteAccountConfirmation}
-                />
-              </label>
-            ) : null}
-            {accountConfirmationError ? <p className="provider-quota-error" role="alert">{accountConfirmationError}</p> : null}
             <div className="modal-actions">
-              <button className="secondary-button" disabled={accountConfirmationBusy} onClick={closeAccountConfirmation} type="button">
+              <Button variant="secondary" disabled={accountConfirmationBusy} onClick={closeAccountConfirmation} type="button">
                 {tx("取消")}
-              </button>
-              <button
-                className={accountConfirmation.action === "delete" ? "danger-confirm" : "button"}
+              </Button>
+              <Button
+                variant={accountConfirmation.action === "delete" ? "danger" : "primary"}
                 disabled={
                   accountConfirmationBusy ||
                   (accountConfirmation.action === "delete" && deleteAccountConfirmation !== deleteAccountConfirmationPhrase)
@@ -1593,9 +1559,9 @@ export function ProviderUpsertModal({
                     : accountConfirmation.action === "enable"
                       ? "确认启用"
                       : "确认禁用")}
-              </button>
+              </Button>
             </div>
-          </div>
+          </ModalFrame>
         </div>
       ) : null}
       <ProviderOAuthNoticeModal
@@ -1607,7 +1573,7 @@ export function ProviderUpsertModal({
       />
       <ProviderOAuthCallbackModal
         busy={accountOAuthBusy}
-        error={accountOAuthCallbackModalError} oauthMetadata={providerPluginActionForCapability(pluginActions, values.type, "oauth.start")?.metadata}
+        error={accountOAuthCallbackModalError}
         onClose={() => setAccountOAuthCallbackModalOpen(false)}
         onConfirm={confirmProviderAccountOAuthCallback}
         onValueChange={(value) => {

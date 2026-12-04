@@ -1,11 +1,13 @@
+import { OverviewDonut } from "./overview-donut";
+import { OverviewUsageSummary, usageTrendDelta } from "./usage-summary";
+import { Button, UnstyledButton, FilterBar, MetricCard, MetricGrid, Select, SummaryGrid, SummaryPanel, Workspace, WorkspacePanel } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { formatSuccessRate } from "../domain/success-rate";
 import { Activity, BarChart3, Boxes, Check, CircleDollarSign, Code2, Database, FileText, Gauge, KeyRound, LayoutDashboard, Server, ShieldCheck, X } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { appRole, canAccessView } from "../core/navigation";
 import { type AdminUser, type ApiContext, type AppData, type AppRole, type RequestLog, type UsageBreakdownRow, type UsagePoint, type ViewKey } from "../core/types";
 import { apiKeyAuditLabel, apiKeyAuditParts, findProvider, providerResourceAuditLabel } from "../domain/entities";
-import { compactNumber, formatDashboardMoney, formatMoney, formatNumber, playgroundModels } from "../domain/formatting";
+import { formatPercentOrDash, compactNumber, countPlaygroundModels, formatDashboardMoney, formatMoney, formatNumber } from "../domain/formatting";
 import { countWithUnit, languageLocale, tx } from "../i18n/runtime";
 import { hasUsage } from "./usage-billing";
 
@@ -28,131 +30,46 @@ export function OverviewView({
     return <RoleOverviewContent data={data} user={user} />;
   }
 
-  const apiKeyCount = data.summary.api_key_count ?? data.keys.length;
-  const can = (view: ViewKey) => canAccessView(user, view);
-  const activeProviders = data.providers.filter((provider) => provider.status === "active" && provider.healthy).length;
-  const providerTotal = data.providers.length;
   const series = overviewRangePoints(data, range);
-  const requestValues = series.map((point) => point.request_count);
-  const tokenValues = series.map((point) => point.total_tokens);
-  const costValues = series.map((point) => point.estimated_cost_usd);
   const providerRows = overviewProviderShareRows(data);
   const topModels = overviewTopModelRows(data);
-  const cards = [
-    {
-      label: "总请求",
-      value: formatNumber(data.summary.request_count),
-      icon: BarChart3,
-      delta: overviewDeltaLabel(requestValues),
-      values: requestValues,
-    },
-    {
-      label: "总 Token",
-      value: compactNumber(data.summary.total_tokens),
-      icon: Database,
-      delta: overviewDeltaLabel(tokenValues),
-      values: tokenValues,
-    },
-    {
-      label: "总成本",
-      value: `$${formatMoney(data.summary.estimated_cost_usd)}`,
-      icon: CircleDollarSign,
-      delta: overviewDeltaLabel(costValues),
-      values: costValues,
-    },
-    can("providers")
-      ? {
-          label: "Provider",
-          value: `${formatNumber(activeProviders)} / ${formatNumber(providerTotal)}`,
-          icon: Server,
-          badge: `${tx("在线")} ${formatNumber(activeProviders)}`,
-          caption: overviewProviderCaption(data),
-          values: series.map(() => activeProviders),
-        }
-      : {
-          label: "API Key",
-          value: formatNumber(apiKeyCount),
-          icon: KeyRound,
-          badge: "已发放",
-          caption: "内部调用凭证",
-          values: series.map(() => apiKeyCount),
-        },
-  ].filter(Boolean);
   const chartValue = overviewMetricValue(series, chartMetric);
 
   return (
-    <div className="overview-report">
-      <header className="overview-report-head">
-        <div>
-          <p className="eyebrow">Enterprise AI Gateway</p>
-          <h1 className="dashboard-section-heading">{tx("网关概览")}</h1>
-        </div>
-        <div className="overview-range-tabs dashboard-segmented-control" role="tablist" aria-label={tx("报表时间范围")}>
-          {overviewRangeTabs.map((item) => (
-            <button
-              className={range === item.key ? "active" : ""}
-              key={item.key}
-              onClick={() => setRange(item.key)}
-              type="button"
-            >
-              {tx(item.label)}
-            </button>
-          ))}
-        </div>
-      </header>
+    <Workspace className="overview-report">
+      <WorkspacePanel stack>
+        <FilterBar>
+          <Select aria-label={tx("报表时间范围")} value={range} onChange={event => setRange(event.target.value as OverviewRangeKey)}>
+            {overviewRangeOptions.map(item => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
+          </Select>
+          <Select aria-label={tx("趋势指标")} value={chartMetric} onChange={event => setChartMetric(event.target.value as OverviewMetricKey)}>
+            {overviewMetricOptions.map(item => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
+          </Select>
+        </FilterBar>
 
-      <OverviewRoleWorkbench data={data} user={user} onSelectView={onSelectView} />
+        <OverviewRoleWorkbench data={data} user={user} onSelectView={onSelectView} />
 
-      <section className="metrics overview-metrics">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <OverviewMetricCard
-              badge={"badge" in card ? card.badge : card.delta}
-              caption={"caption" in card ? card.caption : undefined}
-              icon={Icon}
-              key={card.label}
-              label={card.label}
-              value={card.value}
-              values={card.values}
-            />
-          );
-        })}
-      </section>
+        <OverviewUsageSummary data={data} user={user} series={series} providerCaption={overviewProviderCaption(data)} />
 
-      <section className="overview-report-grid">
-        <article className="overview-panel overview-trend-panel">
-          <div className="overview-panel-head">
-            <div>
-              <h2>{tx("成本与用量趋势")}</h2>
-              <p>
-                <strong>{chartValue.value}</strong>
-                <span>{chartValue.delta}</span>
-                <em>· {overviewRangeLabel(range)}</em>
-              </p>
-            </div>
-            <div className="overview-metric-tabs dashboard-segmented-control" role="tablist" aria-label={tx("趋势指标")}>
-              {overviewMetricTabs.map((item) => (
-                <button
-                  className={chartMetric === item.key ? "active" : ""}
-                  key={item.key}
-                  onClick={() => setChartMetric(item.key)}
-                  type="button"
-                >
-                  {tx(item.label)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <OverviewTrendChart metric={chartMetric} points={series} />
-        </article>
+        <SummaryGrid layout="split">
+          <SummaryPanel
+            heading={tx("成本与用量趋势")}
+            description={<span className="overview-trend-value">
+              <strong>{chartValue.value}</strong>
+              <span>{chartValue.delta}</span>
+              <em>· {overviewRangeLabel(range)}</em>
+            </span>}
+          >
+            <OverviewTrendChart metric={chartMetric} points={series} />
+          </SummaryPanel>
 
-        <aside className="overview-side-stack">
-          <OverviewProviderShare rows={providerRows} />
-          <OverviewTopModels rows={topModels} />
-        </aside>
-      </section>
-    </div>
+          <SummaryGrid layout="stack">
+            <OverviewProviderShare rows={providerRows} />
+            <OverviewTopModels rows={topModels} />
+          </SummaryGrid>
+        </SummaryGrid>
+      </WorkspacePanel>
+    </Workspace>
   );
 }
 
@@ -164,67 +81,58 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
     .filter((log) => requestLogFailed(log))
     .sort((left, right) => right.created_at.localeCompare(left.created_at))
     .slice(0, 5);
-  const compactTotalTokens = compactNumber(stats.totalTokens);
-  const totalTokenMetric = splitDashboardMetricValue(compactTotalTokens);
 
   return (
-    <section className="role-overview">
-      <div className="role-overview-kpis token-kpis">
-        <TokenKpiCard icon={<BarChart3 size={20} strokeWidth={2} />} label="请求量" tone="violet" value={formatNumber(stats.requests)}
-          detail={`${formatNumber(stats.failedRequests)} ${tx("失败")}`} />
-        <TokenKpiCard icon={<Check size={20} strokeWidth={2} />} label="成功率" tone="violet" value={formatSuccessRate(stats.successRate)} unit="%"
-          detail={`${formatNumber(stats.successRequests)} / ${formatNumber(stats.requests)}`} />
-        <TokenKpiCard icon={<Gauge size={20} strokeWidth={2} />} label="平均延时" tone="purple" value={formatNumber(Math.round(stats.avgLatencyMS))} unit="ms"
-          detail={tx("最近请求")} />
-        <TokenKpiCard icon={<CircleDollarSign size={20} strokeWidth={2} />} label="总成本" tone="purple" accent prefix="$" value={formatDashboardMoney(stats.cost)}
-          detail={`${tx("总 Token")} ${compactNumber(stats.totalTokens)}`} />
-        <TokenKpiCard icon={<Database size={20} strokeWidth={2} />} label="Token 消耗" tone="violet" value={totalTokenMetric.amount} unit={totalTokenMetric.unit}
-          detail={`${tx("输入")} ${compactNumber(stats.inputTokens)}  /  ${tx("输出")} ${compactNumber(stats.outputTokens)}`} />
-      </div>
+    <Workspace as="section" className="role-overview">
+      <WorkspacePanel stack>
+        <MetricGrid compact>
+          <UsageMonitorKPI icon={BarChart3} label="请求量" value={formatNumber(stats.requests)}
+            detail={`${formatNumber(stats.failedRequests)} ${tx("失败")}`} />
+          <UsageMonitorKPI icon={Check} label="成功率" value={formatPercentOrDash(stats.successRate, stats.requests)}
+            detail={`${formatNumber(stats.successRequests)} / ${formatNumber(stats.requests)}`} />
+          <UsageMonitorKPI icon={Gauge} label="平均延时" value={stats.avgLatencyMS > 0 ? `${formatNumber(Math.round(stats.avgLatencyMS))} ms` : "—"}
+            detail={tx("最近请求")} />
+          <UsageMonitorKPI icon={CircleDollarSign} label="总成本" value={`$${formatDashboardMoney(stats.cost)}`}
+            detail={`${tx("总 Token")} ${compactNumber(stats.totalTokens)}`} />
+          <UsageMonitorKPI icon={Database} label="Token 消耗" value={compactNumber(stats.totalTokens)}
+            detail={`${tx("输入")} ${compactNumber(stats.inputTokens)} / ${tx("输出")} ${compactNumber(stats.outputTokens)}`} />
+        </MetricGrid>
 
-      <div className="usage-monitor-grid role-overview-chart-grid">
-        <article className="usage-monitor-panel traffic">
-          <div className="usage-monitor-panel-head">
-            <div>
-              <h2>{tx("调用趋势")}</h2>
-              <span>{tx("请求量与 Token 消耗趋势")}</span>
-            </div>
-            <div className="usage-monitor-legend">
+        <SummaryGrid>
+          <SummaryPanel
+            heading={tx("调用趋势")}
+            description={tx("请求量与 Token 消耗趋势")}
+            actions={<div className="usage-monitor-legend">
               <span><i className="calls" />{tx("请求")}</span>
               <span><i className="tokens" />Token</span>
-            </div>
-          </div>
-          <UsageMonitorTrafficChart points={overviewRangePoints(data, "7d")} />
-        </article>
+            </div>}
+          >
+            <UsageMonitorTrafficChart points={overviewRangePoints(data, "7d")} />
+          </SummaryPanel>
 
-        <article className="usage-monitor-panel health">
-          <div className="usage-monitor-panel-head">
-            <div>
-              <h2>{tx("请求健康时间线")}</h2>
-              <span>{tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}</span>
-            </div>
-            <strong className={stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{stats.successRate.toFixed(1)}%</strong>
-          </div>
-          <UsageHealthTimeline logs={data.logs} />
-        </article>
+          <SummaryPanel
+            heading={tx("请求健康时间线")}
+            description={tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}
+            actions={<strong className={stats.requests === 0 ? "health-rate empty" : stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{formatPercentOrDash(stats.successRate, stats.requests, 1)}</strong>}
+          >
+            <UsageHealthTimeline logs={data.logs} />
+          </SummaryPanel>
 
-        <article className="usage-monitor-panel token-mix">
-          <div className="usage-monitor-panel-head compact">
-            <div>
-              <h2>{tx("Token 结构")}</h2>
-              <span>{tx("输入和输出 Token 占比")}</span>
-            </div>
-          </div>
-          <TokenMixPanel input={stats.inputTokens} output={stats.outputTokens} total={stats.totalTokens} />
-        </article>
-      </div>
+          <SummaryPanel
+            heading={tx("Token 结构")}
+            description={tx("输入和输出 Token 占比")}
+          >
+            <TokenMixPanel input={stats.inputTokens} output={stats.outputTokens} total={stats.totalTokens} />
+          </SummaryPanel>
+        </SummaryGrid>
 
-      <div className="usage-monitor-bottom-grid role-overview-bottom-grid">
-        <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
-        <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
-        <RecentFailurePanel logs={failures} data={data} />
-      </div>
-    </section>
+        <SummaryGrid>
+          <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
+          <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
+          <RecentFailurePanel logs={failures} data={data} />
+        </SummaryGrid>
+      </WorkspacePanel>
+    </Workspace>
   );
 }
 
@@ -251,114 +159,81 @@ export function RoleUsageMonitorDashboard({
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
-  const scopeLabel = role === "team_leader" ? "团队和项目范围" : "个人可见范围";
 
   return (
     <section className="usage-monitor-dashboard">
       <header className="usage-monitor-status">
         <div className="usage-monitor-title">
-          <span className={stats.successRate >= 95 ? "usage-monitor-dot ok" : stats.successRate >= 85 ? "usage-monitor-dot warn" : "usage-monitor-dot bad"} />
+          <span className={stats.requests === 0 ? "usage-monitor-dot empty" : stats.successRate >= 95 ? "usage-monitor-dot ok" : stats.successRate >= 85 ? "usage-monitor-dot warn" : "usage-monitor-dot bad"} />
           <div>
-            <p className="eyebrow">{role === "team_leader" ? "Team Usage Monitor" : "Personal Usage Monitor"}</p>
-            <h1 className="dashboard-section-heading">{tx(role === "team_leader" ? "团队 AI 调用监控" : "我的 AI 调用监控")}</h1>
-            <span>{tx(scopeLabel)} · {tx("统计时间")} {generatedAt}</span>
+            <span>{tx("统计时间")} {generatedAt}</span>
           </div>
         </div>
         <div className="usage-monitor-actions">
-          <button className="secondary-button" onClick={() => onSelectView("usage")} type="button">
+          <Button variant="secondary" onClick={() => onSelectView("usage")} type="button">
             <BarChart3 size={15} />
             {tx(role === "team_leader" ? "团队报表" : "用量统计")}
-          </button>
-          <button className="secondary-button" onClick={() => onSelectView("audit")} type="button">
+          </Button>
+          <Button variant="secondary" onClick={() => onSelectView("audit")} type="button">
             <FileText size={15} />
             {tx("请求日志")}
-          </button>
+          </Button>
         </div>
       </header>
 
-      <div className="usage-monitor-kpis">
-        <UsageMonitorKPI label="请求量" value={formatNumber(stats.requests)} detail={countWithUnit(stats.failedRequests, "次失败", "failed", "件失敗", "failed")} icon={BarChart3} tone="blue" />
-        <UsageMonitorKPI label="成功率" value={`${formatSuccessRate(stats.successRate)}%`} detail={`${formatNumber(stats.successRequests)} / ${formatNumber(stats.requests)}`} icon={Check} tone="green" />
-        <UsageMonitorKPI label="平均延迟" value={latencyDisplay(stats.avgLatencyMS)} detail={stats.zeroLatencyRequests > 0 ? countWithUnit(stats.zeroLatencyRequests, "次无延迟记录", "zero-latency", "件の遅延なし", "zero-latency") : tx("最近请求")} icon={Gauge} tone="red" />
-        <UsageMonitorKPI label="总成本" value={`$${formatDashboardMoney(stats.cost)}`} detail={`${tx("总 Token")} ${compactNumber(stats.totalTokens)}`} icon={CircleDollarSign} tone="amber" />
-        <UsageMonitorKPI label="Token 消耗" value={compactNumber(stats.totalTokens)} detail={`${tx("输入")} ${compactNumber(stats.inputTokens)} / ${tx("输出")} ${compactNumber(stats.outputTokens)}`} icon={Database} tone="purple" />
-      </div>
+      <MetricGrid compact>
+        <UsageMonitorKPI label="请求量" value={formatNumber(stats.requests)} detail={countWithUnit(stats.failedRequests, "次失败", "failed", "件失敗", "failed")} icon={BarChart3} />
+        <UsageMonitorKPI label="成功率" value={formatPercentOrDash(stats.successRate, stats.requests)} detail={`${formatNumber(stats.successRequests)} / ${formatNumber(stats.requests)}`} icon={Check} />
+        <UsageMonitorKPI label="平均延迟" value={stats.avgLatencyMS > 0 ? latencyDisplay(stats.avgLatencyMS) : "—"} detail={stats.zeroLatencyRequests > 0 ? countWithUnit(stats.zeroLatencyRequests, "次无延迟记录", "zero-latency", "件の遅延なし", "zero-latency") : tx("最近请求")} icon={Gauge} />
+        <UsageMonitorKPI label="总成本" value={`$${formatDashboardMoney(stats.cost)}`} detail={`${tx("总 Token")} ${compactNumber(stats.totalTokens)}`} icon={CircleDollarSign} />
+        <UsageMonitorKPI label="Token 消耗" value={compactNumber(stats.totalTokens)} detail={`${tx("输入")} ${compactNumber(stats.inputTokens)} / ${tx("输出")} ${compactNumber(stats.outputTokens)}`} icon={Database} />
+      </MetricGrid>
 
-      <div className="usage-monitor-grid">
-        <article className="usage-monitor-panel traffic">
-          <div className="usage-monitor-panel-head">
-            <div>
-              <h2>{tx("调用趋势")}</h2>
-              <span>{tx("请求量与 Token 消耗趋势")}</span>
-            </div>
-            <div className="usage-monitor-legend">
-              <span><i className="calls" />{tx("请求")}</span>
-              <span><i className="tokens" />Token</span>
-            </div>
-          </div>
+      <SummaryGrid>
+        <SummaryPanel
+          heading={tx("调用趋势")}
+          description={tx("请求量与 Token 消耗趋势")}
+          actions={<div className="usage-monitor-legend">
+            <span><i className="calls" />{tx("请求")}</span>
+            <span><i className="tokens" />Token</span>
+          </div>}
+        >
           <UsageMonitorTrafficChart points={overviewRangePoints(data, "7d")} />
-        </article>
+        </SummaryPanel>
 
-        <article className="usage-monitor-panel health">
-          <div className="usage-monitor-panel-head">
-            <div>
-              <h2>{tx("请求健康时间线")}</h2>
-              <span>{tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}</span>
-            </div>
-            <strong className={stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{stats.successRate.toFixed(1)}%</strong>
-          </div>
+        <SummaryPanel
+          heading={tx("请求健康时间线")}
+          description={tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}
+          actions={<strong className={stats.requests === 0 ? "health-rate empty" : stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{formatPercentOrDash(stats.successRate, stats.requests, 1)}</strong>}
+        >
           <UsageHealthTimeline logs={data.logs} />
-        </article>
+        </SummaryPanel>
 
-        <article className="usage-monitor-panel token-mix">
-          <div className="usage-monitor-panel-head compact">
-            <div>
-              <h2>{tx("Token 结构")}</h2>
-              <span>{tx("输入和输出 Token 占比")}</span>
-            </div>
-          </div>
+        <SummaryPanel
+          heading={tx("Token 结构")}
+          description={tx("输入和输出 Token 占比")}
+        >
           <TokenMixPanel input={stats.inputTokens} output={stats.outputTokens} total={stats.totalTokens} />
-        </article>
-      </div>
+        </SummaryPanel>
+      </SummaryGrid>
 
-      <div className="usage-monitor-bottom-grid">
+      <SummaryGrid>
         <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
         <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
         <RecentFailurePanel logs={failures} data={data} />
-      </div>
+      </SummaryGrid>
     </section>
   );
 }
 
-export function UsageMonitorKPI({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  tone,
-}: {
+export function UsageMonitorKPI({ label, value, detail, icon: Icon }: {
   label: string;
   value: string;
   detail: string;
   icon: typeof Activity;
-  tone: "blue" | "green" | "red" | "amber" | "purple";
 }) {
   const ui = useCustomerTerminology();
-  const metricValue = splitDashboardMetricValue(value);
-
-  return (
-    <article className={`usage-monitor-kpi ${tone}`}>
-      <span className="usage-monitor-kpi-icon"><Icon size={17} /></span>
-      <div>
-        <span className="dashboard-kpi-label">{ui(label)}</span>
-        <strong className="dashboard-kpi-value">
-          {metricValue.amount}
-          {metricValue.unit ? <small className="dashboard-kpi-unit">{metricValue.unit}</small> : null}
-        </strong>
-        <small className="dashboard-kpi-detail">{detail}</small>
-      </div>
-    </article>
-  );
+  return <MetricCard label={<><Icon size={16} aria-hidden="true" />{ui(label)}</>} value={value} detail={detail} />;
 }
 
 export function UsageMonitorTrafficChart({ points }: { points: UsagePoint[] }) {
@@ -399,12 +274,13 @@ export function UsageMonitorTrafficChart({ points }: { points: UsagePoint[] }) {
         <path className="usage-traffic-line" d={line} />
       </svg>
       {active ? (
-        <div
-          className={xAt(activeIndex!) > 720 * 0.65 ? "overview-chart-tooltip usage-traffic-tooltip align-left" : "overview-chart-tooltip usage-traffic-tooltip"}
-          style={{ left: `${(xAt(activeIndex!) / 720) * 100}%`, top: "12%" }}>
-          <strong>{overviewDateLabel(active.date)}</strong>
-          <span><i />{tx("Token")} <b>{compactNumber(active.total_tokens)}</b></span>
-          <span><i className="requests" />{tx("请求数")} <b>{formatNumber(active.request_count)}</b></span>
+        <div className="overview-chart-tooltip-anchor" style={{ width: `${(xAt(activeIndex!) / 720) * 100}%` }}>
+          <div
+            className={xAt(activeIndex!) > 720 * 0.65 ? "overview-chart-tooltip usage-traffic-tooltip align-left" : "overview-chart-tooltip usage-traffic-tooltip"}>
+            <strong>{overviewDateLabel(active.date)}</strong>
+            <span><i />{tx("Token")} <b>{compactNumber(active.total_tokens)}</b></span>
+            <span><i className="requests" />{tx("请求数")} <b>{formatNumber(active.request_count)}</b></span>
+          </div>
         </div>
       ) : null}
     </div>
@@ -481,13 +357,10 @@ export function UsageCostRankPanel({ title, empty, rows }: { title: string; empt
   const ui = useCustomerTerminology();
   const max = Math.max(...rows.map((row) => row.cost || row.total_tokens), 1);
   return (
-    <article className="usage-monitor-panel rank">
-      <div className="usage-monitor-panel-head compact">
-        <div>
-          <h2>{ui(title)}</h2>
-          <span>{tx("按估算成本降序")}</span>
-        </div>
-      </div>
+    <SummaryPanel
+      heading={ui(title)}
+      description={tx("按估算成本降序")}
+    >
       <div className="usage-rank-list">
         {rows.length ? rows.map((row, index) => {
           const value = row.cost || row.total_tokens;
@@ -508,19 +381,16 @@ export function UsageCostRankPanel({ title, empty, rows }: { title: string; empt
           <div className="compact-empty">{tx(empty)}</div>
         )}
       </div>
-    </article>
+    </SummaryPanel>
   );
 }
 
 export function RecentFailurePanel({ logs, data }: { logs: RequestLog[]; data: AppData }) {
   return (
-    <article className="usage-monitor-panel failures">
-      <div className="usage-monitor-panel-head compact">
-        <div>
-          <h2>{tx("最近失败请求")}</h2>
-          <span>{tx("定位错误码、模型和延迟")}</span>
-        </div>
-      </div>
+    <SummaryPanel
+      heading={tx("最近失败请求")}
+      description={tx("定位错误码、模型和延迟")}
+    >
       <div className="usage-failure-list">
         {logs.length ? logs.map((log) => (
           <div className="usage-failure-row" key={log.id || log.request_id}>
@@ -534,7 +404,7 @@ export function RecentFailurePanel({ logs, data }: { logs: RequestLog[]; data: A
           <div className="compact-empty">{tx("暂无失败请求")}</div>
         )}
       </div>
-    </article>
+    </SummaryPanel>
   );
 }
 
@@ -565,7 +435,8 @@ export function OverviewRoleWorkbench({
   const healthyProviders = activeProviders.filter((provider) => provider.healthy);
   const activeRoutes = data.summary.active_route_count || data.routes.filter((route) => route.status === "active").length;
   const apiKeys = data.summary.api_key_count || data.keys.length;
-  const callableModels = playgroundModels(data).length || data.models.filter((model) => model.status === "active").length;
+  const callableModels = data.summary.playground_model_count ?? data.summary.active_model_count ??
+    (countPlaygroundModels(data.models) || data.models.filter((model) => model.status === "active").length);
   const requestCount = data.summary.request_count;
   const setupScore = overviewSetupScore(role, {
     projects: projects.length,
@@ -611,20 +482,15 @@ export function OverviewRoleWorkbench({
   return (
     <section className={`overview-workbench role-${role}`}>
       <div className="overview-workbench-main">
-        <div>
-          <p className="eyebrow">{tx(overviewRoleEyebrow(role))}</p>
-          <h2>{tx(overviewRoleTitle(role))}</h2>
-          <p>{tx(overviewRoleSummary(role))}</p>
-        </div>
         <div className="overview-workbench-controls">
           <div className="overview-readiness">
             <span>{tx("就绪度")}</span>
             <strong>{setupScore.ready}/{setupScore.total}</strong>
             <small>{tx(setupScore.label)}</small>
           </div>
-          <button className="icon-button workbench-dismiss" onClick={() => dismissGuide("dismissed")} type="button" title={tx("不再提示")}>
+          <UnstyledButton className="icon-button workbench-dismiss" onClick={() => dismissGuide("dismissed")} type="button" title={tx("不再提示")}>
             <X size={15} />
-          </button>
+          </UnstyledButton>
         </div>
       </div>
 
@@ -634,16 +500,16 @@ export function OverviewRoleWorkbench({
           <strong>{tx(primary.title)}</strong>
           <small>{tx(primary.description)}</small>
         </div>
-        <button className="button" onClick={() => openGuideTarget(primary.target)} type="button">
+        <Button variant="primary" onClick={() => openGuideTarget(primary.target)} type="button">
           {tx(primary.action)}
-        </button>
+        </Button>
       </div>
 
       <div className="overview-workbench-grid">
         {secondaryItems.map((item) => {
           const Icon = item.icon;
           return (
-            <button className="overview-workbench-item" key={item.title} onClick={() => openGuideTarget(item.target)} type="button">
+            <UnstyledButton className="overview-workbench-item" key={item.title} onClick={() => openGuideTarget(item.target)} type="button">
               <span className={`workbench-icon ${item.status}`}>
                 <Icon size={16} />
               </span>
@@ -652,7 +518,7 @@ export function OverviewRoleWorkbench({
                 <strong>{tx(item.title)}</strong>
                 <small>{tx(item.description)}</small>
               </span>
-            </button>
+            </UnstyledButton>
           );
         })}
       </div>
@@ -674,39 +540,6 @@ export function overviewWorkbenchInitialPreference(storageKey: string, setupComp
   if (window.localStorage.getItem(storageKey)) return "hide";
   window.localStorage.setItem(storageKey, "shown");
   return "show";
-}
-
-export function overviewRoleEyebrow(role: AppRole) {
-  switch (role) {
-    case "admin":
-      return "平台超管工作台";
-    case "team_leader":
-      return "团队 Leader 工作台";
-    default:
-      return "开发者工作台";
-  }
-}
-
-export function overviewRoleTitle(role: AppRole) {
-  switch (role) {
-    case "admin":
-      return "先让平台可用，再治理成本与风险";
-    case "team_leader":
-      return "先管项目和成员，再看团队用量";
-    default:
-      return "从项目 Key 和可用模型开始调用";
-  }
-}
-
-export function overviewRoleSummary(role: AppRole) {
-  switch (role) {
-    case "admin":
-      return "Provider、路由、身份源和成本治理是平台稳定运行的主路径。";
-    case "team_leader":
-      return "团队的 Key、成员和项目成本都应归属到具体项目空间。";
-    default:
-      return "确认项目、复制 Key、选择模型，然后按接口文档完成调用。";
-  }
 }
 
 export function overviewSetupScore(role: AppRole, stats: OverviewWorkbenchStats) {
@@ -866,77 +699,17 @@ export type OverviewRangeKey = "7d" | "30d" | "month";
 
 export type OverviewMetricKey = "requests" | "tokens" | "cost";
 
-export const overviewRangeTabs: Array<{ key: OverviewRangeKey; label: string }> = [
+export const overviewRangeOptions: Array<{ key: OverviewRangeKey; label: string }> = [
   { key: "7d", label: "7 天" },
   { key: "30d", label: "30 天" },
   { key: "month", label: "本月" },
 ];
 
-export const overviewMetricTabs: Array<{ key: OverviewMetricKey; label: string }> = [
+export const overviewMetricOptions: Array<{ key: OverviewMetricKey; label: string }> = [
   { key: "requests", label: "请求" },
   { key: "tokens", label: "Token" },
   { key: "cost", label: "成本" },
 ];
-
-export function OverviewMetricCard({
-  badge,
-  caption,
-  icon: Icon,
-  label,
-  value,
-  values,
-}: {
-  badge?: string;
-  caption?: string;
-  icon: typeof Activity;
-  label: string;
-  value: string;
-  values: number[];
-}) {
-  const ui = useCustomerTerminology();
-  const metricValue = splitDashboardMetricValue(value);
-
-  return (
-    <article className="metric compact-metric overview-metric-card">
-      <div className="overview-card-head">
-        <div className="metric-label dashboard-kpi-label">
-          <Icon size={17} />
-          {ui(label)}
-        </div>
-        {badge ? <span>{tx(badge)}</span> : null}
-      </div>
-      <div className="metric-value dashboard-kpi-value">
-        {metricValue.amount}
-        {metricValue.unit ? <small className="dashboard-kpi-unit">{metricValue.unit}</small> : null}
-      </div>
-      {caption ? (
-        <div className="overview-health-caption">
-          <span />
-          {tx(caption)}
-        </div>
-      ) : (
-        <OverviewSparkline values={values} />
-      )}
-    </article>
-  );
-}
-
-function splitDashboardMetricValue(value: string) {
-  const match = value.match(/^(.*?)([KM])$/);
-  return {
-    amount: match?.[1] ?? value,
-    unit: match?.[2] ?? "",
-  };
-}
-
-export function OverviewSparkline({ values }: { values: number[] }) {
-  const path = overviewLinePath(values, 160, 34, 3);
-  return (
-    <svg className="overview-sparkline" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
 
 export function OverviewTrendChart({ metric, points }: { metric: OverviewMetricKey; points: UsagePoint[] }) {
   const values = points.map((point) => usagePointMetric(point, metric));
@@ -984,15 +757,14 @@ export function OverviewTrendChart({ metric, points }: { metric: OverviewMetricK
 export function OverviewProviderShare({ rows }: { rows: Array<{ id: string; label: string; percent: number; value: number; cost: number }> }) {
   const totalCost = rows.reduce((sum, row) => sum + row.cost, 0);
   return (
-    <article className="overview-panel overview-share-panel">
-      <h2>{tx("Provider 成本占比")}</h2>
+    <SummaryPanel heading={tx("Provider 成本占比")}>
       <div className="overview-share-content">
-        <div className="overview-donut" style={{ background: overviewDonutGradient(rows) }}>
+        <OverviewDonut rows={rows}>
           <div>
-            <strong>{totalCost > 0 ? `$${compactNumber(totalCost)}` : "$0"}</strong>
+            <strong>{`$${formatMoney(totalCost)}`}</strong>
             <span>{tx("总成本")}</span>
           </div>
-        </div>
+        </OverviewDonut>
         <div className="overview-share-list">
           {rows.length ? rows.map((row, index) => (
             <div className="overview-share-row" key={row.id}>
@@ -1005,15 +777,14 @@ export function OverviewProviderShare({ rows }: { rows: Array<{ id: string; labe
           )}
         </div>
       </div>
-    </article>
+    </SummaryPanel>
   );
 }
 
 export function OverviewTopModels({ rows }: { rows: UsageBreakdownRow[] }) {
   const max = Math.max(...rows.map((row) => row.request_count), 1);
   return (
-    <article className="overview-panel overview-top-panel">
-      <h2>{tx("Top 模型 · 调用量")}</h2>
+    <SummaryPanel heading={tx("Top 模型 · 调用量")}>
       <div className="overview-top-list">
         {rows.length ? rows.map((row) => (
           <div className="overview-top-row" key={row.id}>
@@ -1029,7 +800,7 @@ export function OverviewTopModels({ rows }: { rows: UsageBreakdownRow[] }) {
           <div className="compact-empty">{tx("暂无模型调用数据")}</div>
         )}
       </div>
-    </article>
+    </SummaryPanel>
   );
 }
 
@@ -1055,7 +826,7 @@ export function overviewMetricValue(points: UsagePoint[], metric: OverviewMetric
   const total = values.reduce((sum, value) => sum + value, 0);
   return {
     value: overviewMetricDisplay(total, metric),
-    delta: overviewDeltaLabel(values),
+    delta: usageTrendDelta(values),
   };
 }
 
@@ -1063,18 +834,6 @@ export function overviewMetricDisplay(value: number, metric: OverviewMetricKey) 
   if (metric === "cost") return `$${formatMoney(value)}`;
   if (metric === "tokens") return compactNumber(value);
   return formatNumber(Math.round(value || 0));
-}
-
-export function overviewDeltaLabel(values: number[]) {
-  const clean = values.filter((value) => Number.isFinite(value));
-  if (clean.length < 2) return "+0%";
-  const previous = clean[0] || 0;
-  const current = clean.at(-1) || 0;
-  if (previous <= 0 && current <= 0) return "+0%";
-  if (previous <= 0) return "+100%";
-  const delta = ((current - previous) / previous) * 100;
-  const sign = delta >= 0 ? "+" : "";
-  return `${sign}${delta.toFixed(Math.abs(delta) >= 10 ? 0 : 1)}%`;
 }
 
 export function overviewRangeLabel(range: OverviewRangeKey) {
@@ -1144,20 +903,6 @@ export function overviewProviderShareRows(data: AppData) {
   });
 }
 
-export function overviewDonutGradient(rows: Array<{ percent: number }>) {
-  if (!rows.length || rows.every((row) => row.percent <= 0)) return "conic-gradient(var(--surface-3) 0 100%)";
-  const colors = ["var(--accent)", "var(--accent-2)", "var(--ink-4)"];
-  let start = 0;
-  const segments = rows.map((row, index) => {
-    const end = Math.min(100, start + row.percent);
-    const segment = `${colors[index] ?? "var(--border-strong)"} ${start}% ${end}%`;
-    start = end;
-    return segment;
-  });
-  if (start < 100) segments.push(`var(--surface-3) ${start}% 100%`);
-  return `conic-gradient(${segments.join(", ")})`;
-}
-
 export function overviewTopModelRows(data: AppData) {
   const breakdownRows = (data.breakdown.models ?? [])
     .filter((row) => row.request_count > 0 || row.total_tokens > 0)
@@ -1221,25 +966,6 @@ export function roleUsageMonitorStats(data: AppData) {
     totalTokens: data.summary.total_tokens,
     cost: data.summary.estimated_cost_usd,
   };
-}
-
-function TokenKpiCard({ icon, label, value, detail, tone, accent, unit, prefix }: { icon: ReactNode; label: string; value: string; detail: string; tone: "violet" | "purple" | "indigo"; accent?: boolean; unit?: string; prefix?: string }) {
-  const ui = useCustomerTerminology();
-  return (
-    <article className={`token-kpi-card ${tone}`}>
-      <span className="token-kpi-deco" aria-hidden="true" />
-      <div className="token-kpi-icon" aria-hidden="true">{icon}</div>
-      <div className="token-kpi-copy">
-        <p className="token-kpi-label dashboard-kpi-label">{ui(label)}</p>
-        <p className={accent ? "token-kpi-value dashboard-kpi-value accent" : "token-kpi-value dashboard-kpi-value"}>
-          {prefix ? <em>{prefix}</em> : null}
-          {value}
-          {unit ? <small className="dashboard-kpi-unit">{unit}</small> : null}
-        </p>
-        <p className="token-kpi-detail">{detail}</p>
-      </div>
-    </article>
-  );
 }
 
 export function usageDashboardCostRows(rows: UsageBreakdownRow[], labelFor: (row: UsageBreakdownRow) => string): UsageDashboardRankRow[] {

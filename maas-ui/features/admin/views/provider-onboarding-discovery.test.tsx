@@ -48,9 +48,9 @@ describe("Provider onboarding discovery", () => {
     />);
     try {
       await act(async () => fireEvent.click(screen.getByRole("button", { name: /自定义供应商/ })));
-      fireEvent.change(screen.getByLabelText("渠道名称", { exact: true }), { target: { value: "Custom Discovery" } });
-      fireEvent.change(screen.getByLabelText("Base URL", { exact: true }), { target: { value: "https://custom.example.test/v1" } });
-      fireEvent.change(screen.getByLabelText("API Key", { exact: true }), { target: { value: "synthetic-key" } });
+      fireEvent.change(screen.getByLabelText(/^渠道名称\*?$/), { target: { value: "Custom Discovery" } });
+      fireEvent.change(screen.getByLabelText(/^Base URL\*?$/), { target: { value: "https://custom.example.test/v1" } });
+      fireEvent.change(screen.getByLabelText(/^API Key\*?$/), { target: { value: "synthetic-key" } });
       expect(discoveredConnections).toHaveLength(0);
 
       await act(async () => fireEvent.click(screen.getByRole("button", { name: buttonName })));

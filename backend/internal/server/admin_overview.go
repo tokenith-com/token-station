@@ -37,10 +37,22 @@ func (s *Server) serveAdminOverview(w http.ResponseWriter, r *http.Request, user
 		}
 		alerts = recent
 	}
-	models, err := store.QueryOverviewModelCounts(ctx, global)
-	if err != nil {
-		writeError(w, r, NewHTTPError(503, "overview_unavailable", "Overview is temporarily unavailable"))
-		return
+	var models OverviewModelCounts
+	if global {
+		var err error
+		models, err = store.QueryOverviewModelCounts(ctx, true)
+		if err != nil {
+			writeError(w, r, NewHTTPError(503, "overview_unavailable", "Overview is temporarily unavailable"))
+			return
+		}
+	} else {
+		for _, model := range scoped.routedModelsForAdminUser(user) {
+			models.Total++
+			models.Active++
+			if model.Modality == "" || model.Modality == "chat" {
+				models.Playground++
+			}
+		}
 	}
 	apiKeys := len(scoped.filterAPIKeysForUser(user, store.ListAPIKeys()))
 	users := len(scoped.filterAdminUsersForUser(user, store.ListAdminUsers()))
@@ -70,7 +82,6 @@ func (s *Server) serveAdminOverview(w http.ResponseWriter, r *http.Request, user
 		"summary": summary, "summary_status": status,
 		"projects":  projects,
 		"providers": providers, "provider_resources": resources,
-		"models": scoped.modelAccessViews(scoped.accessibleModelsForAdminUser(user)),
 		"alerts": alerts,
 	})
 }

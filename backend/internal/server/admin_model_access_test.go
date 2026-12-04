@@ -9,7 +9,38 @@ import (
 	"time"
 )
 
-func TestAdminOverviewModelsRespectProjectAccess(t *testing.T) {
+func TestConsumerCatalogAndOverviewUseDedicatedProjectWithoutMembership(t *testing.T) {
+	store := newTestMemoryStore(t)
+	for _, name := range []string{"consumer-allowed", "platform-only"} {
+		store.AddModel(Model{Name: name, Modality: "chat", Status: StatusActive})
+		store.AddRoute(ModelRoute{ModelName: name, Status: StatusActive})
+	}
+	store.CreateProject(Project{ID: consumerProjectID, Name: "Consumer", Status: StatusActive,
+		ModelAccessMode: ModelAccessModeRestricted, AllowedModels: []string{"consumer-allowed"}})
+	token := createAdminOperationMethodRoutingSession(t, store, "catalog-consumer", "consumer")
+	app := newManagedTestServer(t, store).Handler()
+	response := doJSON(t, app, http.MethodGet, "/api/admin/models", nil, token)
+	var catalog struct{ Data []Model }
+	if response.Code != http.StatusOK || json.Unmarshal([]byte(response.Body), &catalog) != nil {
+		t.Fatalf("consumer catalog: status %d", response.Code)
+	}
+	if len(catalog.Data) != 1 || catalog.Data[0].Name != "consumer-allowed" {
+		t.Fatalf("consumer catalog = %+v", catalog.Data)
+	}
+	overview := doJSON(t, app, http.MethodGet, "/api/admin/overview", nil, token)
+	var counts struct {
+		Projects []Project
+		Summary  map[string]float64
+	}
+	if overview.Code != http.StatusOK || json.Unmarshal([]byte(overview.Body), &counts) != nil {
+		t.Fatalf("consumer overview: status %d", overview.Code)
+	}
+	if len(counts.Projects) != 0 || counts.Summary["model_count"] != 1 {
+		t.Fatalf("consumer overview contains %d projects and %v models", len(counts.Projects), counts.Summary["model_count"])
+	}
+}
+
+func TestAdminModelCatalogAndOverviewCountsRespectProjectAccess(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		role     string
@@ -98,23 +129,35 @@ func TestAdminOverviewModelsRespectProjectAccess(t *testing.T) {
 				t.Fatal(err)
 			}
 			app := newManagedTestServer(t, store).Handler()
-			response := doJSON(t, app, http.MethodGet, "/api/admin/overview", nil, session.Token)
+			response := doJSON(t, app, http.MethodGet, "/api/admin/models", nil, session.Token)
 			if response.Code != http.StatusOK {
-				t.Fatalf("overview status = %d: %s", response.Code, response.Body)
+				t.Fatalf("catalog status = %d: %s", response.Code, response.Body)
 			}
 			var payload struct {
-				Models []Model `json:"models"`
+				Data []Model `json:"data"`
 			}
 			if err := json.Unmarshal([]byte(response.Body), &payload); err != nil {
 				t.Fatal(err)
 			}
-			got := make([]string, 0, len(payload.Models))
-			for _, model := range payload.Models {
+			got := make([]string, 0, len(payload.Data))
+			for _, model := range payload.Data {
 				got = append(got, model.Name)
 			}
 			sort.Strings(got)
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("overview models = %v, want %v", got, tc.want)
+				t.Fatalf("catalog models = %v, want %v", got, tc.want)
+			}
+			overview := doJSON(t, app, http.MethodGet, "/api/admin/overview", nil, session.Token)
+			var summary struct {
+				Summary struct {
+					Count int `json:"model_count"`
+				} `json:"summary"`
+			}
+			if overview.Code != http.StatusOK || json.Unmarshal([]byte(overview.Body), &summary) != nil {
+				t.Fatalf("overview status = %d: %s", overview.Code, overview.Body)
+			}
+			if summary.Summary.Count != len(tc.want) {
+				t.Fatalf("overview model count = %d, want %d", summary.Summary.Count, len(tc.want))
 			}
 		})
 	}

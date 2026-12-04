@@ -130,6 +130,6 @@ describe("API key setup", () => {
 
   it.each(["disabled", "revoked", "expired"])("warns when a saved key is %s", status => {
     render(<APIKeyAccessModal baseURL="https://gateway.example.test" apiKey={{ ...savedKey, status: status === "expired" ? "active" : status, expires_at: status === "expired" ? "2000-01-01T00:00:00Z" : undefined }} onClose={() => undefined} />);
-    expect(screen.getByRole("status")).toHaveTextContent("不能用于发起请求");
+    expect(screen.getByRole("alert")).toHaveTextContent("不能用于发起请求");
   });
 });

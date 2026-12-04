@@ -1,5 +1,7 @@
+import { RequiredMark, Alert, Button, Input, InputShell, ModalFrame, FilterBar, Select } from "@/components/ui";
 import { Download, Upload, X } from "lucide-react";
-import { type Dispatch, type FormEvent, type SetStateAction, useRef } from "react";
+import { type Dispatch, type FormEvent, type SetStateAction, useId, useRef } from "react";
+import { useModalFocus } from "../shared/modal-focus";
 import { tx } from "../i18n/runtime";
 import { PluginPermissionDiffPreview, type PluginPermissionDiffPreviewDraft } from "./plugin-permission-diff-preview";
 
@@ -30,80 +32,42 @@ export function PluginInstallDialog({
   onPermissionPreview: () => void;
   setDraft: Dispatch<SetStateAction<PluginInstallDraft>>;
 }) {
-  return (
-    <div className="modal-backdrop plugin-install-backdrop" role="presentation">
-      <div aria-labelledby="plugin-install-title" aria-modal="true" className="modal plugin-install-modal" role="dialog">
-        <div className="modal-header">
-          <div>
-            <p className="eyebrow">{tx("插件管理")}</p>
-            <h2 id="plugin-install-title">{tx("安装插件包")}</h2>
-          </div>
-          <button aria-label={tx("关闭")} className="icon-button" onClick={onClose} type="button">
-            <X size={18} />
-          </button>
-        </div>
-        <div className="plugin-install-modal-body">
-          <PluginInstallFields
-            draft={draft}
-            onInstall={onInstall}
-            onPermissionPreview={onPermissionPreview}
-            permissionPreviewDraft={permissionPreviewDraft}
-            setDraft={setDraft}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function PluginInstallFields({
-  draft,
-  permissionPreviewDraft,
-  onInstall,
-  onPermissionPreview,
-  setDraft,
-}: {
-  draft: PluginInstallDraft;
-  permissionPreviewDraft: PluginPermissionDiffPreviewDraft;
-  onInstall: (event: FormEvent<HTMLFormElement>) => void;
-  onPermissionPreview: () => void;
-  setDraft: Dispatch<SetStateAction<PluginInstallDraft>>;
-}) {
+  const focus = useModalFocus<HTMLFormElement>(() => { if (!draft.busy) onClose(); });
+  const titleId = useId();
+  const checksumHelpId = useId();
+  const fileNameId = useId();
   const packageInputRef = useRef<HTMLInputElement | null>(null);
+  const canPreview = draft.source === "url" && Boolean(draft.downloadURL.trim()) && /^[0-9a-f]{64}$/i.test(draft.checksumSHA256.trim());
+
+  function selectSource(source: PluginInstallDraft["source"]) {
+    if (source === draft.source) return;
+    setDraft(current => ({ ...current, source, error: "", result: "" }));
+  }
+
   return (
-    <form className="plugin-action-runner plugin-install-runner" onSubmit={onInstall}>
-      <section className="plugin-install-panel plugin-install-source-panel">
-        <div className="plugin-install-panel-head">
-          <h3>{tx("安装方式")}</h3>
+    <div className="modal-backdrop" role="presentation">
+      <ModalFrame as="form" aria-labelledby={titleId} className="modal plugin-install-modal" onSubmit={onInstall} {...focus}>
+        <div className="modal-header">
+          <h2 id={titleId}>{tx("安装插件包")}</h2>
+          <Button variant="ghost" aria-label={tx("关闭")} disabled={draft.busy} onClick={onClose} type="button">
+            <X size={18} aria-hidden="true" />
+          </Button>
         </div>
-        <div className="plugin-install-source settings-tabs" role="tablist" aria-label={tx("安装方式")}>
-          <button
-            aria-selected={draft.source === "url"}
-            className={draft.source === "url" ? "settings-tab active" : "settings-tab"}
-            onClick={() => setDraft((current) => ({ ...current, source: "url", error: "" }))}
-            role="tab"
-            type="button"
-          >
-            {tx("URL 安装")}
-          </button>
-          <button
-            aria-selected={draft.source === "upload"}
-            className={draft.source === "upload" ? "settings-tab active" : "settings-tab"}
-            onClick={() => setDraft((current) => ({ ...current, source: "upload", error: "" }))}
-            role="tab"
-            type="button"
-          >
-            {tx("上传 ZIP")}
-          </button>
-        </div>
-        <div className="plugin-install-source-body">
+        <div className="modal-scroll-body plugin-install-runner">
+          <FilterBar>
+            <Select aria-label={tx("安装方式")} value={draft.source} disabled={draft.busy}
+              onChange={event => selectSource(event.target.value === "url" ? "url" : "upload")}>
+              <option value="upload">{tx("上传 ZIP")}</option>
+              <option value="url">{tx("URL 安装")}</option>
+            </Select>
+          </FilterBar>
           {draft.source === "url" ? (
             <label className="plugin-action-field" key="plugin-install-url-source">
-              <span>{tx("下载 URL")}</span>
-              <input
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  setDraft((current) => ({ ...current, downloadURL: value }));
+              <span>{tx("下载 URL")}<RequiredMark /></span>
+              <Input
+                onChange={event => {
+                  const downloadURL = event.currentTarget.value;
+                  setDraft(current => ({ ...current, downloadURL }));
                 }}
                 placeholder="https://plugins.example/plugin.zip"
                 required
@@ -112,107 +76,82 @@ export function PluginInstallFields({
               />
             </label>
           ) : (
-            <div className="plugin-action-field plugin-upload-field" key="plugin-install-upload-source">
-              <span>{tx("插件 ZIP 包")}</span>
-              <div className="plugin-install-upload-row">
+            <div className="plugin-action-field" key="plugin-install-upload-source">
+              <span>{tx("插件 ZIP 包")}<RequiredMark /></span>
+              <InputShell className="plugin-install-upload-row">
                 <input
                   accept=".zip,application/zip,application/x-zip-compressed"
                   aria-label={tx("插件 ZIP 包")}
-                  className="plugin-install-file-input"
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0] ?? null;
-                    setDraft((current) => ({ ...current, packageFile: file, error: "" }));
+                  className="sr-only"
+                  onChange={event => {
+                    const packageFile = event.currentTarget.files?.[0] ?? null;
+                    setDraft(current => ({ ...current, packageFile, error: "" }));
                   }}
                   ref={packageInputRef}
-                  required
+                  required={!draft.packageFile}
+                  tabIndex={-1}
                   type="file"
                 />
-                <button
-                  className="secondary-button plugin-install-file-button"
-                  onClick={() => packageInputRef.current?.click()}
-                  type="button"
-                >
+                <Button variant="secondary" aria-describedby={fileNameId} onClick={() => packageInputRef.current?.click()} type="button">
                   <Upload size={14} />
-                  <span>{tx("选择 ZIP")}</span>
-                </button>
-                <span className={`plugin-install-file-name${draft.packageFile ? " has-value" : ""}`}>
+                  {tx("选择 ZIP")}
+                </Button>
+                <span className="plugin-install-file-name" id={fileNameId} title={draft.packageFile?.name}>
                   {draft.packageFile?.name ?? tx("未选择文件")}
                 </span>
-              </div>
+              </InputShell>
             </div>
           )}
-        </div>
-      </section>
-      <section className="plugin-install-panel plugin-install-settings-panel">
-        <div className="plugin-install-panel-head">
-          <h3>{tx("安装选项")}</h3>
-        </div>
-        <label className="plugin-action-field plugin-install-checksum-field">
-          <span>{tx("SHA-256 校验")}</span>
-          <input
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              setDraft((current) => ({ ...current, checksumSHA256: value }));
-            }}
-            required={draft.source === "url"}
-            value={draft.checksumSHA256}
-          />
-        </label>
-        <div className="plugin-install-toggle-grid">
-          <label className="plugin-install-toggle">
-            <input
-              checked={draft.replace}
-              onChange={(event) => {
-                const checked = event.currentTarget.checked;
-                setDraft((current) => ({ ...current, replace: checked }));
+          <label className="plugin-action-field">
+            <span>{tx("SHA-256 校验")}{draft.source === "url" && <RequiredMark />}</span>
+            <Input
+              onChange={event => {
+                const checksumSHA256 = event.currentTarget.value;
+                setDraft(current => ({ ...current, checksumSHA256 }));
               }}
-              type="checkbox"
+              aria-describedby={checksumHelpId}
+              autoComplete="off"
+              pattern="[0-9A-Fa-f]{64}"
+              placeholder={tx("64 位十六进制字符（0–9、a–f）")}
+              required={draft.source === "url"}
+              value={draft.checksumSHA256}
             />
-            <span>{tx("允许替换")}</span>
           </label>
-          <label className="plugin-install-toggle">
-            <input
-              checked={draft.enable}
-              onChange={(event) => {
-                const checked = event.currentTarget.checked;
-                setDraft((current) => ({ ...current, enable: checked }));
-              }}
-              type="checkbox"
-            />
-            <span>{tx("安装后启用")}</span>
-          </label>
+          <small className="plugin-install-help" id={checksumHelpId}>{tx("使用发布方提供的 SHA-256 校验值，验证插件包的完整性。")}</small>
+          <div className="plugin-install-options">
+            <label>
+              <input checked={draft.replace} onChange={event => {
+                const replace = event.currentTarget.checked;
+                setDraft(current => ({ ...current, replace }));
+              }} type="checkbox" />
+              <span>{tx("允许替换")}</span>
+            </label>
+            <label>
+              <input checked={draft.enable} onChange={event => {
+                const enable = event.currentTarget.checked;
+                setDraft(current => ({ ...current, enable }));
+              }} type="checkbox" />
+              <span>{tx("安装后启用")}</span>
+            </label>
+          </div>
+          {(permissionPreviewDraft.preview || permissionPreviewDraft.error) && (
+            <PluginPermissionDiffPreview draft={permissionPreviewDraft} onPreview={onPermissionPreview} showAction={false} />
+          )}
+          {draft.error && <Alert compact>{draft.error}</Alert>}
+          {draft.result && <Alert compact variant="success">{draft.result}</Alert>}
         </div>
-      </section>
-      <section className="plugin-install-panel plugin-install-preview-panel">
-        <div className="plugin-install-panel-head">
-          <h3>{tx("安全校验")}</h3>
-          <button
-            className="secondary-button compact-button plugin-install-preview-button"
-            disabled={draft.busy || permissionPreviewDraft.busy || draft.source !== "url" || !draft.downloadURL.trim() || !draft.checksumSHA256.trim()}
-            onClick={onPermissionPreview}
-            type="button"
-          >
+        <div className="modal-actions">
+          <Button variant="secondary" disabled={draft.busy || permissionPreviewDraft.busy || !canPreview}
+            onClick={onPermissionPreview} type="button">
             {tx(permissionPreviewDraft.busy ? "预览中" : "预览权限")}
-          </button>
+          </Button>
+          <Button variant="primary" disabled={draft.busy} type="submit">
+            <Download size={14} />
+            {tx(draft.busy ? "安装中" : "安装插件")}
+          </Button>
         </div>
-        <PluginPermissionDiffPreview
-          disabled={draft.source !== "url" || !draft.downloadURL.trim() || !draft.checksumSHA256.trim()}
-          draft={permissionPreviewDraft}
-          onPreview={onPermissionPreview}
-          showAction={false}
-        />
-      </section>
-      <div className="plugin-install-footer">
-        <div className="plugin-install-status">
-          {draft.error ? <p className="provider-quota-error">{draft.error}</p> : null}
-          {draft.result ? <p className="empty-state">{draft.result}</p> : null}
-        </div>
-        <button className="secondary-button plugin-action-button plugin-install-submit" disabled={draft.busy} type="submit">
-          <Download size={14} />
-          <span>{tx(draft.busy ? "安装中" : "安装插件")}</span>
-        </button>
-      </div>
-    </form>
+      </ModalFrame>
+    </div>
   );
 }
 

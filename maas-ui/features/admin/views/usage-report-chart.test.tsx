@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { UsageReport } from "../core/usage-report-types";
 import { setActiveLanguage } from "../i18n/runtime";
-import { UsageReportChart, UsageReportMetrics } from "./usage-report-chart";
+import { UsageReportChart } from "./usage-report-chart";
+import { UsageSummaryCards } from "./usage-summary";
 
 const report: UsageReport = {
   range: "7d", timezone: "America/Los_Angeles", granularity: "day", window_start: "2026-10-02T07:00:00Z", window_end: "2026-10-09T07:00:00Z",
@@ -13,8 +14,8 @@ const report: UsageReport = {
 
 describe("Usage report metrics and chart", () => {
   it("keeps cached and reasoning tokens within the reported input and output totals", () => {
-    render(<><UsageReportMetrics report={report} /><UsageReportChart report={report} /></>);
-    expect(within(screen.getByRole("group", { name: "Token 消耗" })).getByTitle("1,600")).toBeInTheDocument();
+    render(<><UsageSummaryCards summary={report.summary} scope={{ kind: "period" }} /><UsageReportChart report={report} /></>);
+    expect(within(screen.getByRole("group", { name: "总 Token" })).getByTitle("1,600")).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "缓存读取" })).getByText("缓存命中率 25%")).toBeVisible();
     expect(within(screen.getByRole("group", { name: "推理 Token" })).getByText("已计入输出 Token")).toBeVisible();
     expect(within(screen.getByRole("group", { name: "请求数" })).getByText("错误 2 次")).toBeVisible();
@@ -46,9 +47,10 @@ describe("Usage report metrics and chart", () => {
   });
 
   it("handles zero usage without invalid percentages and still charts failed requests", () => {
-    const empty = { ...report, summary: { ...report.summary, input_tokens: 0, output_tokens: 0, total_tokens: 0, cached_input_tokens: 0 }, timeseries: [] };
-    const { rerender } = render(<><UsageReportMetrics report={empty} /><UsageReportChart report={empty} /></>);
-    expect(screen.getByText("缓存命中率 0%")).toBeVisible();
+    const empty = { ...report, summary: { ...report.summary, input_tokens: 0, output_tokens: 0, total_tokens: 0, cached_input_tokens: 0, estimated_cost_usd: 0 }, timeseries: [] };
+    const { rerender } = render(<><UsageSummaryCards summary={empty.summary} scope={{ kind: "period" }} /><UsageReportChart report={empty} /></>);
+    expect(screen.getByText("缓存命中率 —")).toBeVisible();
+    expect(screen.getByRole("group", { name: "估算成本" })).toHaveTextContent("$0.00");
     expect(screen.getByText("此时间范围内暂无用量")).toBeVisible();
     rerender(<UsageReportChart report={{ ...empty, timeseries: [{ ...report.timeseries[0], input_tokens: 0, output_tokens: 0, total_tokens: 0 }] }} />);
     expect(screen.queryByText("此时间范围内暂无用量")).not.toBeInTheDocument();

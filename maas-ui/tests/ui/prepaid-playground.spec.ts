@@ -126,7 +126,7 @@ test.describe("wallet reconciliation", () => {
 
     await page.goto("/billing/");
     await page.getByRole("tab", { name: "支付与钱包对账", exact: true }).click();
-    await page.getByRole("button", { name: "待结算请求", exact: true }).click();
+    await page.getByRole("combobox", { name: "对账记录" }).selectOption("pending");
     await page.getByRole("button", { name: "结算待核对请求", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("扣费金额（元）").fill("0.0003");

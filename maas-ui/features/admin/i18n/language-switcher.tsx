@@ -1,3 +1,4 @@
+import { FloatingPanel, UnstyledButton } from "@/components/ui";
 import { Check, ChevronDown, Globe2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ export function LanguageSwitcher({
   return (
     <div className={className ? `language-switcher ${className}` : "language-switcher"} role="radiogroup" aria-label={tx("界面语言")}>
       {languageOptions.map((option) => (
-        <button
+        <UnstyledButton
           aria-checked={language === option.value}
           className={language === option.value ? "active" : ""}
           key={option.value}
@@ -24,7 +25,7 @@ export function LanguageSwitcher({
           type="button"
         >
           <span>{languageOptionLabel(option, language)}</span>
-        </button>
+        </UnstyledButton>
       ))}
     </div>
   );
@@ -115,7 +116,7 @@ export function LanguageSelect({
 
   return (
     <div className={className ? `language-select ${className}` : "language-select"} ref={containerRef}>
-      <button
+      <UnstyledButton
         aria-controls={open ? menuID : undefined}
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -129,21 +130,21 @@ export function LanguageSelect({
         <Globe2 aria-hidden="true" size={16} />
         <span className="language-select-label">{current.nativeLabel}</span>
         <ChevronDown aria-hidden="true" className="language-select-chevron" size={14} />
-      </button>
+      </UnstyledButton>
       {open && typeof document !== "undefined" ? createPortal(
-        <div
+        <FloatingPanel
           aria-label={tx("界面语言")}
           className="language-select-options"
           data-theme={menuTheme}
           id={menuID}
           ref={optionsRef}
           role="listbox"
-          style={position}
+          position={position}
         >
           {languageOptions.map((option) => {
             const selected = language === option.value;
             return (
-              <button
+              <UnstyledButton
                 aria-selected={selected}
                 className={selected ? "language-select-option selected" : "language-select-option"}
                 key={option.value}
@@ -154,10 +155,10 @@ export function LanguageSelect({
               >
                 <span>{option.nativeLabel}</span>
                 {selected ? <Check aria-hidden="true" size={15} /> : null}
-              </button>
+              </UnstyledButton>
             );
           })}
-        </div>,
+        </FloatingPanel>,
         document.body,
       ) : null}
     </div>

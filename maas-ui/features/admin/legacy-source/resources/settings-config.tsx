@@ -1,3 +1,4 @@
+import { systemSettingConfig } from "../../resources/settings-config";
 import { type AdminResource, type FieldConfig, notificationChannelTemplates, type ResourceConfig, type SQLiteBackup, type ViewKey } from "../core/types";
 import { notificationChannelLabel, notificationChannelTargetSummary, notificationChannelType, notificationChannelUsesEmail, notificationChannelUsesIncomingWebhook, notificationChannelUsesTelegram, notificationChannelUsesWhatsApp, notificationCredentialSummary } from "../domain/catalog";
 import { apiKeyOwnerSelectOptions, costCenterLabel, costCenterSelectOptions, fieldSummary, oauthDefaultProjectRoleOptions, ownerUserLabel, projectMemberProjectSelectOptions, roleDisplayName, stringifyValue, teamMemberCount, teamSelectOptions, userSelectOptions } from "../domain/entities";
@@ -133,104 +134,7 @@ function formatQuotaUsage(template: string, usage: { requests: number; total_tok
   });
 }
 
-export function systemSettingConfig(): ResourceConfig<AdminResource> {
-  const base = genericResourceConfig("settings", "系统设置", "网关地址、审计保留、企业集成和默认策略", [
-    { key: "public_base_url", label: "公开 Base URL", help: "对外展示给业务系统和 API 文档示例的网关地址。" },
-    { key: "default_timeout", label: "默认超时", help: "网关转发上游请求的默认等待时间，例如 120s。" },
-    { key: "audit_retention", label: "审计保留", help: "请求和响应正文的保留周期，范围为 1d 至 3650d；请求元数据不会被清理。" },
-    { key: "dashboard_timezone", label: "用量看板时区", placeholder: "UTC", help: "用于当天用量和使用趋势的自然日边界。请填写 IANA 时区，例如 UTC、Asia/Shanghai 或 America/New_York。" },
-    { key: "quota_timezone", label: "配额时区", placeholder: "UTC", help: "每日和每月配额按此时区的零点重置，默认 UTC。可填写 Asia/Shanghai 等 IANA 时区。修改不会重新归属历史用量。" },
-    { key: "plugin_marketplace_url", label: "插件市场地址", placeholder: "", help: "插件管理页右上角打开的插件市场网站地址。必须使用 HTTP 或 HTTPS。" },
-    { key: "api_key_prefix", label: "API Key 前缀", placeholder: "sk_", help: "新建和轮换 Key 时使用；建议以 _ 结尾，例如 sk_。" },
-    { key: "api_key_random_length", label: "API Key 随机长度", type: "number", placeholder: "48", help: "前缀后面的随机字符数，系统会限制在 24-128 之间。" },
-    {
-      key: "provider_egress_mode",
-      label: "Provider 出口模式",
-      type: "select",
-      optionsFromData: () => [
-        { value: "inherit_environment", label: "继承环境变量代理" },
-        { value: "direct", label: "直接连接" },
-        { value: "configured_proxy", label: "使用统一代理" },
-      ],
-      required: true,
-      help: "适用于 Provider 上游请求；本机与内网目标默认直连。其他目标默认继承 HTTP_PROXY、HTTPS_PROXY 和 NO_PROXY。",
-    },
-    {
-      key: "provider_proxy_protocol",
-      label: "代理协议",
-      type: "select",
-      options: ["http", "https"],
-      required: true,
-      visible: (values) => values.provider_egress_mode === "configured_proxy",
-      help: "支持 HTTP 或 HTTPS forward proxy，不支持 SOCKS5。",
-    },
-    {
-      key: "provider_proxy_host",
-      label: "代理 Host",
-      required: true,
-      visible: (values) => values.provider_egress_mode === "configured_proxy",
-    },
-    {
-      key: "provider_proxy_port",
-      label: "代理端口",
-      type: "number",
-      required: true,
-      visible: (values) => values.provider_egress_mode === "configured_proxy",
-    },
-    {
-      key: "provider_proxy_auth_enabled",
-      label: "启用代理 Basic 认证",
-      type: "boolean",
-      visible: (values) => values.provider_egress_mode === "configured_proxy",
-    },
-    {
-      key: "provider_proxy_username",
-      label: "代理用户名",
-      required: true,
-      visible: (values) => values.provider_egress_mode === "configured_proxy" && values.provider_proxy_auth_enabled === "true",
-    },
-    {
-      key: "provider_proxy_password",
-      label: "代理密码",
-      type: "password",
-      autoComplete: "new-password",
-      help: "密码会加密保存；编辑时留空表示保留原密码，关闭认证会清除用户名和密码。",
-      visible: (values) => values.provider_egress_mode === "configured_proxy" && values.provider_proxy_auth_enabled === "true",
-    },
-    {
-      key: "provider_synthetic_dns_enabled",
-      label: "允许 Provider 使用 Synthetic DNS / Fake-IP",
-      type: "boolean",
-      help: "仅当 TokenStation 所在主机启用了 Fake-IP 代理，且 Provider 域名因此解析到合成地址时开启。该例外只用于域名解析结果，不允许把字面量 IP 直接配置为 Provider Base URL。",
-    },
-    {
-      key: "provider_synthetic_dns_allow_private_ranges",
-      label: "允许信任私网 / ULA Synthetic DNS 网段（高风险）",
-      type: "boolean",
-      visible: (values) => values.provider_synthetic_dns_enabled === "true",
-      help: "默认仍禁止 RFC1918 私网和 IPv6 ULA。仅当代理确实把这些范围用作 Fake-IP 池（例如部分 Xray IPv6 配置）时开启；开启后，恶意或被劫持的 Provider 域名可能访问该范围内的真实内网服务。",
-    },
-    {
-      key: "provider_synthetic_dns_cidrs",
-      label: "Synthetic DNS / Fake-IP 网段",
-      type: "textarea",
-      placeholder: "198.18.0.0/15",
-      help: "安全提示：每行一个 CIDR，必须与本机代理的实际 Fake-IP 池一致。198.18.0.0/15 是基准测试保留网段，只是常被代理软件用作 Fake-IP，并非 Fake-IP 专属；不同软件或配置可使用其他网段。配置过宽或填入真实内网会削弱 SSRF 防护。loopback、link-local、metadata、multicast、NAT64 等敏感范围始终禁止。",
-    },
-  ]);
-  return {
-    ...base,
-    eyebrow: "基础设置",
-    create: undefined,
-    remove: undefined,
-    toForm: (item) => ({
-      ...(base.toForm?.(item) ?? {}),
-      quota_timezone: stringifyValue(item.fields?.quota_timezone) || "UTC",
-      dashboard_timezone: stringifyValue(item.fields?.dashboard_timezone) || "UTC",
-      plugin_marketplace_url: stringifyValue(item.fields?.plugin_marketplace_url) || "",
-    }),
-  };
-}
+export { groupGatewaySettingFields, systemSettingConfig } from "../../resources/settings-config";
 
 export function identityProviderConfig(): ResourceConfig<AdminResource> {
   const fields: FieldConfig[] = [

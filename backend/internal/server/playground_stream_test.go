@@ -62,10 +62,7 @@ func findPlaygroundSSEEvent(t *testing.T, events []playgroundSSEEvent, name stri
 
 func newPlaygroundTestServer(t *testing.T) (*Server, *GormStore) {
 	t.Helper()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	return newManagedTestServer(t, store), store
 }
 

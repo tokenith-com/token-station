@@ -128,9 +128,6 @@ func TestEmbeddingsPrivacyPreHookCanRewriteInputBeforeProvider(t *testing.T) {
 
 func newEmbeddingsCacheHookTestServer(t *testing.T) *Server {
 	t.Helper()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	return newManagedTestServer(t, store)
 }

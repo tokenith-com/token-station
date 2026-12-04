@@ -1,3 +1,4 @@
+import { expectCompactFilterGaps } from "./shared-layout";
 import { capture, expect, test } from "./harness";
 import { model, project, user } from "./fixtures/shell";
 
@@ -14,24 +15,27 @@ for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? 
   api.define("GET", "/api/admin/api-keys", () => ({ json: { data: [{ id: "fixture-key", name: "Fixture key", project_id: project.id, owner_user_id: user.id, key_prefix: "sk-fixture", key_suffix: "1234", status: "active" }] } }), query => { expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "1000", limit: "1000" }); });
   api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [], pagination: { page: 1, page_size: 20, total: 0, total_pages: 0 }, summary: { all: 0, ok: 0, error: 0, average_latency_ms: 0 } } }), query => { expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "" }); });
   await page.goto("/gateway/");
+  await expect(page.locator(".quick-access").getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(page.getByText("完成以下配置后，即可使用项目 API Key 调用已授权的模型服务。", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("option", { name: /fixture-ocr/ })).toHaveCount(0);
-  await page.getByRole("group", { name: "模型能力筛选" }).scrollIntoViewIfNeeded();
+  await page.getByRole("combobox", { name: "模型能力筛选" }).scrollIntoViewIfNeeded();
   await capture(page, info, page.locator(".quick-access-model-step"), `quick-access-types-${mobile ? "mobile" : "desktop"}`, "模型接入：按管理员配置的能力筛选", "viewport");
   for (const [type, label] of Object.entries(labels)) {
-    const filter = page.getByRole("group", { name: "模型能力筛选" });
-    await filter.getByRole("button", { name: label, exact: true }).click();
-    await expect(page.getByRole("option")).toHaveCount(1);
-    await expect(page.getByRole("option")).toContainText(`fixture-${type}`);
+    const filter = page.getByRole("combobox", { name: "模型能力筛选" });
+    await filter.selectOption({ label });
+    await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toHaveCount(1);
+    await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toContainText(`fixture-${type}`);
     await page.getByRole("button", { name: "选择此模型并继续" }).click();
+    if (!mobile && type === "chat") await expectCompactFilterGaps(page.locator(".quick-access-usage-toolbar"), 2);
     const code = page.locator(".quick-access pre");
     await expect(code).toContainText(`/v1/${operations[type as keyof typeof operations][0]}`);
-    await page.getByRole("tab", { name: "Python", exact: true }).click();
+    await page.getByRole("combobox", { name: "代码语言" }).selectOption("python");
     await expect(code).toContainText("TOKENHUB_API_KEY");
-    if (type !== "chat") await expect(page.getByRole("tab", { name: "AI 工具接入", exact: true })).toHaveCount(0);
+    if (type !== "chat") await expect(page.getByRole("combobox", { name: "使用方式" }).getByRole("option", { name: "AI 工具接入", exact: true })).toHaveCount(0);
     if (type === "audio") {
-      await page.getByRole("button", { name: "音频转写", exact: true }).click();
+      await page.getByRole("combobox", { name: "API 类型" }).selectOption({ label: "音频转写" });
       await expect(code).toContainText('"sample.wav"');
-      await page.getByRole("tab", { name: "Node.js", exact: true }).click();
+      await page.getByRole("combobox", { name: "代码语言" }).selectOption("node");
       await expect(code).toContainText("FormData");
       await page.locator(".quick-access-usage-step").scrollIntoViewIfNeeded();
       await capture(page, info, page.locator(".quick-access-usage-step"), `quick-access-audio-${mobile ? "mobile" : "desktop"}`, "音频模型：对应接口和文件上传示例", "viewport");

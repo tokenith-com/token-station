@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui";
 import { tx } from "../i18n/runtime";
 
 export type RequestErrorDetail = {
@@ -9,10 +10,9 @@ export type RequestErrorDetail = {
 // the console never receives prompt or completion content.
 export function RequestErrorSummary({ code, detail }: { code: string; detail: RequestErrorDetail }) {
   return (
-    <div className="request-error-box" role="alert">
-      <strong>{code}</strong>
+    <Alert title={code}>
       {detail?.before_upstream ? <p>{tx("请求在路由检查阶段被拒绝，尚未发送到上游。")}</p> : null}
       {detail?.message && detail.message !== code ? <p>{detail.message}</p> : null}
-    </div>
+    </Alert>
   );
 }

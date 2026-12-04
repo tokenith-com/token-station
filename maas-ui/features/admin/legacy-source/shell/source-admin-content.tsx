@@ -3,17 +3,17 @@
 import { customerResourceConfig } from "../../i18n/customer-copy";
 import { BillingWorkspace } from "../views/billing-workspace";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { type LoadedData, loadPlanForView, mergeLoadedData } from "../core/data-loading";
-import { appRole, canAccessView, defaultViewForRole, rememberRecentView, standaloneViewMeta } from "../../core/navigation";
-import { clearProviderAccountOAuthResultFromLocation, hasPendingProviderAccountOAuthResult, isOAuthAuthorizationResponse, readOAuthLoginResult, readProviderAccountOAuthResultFromLocation, savePendingProviderAccountOAuthResult } from "../core/session";
-import { notificationChannelDefaultType, notificationChannelTypes, type AdapterDescriptor, type AdminResource, type AdminUIContribution, type AdminUser, type AlertDelivery, type AlertEvent, type APIKey, type AppData, type ApprovalRequest, type AuditEvent, type BillingConnector, type BillingRecord, type BillingSyncRun, type ConfirmState, type GatewayChainPlan, languageStorageKey, type ModalState, type Model, type ModelRoute, type ModelRoutePolicy, type PluginActionDescriptor, type PluginBackgroundJobDescriptor, type PluginBackgroundJobRunRecord, type PluginDescriptor, type PluginMarketplacePlugin, type Project, type Provider, type ProviderCatalogEntry, type ProviderModel, type ProviderMonitoringSnapshot, type ProviderResource, type ReconciliationRule, type ReconciliationRun, type ReportExportHistoryItem, type RequestLog, type ResourceAction, type ResourceConfig, type SQLiteBackup, type ToolbarAction, type UsageBreakdown, type UsageDaily, type UsagePoint, type ViewKey, viewRoutes } from "../core/types";
+import { appRole, canAccessView, standaloneViewMeta } from "../../core/navigation";
+import { clearProviderAccountOAuthResultFromLocation, hasPendingProviderAccountOAuthResult, readProviderAccountOAuthResultFromLocation, savePendingProviderAccountOAuthResult } from "../core/session";
+import { notificationChannelDefaultType, type AdapterDescriptor, type AdminResource, type AdminUIContribution, type AdminUser, type AlertDelivery, type AlertEvent, type APIKey, type ApiContext, type AppData, type ApprovalRequest, type AuditEvent, type BillingConnector, type BillingRecord, type BillingSyncRun, type ConfirmState, type GatewayChainPlan, type ModalState, type Model, type ModelRoute, type ModelRoutePolicy, type PluginActionDescriptor, type PluginBackgroundJobDescriptor, type PluginBackgroundJobRunRecord, type PluginDescriptor, type PluginMarketplacePlugin, type Project, type Provider, type ProviderCatalogEntry, type ProviderModel, type ProviderMonitoringSnapshot, type ProviderResource, type ReconciliationRule, type ReconciliationRun, type ReportExportHistoryItem, type RequestLog, type ResourceAction, type ResourceConfig, type SQLiteBackup, type ToolbarAction, type UsageBreakdown, type UsageDaily, type UsagePoint, type ViewKey } from "../core/types";
 import { emptyData, emptySummary, filterByModelCategory, filterRows } from "../domain/catalog";
 import { filterAPIKeys } from "../domain/api-key-filter";
 import { auditRequestPagePath } from "../domain/audit-request-page";
 import { modelRouteDefaults, rowTitle } from "../domain/entities";
-import { apiKeyUsageIDFromPath, uniqueUIID, viewFromPath } from "../domain/formatting";
+import { apiKeyUsageIDFromPath, uniqueUIID } from "../domain/formatting";
 import { pluginDetailPath, pluginDetailRouteFromPath, pluginDetailRouteFromQuery, type PluginDetailSection } from "../domain/plugin-detail-route";
 import { type PluginManagerTabKey } from "../domain/plugin-management";
 import { reportDatasetLabel } from "../domain/labels";
@@ -22,7 +22,7 @@ import { normalizePluginThemeOverrides, type PluginThemeOverrides, readPluginThe
 import { resolveSIMSelection, type SIMSelectionResult } from "../domain/sim-selection";
 import { resourceCreateTarget } from "../domain/resource-create-target";
 import { simRegistryFromPlugins } from "../domain/sim-registry";
-import { type AppLanguage, bulkDeleteConfirmMessage, deleteConfirmMessage, importUsersDoneMessage, importUsersSkippedMessage, isIssuedAPIKey, setActiveLanguage, tx } from "../i18n/runtime";
+import { type AppLanguage, bulkDeleteConfirmMessage, deleteConfirmMessage, importUsersDoneMessage, importUsersSkippedMessage, isIssuedAPIKey, tx } from "../i18n/runtime";
 import { createKeyWithCapture } from "../resources/generic-config";
 import { downloadReport } from "../resources/governance-config";
 import { adminFetch, adminMutate, createCustomerOnboarding, importUsersFromCSVContent, isAuthExpiredError, loadRequestLabel, notificationChannelDefaults, permissionPartialLoadMessage, readLoadError, restoreDefaultModelCatalog } from "../resources/payloads";
@@ -30,62 +30,76 @@ import { projectMemberConfig, projectMemberInitialValues } from "../resources/pr
 import { resourceConfigFor } from "../resources/settings-config";
 import { usePagination } from "../shared/pagination";
 import { ConfirmDialog, providerTypeOptionsFromData } from "../shared/ui";
-import { APIKeyAccessDialogs } from "../shared/api-key-access";
+import { APIKeyAccessDialogs } from "../../shared/api-key-access";
+import { ModalErrorProvider } from "../../shared/modal-error";
 import { PageHeader, StatusStack } from "./navigation-ui";
 import { AuditView } from "../../views/audit";
-import { ReportsView } from "../views/crud-projects"; import { WalletCrudView as CrudView } from "../views/wallet-crud";
-import { DatabaseStatusView } from "../views/database-model-pricing";
+import { ReportsView } from "../views/crud-projects";
+import { WalletCrudView as CrudView } from "../views/wallet-crud";
+import { DatabaseStatusView } from "../../views/database-status";
 import { GatewayView } from "../views/gateway-view";
-import { ModelDirectoryView } from "../views/model-directory";
+import { ModelDirectoryView } from "../../views/model-directory";
 import { RouteStrategyView } from "../views/model-catalog";
 import { modelRoutePolicyPayload } from "../views/model-routing-policy";
 import { SourceAdminOverview } from "../../views/source-overview";
-import { PlaygroundPage } from "../views/playground";
+import { PlaygroundPage } from "../../views/playground";
 import { PluginPageView } from "../views/admin-ui-plugin-pages";
 import { PluginDetailView } from "../views/plugin-detail";
 import { PluginsView } from "../views/plugins";
 import { ProviderUpsertModal } from "../views/provider-editor";
 import { ProjectWorkspace, type ProjectWorkspaceDraft, type ProjectWorkspaceMode, ProjectWorkspaceSaveError, saveProjectWorkspaceDraft } from "../views/project-workspace";
 import { RoutingPolicySimulator } from "../views/routing-policy-simulator";
-import { ContentSecurityPolicies, SecurityPolicyTabs } from "../views/security-policies";
+import { ContentSecurityPolicies, SecurityPolicySelect } from "../views/security-policies";
 import { APIKeyWizardModal, UserImportModal } from "../views/modals";
 import { CustomerOnboardingDialog } from "../../views/customer-onboarding";
 import { EditModal, SettingsView } from "../views/settings-table";
 import { BillingView, UsageView } from "../../views/usage-billing";
 import { APIKeyUsageView } from "../views/api-key-usage";
 import { SettlementSettingsView } from "../views/settlement-settings";
+import { CustomerReconciliationView } from "../../views/customer-reconciliation";
+import { navigateConsole } from "../../shell/console-location";
+import { cacheAdminReads } from "./admin-view-reads";
 
 type SourceAdminContentProps = {
-  baseURL: string;
-  adminToken: string;
+  activeView: ViewKey;
+  api: ApiContext;
+  data: AppData;
+  setData: Dispatch<SetStateAction<AppData>>;
+  selectView: (view: ViewKey, options?: { replace?: boolean; routeModelQuery?: string; pluginPageKey?: string }) => void;
   currentUser: AdminUser;
   language: AppLanguage;
-  theme: "light" | "dark";
   onLanguageChange: (language: AppLanguage) => void;
+  theme: "light" | "dark";
 };
 
-// 超管右侧内容区：复用 tokenhub 源码前端的全部视图与数据加载逻辑，
-// 壳层（侧边栏、顶栏、登录）由 MaaS-ui 提供，这里只渲染右侧内容。
-export function SourceAdminContent({ baseURL, adminToken, currentUser, language, theme, onLanguageChange }: SourceAdminContentProps) {
+export function SourceAdminContent({
+  activeView, api, data, setData, selectView, currentUser, language, theme, onLanguageChange,
+}: SourceAdminContentProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const routeView = viewFromPath(pathname);
   const searchParams = useSearchParams();
-  const apiKeyUsageID = apiKeyUsageIDFromPath(pathname)
-    || (pathname.replace(/\/+$/, "") === "/api-keys" ? searchParams?.get("usage_key") || "" : "");
+  const apiKeyUsageID = activeView === "api-keys"
+    ? apiKeyUsageIDFromPath(pathname) || searchParams?.get("usage_key") || ""
+    : "";
   const pluginDetailRoute = pluginDetailRouteFromPath(pathname) || pluginDetailRouteFromQuery(pathname, searchParams);
-  const [activeView, setActiveView] = useState<ViewKey>(routeView);
-  const [activePluginPageKey, setActivePluginPageKey] = useState(() => pluginPageKeyFromLocation());
+  const activePluginPageKey = searchParams?.get("plugin_page") ?? "";
   const [pluginManagerTab, setPluginManagerTab] = useState<PluginManagerTabKey>("installed");
-  const [data, setData] = useState<AppData>(emptyData());
+  const [pluginInstallerOpen, setPluginInstallerOpen] = useState(false);
+  const readCache = useMemo(() => cacheAdminReads(path => adminFetch(api, path)), [api]);
+  const loadGeneration = useRef(0);
+  const currentView = useRef(activeView);
+  currentView.current = activeView;
+  const contentPanel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (contentPanel.current) contentPanel.current.scrollTop = 0; }, [activeView]);
   const [error, setError] = useState("");
   const [routingPolicyError, setRoutingPolicyError] = useState("");
   const [notice, setNotice] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [actionLoading, setLoading] = useState(false);
+  const [loadingView, setLoadingView] = useState<ViewKey>();
+  const loading = actionLoading || loadingView === activeView;
+  const [modelDirectoryLoad, setModelDirectoryLoad] = useState<{ api: ApiContext; status: "ready" | "error" }>();
   const [query, setQuery] = useState("");
   const [modelCategoryFilter, setModelCategoryFilter] = useState("all");
-  const [routeModelQuery, setRouteModelQuery] = useState(searchParams?.get("model") ?? "");
-  useEffect(() => { setRouteModelQuery(searchParams?.get("model") ?? ""); }, [searchParams]);
+  const routeModelQuery = searchParams?.get("model") ?? "";
   const [securityPolicyTab, setSecurityPolicyTab] = useState<"access" | "content">("access");
   const [modal, setModal] = useState<ModalState<any> | null>(null);
   const [modalSaveError, setModalSaveError] = useState<{ source: typeof modal; message: string } | null>(null);
@@ -98,6 +112,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
   const [customerOnboardingOpen, setCustomerOnboardingOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState<any> | null>(null);
   const [confirmRestoreModels, setConfirmRestoreModels] = useState(false);
+  const [catalogSyncedAt, setCatalogSyncedAt] = useState<Date>();
   const [issuedKey, setIssuedKey] = useState("");
   const [pendingAction, setPendingAction] = useState<{ action: ResourceAction<any>; item: any } | null>(null);
   const [reportHistory, setReportHistory] = useState<ReportExportHistoryItem[]>([]);
@@ -106,15 +121,13 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
   const [themeOverrides, setThemeOverrides] = useState<PluginThemeOverrides>({});
   const [themeOverridesLoaded, setThemeOverridesLoaded] = useState(false);
 
-  const api = useMemo(() => ({ baseURL, adminToken }), [baseURL, adminToken]);
-  const activeConfig = useMemo(() => customerResourceConfig(resourceConfigFor(activeView), appRole(currentUser.role) === "admin"), [activeView, currentUser.role]);
+  const activeConfig = useMemo(() => customerResourceConfig(resourceConfigFor(activeView), true), [activeView]);
   const activeMeta = activeConfig ?? standaloneViewMeta[activeView] ?? standaloneViewMeta.overview!;
   const simRegistry = useMemo(() => simRegistryFromPlugins(data.plugins), [data.plugins]);
   const shellState = useMemo(
-    () => adminConsoleShellState(data, theme, simSelectionPreference, themeOverrides),
-    [data, simSelectionPreference, theme, themeOverrides],
+    () => adminConsoleShellState(data.plugins, data.pluginUI, theme, simSelectionPreference, simRegistry),
+    [data.plugins, data.pluginUI, simSelectionPreference, simRegistry, theme],
   );
-  setActiveLanguage(language);
   const providerTypeOptions = providerTypeOptionsFromData(data);
 
   useEffect(() => {
@@ -142,35 +155,13 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
     setThemeOverrides((current) => normalizePluginThemeOverrides({ ...current, [themeKey]: values }, simRegistry.themeTokens));
   }
 
-  const selectView = useCallback((view: ViewKey, options: { replace?: boolean; routeModelQuery?: string; pluginPageKey?: string } = {}) => {
-    if (view !== activeView) {
-      setPendingAction(null);
-      setNotice("");
-      setError("");
-      setIssuedKey("");
-      setModelCategoryFilter(view === "notification-channels" ? notificationChannelDefaultType : "all");
-    }
-    setActivePluginPageKey(view === "plugin-pages" ? options.pluginPageKey ?? activePluginPageKey : "");
-    if (view !== "projects") setProjectWorkspace(null);
-    setActiveView(view);
-    const nextPath = viewRoutes[view];
-    const suffix = viewURLSuffix(view, options);
-    if (pathname === nextPath && suffix === currentLocationSuffix()) return;
-    const nextURL = `${nextPath}${suffix}`;
-    if (options.replace) {
-      router.replace(nextURL);
-    } else {
-      router.push(nextURL);
-    }
-  }, [activePluginPageKey, activeView, pathname, router]);
-
-  const selectPluginPage = useCallback((key: string) => {
+  function selectPluginPage(key: string) {
     selectView("plugin-pages", { pluginPageKey: key });
-  }, [selectView]);
+  }
 
-  const selectPluginDetail = useCallback((pluginID: string, section: PluginDetailSection = "overview") => {
-    router.push(pluginDetailPath(pluginID, section));
-  }, [router]);
+  function selectPluginDetail(pluginID: string, section: PluginDetailSection = "overview") {
+    navigateConsole(pluginDetailPath(pluginID, section));
+  }
 
   function openRoutes(model?: Model) {
     selectView("routes", { routeModelQuery: model?.name ?? "" });
@@ -184,56 +175,40 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
   }, []);
 
   useEffect(() => {
-    if (!hasPendingProviderAccountOAuthResult()) return;
-    selectView("providers", { replace: true });
-    setProviderCreateOpen(true);
-    setNotice(tx("收到账号授权回调，已打开账号池创建向导。"));
-  }, [selectView]);
-
-  useEffect(() => {
-    setActiveLanguage(language);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(languageStorageKey, language);
-      document.documentElement.lang = language === "zh-CN" ? "zh-CN" : language;
-    }
-  }, [language]);
-
-  useEffect(() => {
-    if (!adminToken) return;
-    if (!canAccessView(currentUser, activeView)) return;
-    void load(activeView);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load is an orchestration command; the explicit state keys define when it runs.
-  }, [adminToken, currentUser, activeView]);
-
-  useEffect(() => {
-    if (activeView === "notification-channels" && !notificationChannelTypes.includes(modelCategoryFilter)) {
-      setModelCategoryFilter(notificationChannelDefaultType);
-    }
-  }, [activeView, modelCategoryFilter]);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    if (!canAccessView(currentUser, activeView)) {
-      selectView(defaultViewForRole(currentUser), { replace: true });
-    }
-  }, [currentUser, activeView, selectView]);
-
-  useEffect(() => {
-    if (!currentUser || !canAccessView(currentUser, activeView)) return;
-    rememberRecentView(activeView);
-  }, [activeView, currentUser]);
-
-  useEffect(() => {
-    if (isOAuthAuthorizationResponse()) return;
-    if (readOAuthLoginResult()) return;
     setPendingAction(null);
+    setModal(null);
+    setProviderCreateOpen(false);
+    setProviderEditItem(null);
+    setApiKeyWizardOpen(false);
+    setUserImportOpen(false);
+    setCustomerOnboardingOpen(false);
+    setConfirmDelete(null);
+    setConfirmRestoreModels(false);
+    setPluginInstallerOpen(false);
     setIssuedKey("");
     setNotice("");
     setError("");
-    setModelCategoryFilter(routeView === "notification-channels" ? notificationChannelDefaultType : "all");
-    setActiveView(routeView);
-    setActivePluginPageKey(routeView === "plugin-pages" ? pluginPageKeyFromLocation() : "");
-  }, [pathname, routeView]);
+    setQuery("");
+    setModelCategoryFilter(activeView === "notification-channels" ? notificationChannelDefaultType : "all");
+    if (activeView !== "projects") setProjectWorkspace(null);
+    if (activeView === "providers" && hasPendingProviderAccountOAuthResult()) {
+      setProviderCreateOpen(true);
+      setNotice(tx("收到账号授权回调，已打开账号池创建向导。"));
+    }
+  }, [activeView, apiKeyUsageID, api, currentUser]);
+
+  useEffect(() => {
+    void loadView(activeView);
+    return () => { loadGeneration.current += 1; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only navigation or a new session loads a view.
+  }, [activeView, api, currentUser]);
+
+  useEffect(() => {
+    if (activeView !== "providers" && hasPendingProviderAccountOAuthResult()) {
+      selectView("providers", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Handle the pending callback on session mount.
+  }, []);
 
   useEffect(() => {
     function onIssuedKey(event: Event) {
@@ -251,23 +226,34 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
     return () => window.removeEventListener("tokenhub-issued-key", onIssuedKey);
   }, []);
 
-  async function load(view: ViewKey = activeView) {
-    if (!adminToken || !currentUser) return;
-    if (!canAccessView(currentUser, view)) return;
-    setLoading(true);
+  function load(view: ViewKey = activeView) {
+    readCache.invalidate();
     setError("");
+    return loadView(currentView.current === activeView ? view : currentView.current, "fresh");
+  }
+
+  async function loadView(view: ViewKey, mode: "stale" | "fresh" | "snapshot" = "stale") {
+    const background = mode === "snapshot";
+    if (!api.adminToken || !canAccessView(currentUser, view)) return;
+    const pagedKeys = view === "playground" || view === "usage";
+    const generation = ++loadGeneration.current;
+    if (view === "models" && !background) setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : undefined);
+    const { read, changed } = readCache.batch(() => { if (!background) setLoadingView(view); }, mode);
     try {
       const plan = loadPlanForView(currentUser, view);
-      const requests: Array<{ name: string; request: Promise<Response>; optional?: boolean }> = [];
-      const queue = (enabled: boolean, name: string, path: string) => {
-        if (enabled) requests.push({ name, request: adminFetch(api, path) });
+      const requests: Array<{ name: string; request: Promise<Response>; optional?: "resource" | "extension" }> = [];
+      const queue = (enabled: boolean, name: string, path: string, extension = false) => {
+        if (enabled) requests.push({ name, request: read(path), optional: extension ? "extension" : undefined });
       };
+      const optionalExtensions = view === "models" || view === "usage";
 
       queue(plan.overview, "overview", "/api/admin/overview");
+      queue(plan.models, "models", "/api/admin/models");
       queue(plan.providers, "providers", "/api/admin/providers");
       queue(plan.providerResources, "provider-resources", "/api/admin/provider-resources");
       queue(plan.providerModels, "provider-models", "/api/admin/provider-models");
-      queue(plan.keys, "api-keys", "/api/admin/api-keys");
+      const keyPagePath = (page: number) => `/api/admin/api-keys?page=${page}&page_size=1000&limit=1000`;
+      queue(plan.keys, "api-keys", pagedKeys ? keyPagePath(1) : "/api/admin/api-keys");
       queue(plan.routes, "routes", "/api/admin/routing-rules");
       queue(plan.logs, "audit", auditRequestPagePath({ page: 1, pageSize: 20, status: "all", query: "" }));
       queue(plan.auditEvents, "audit-events", "/api/admin/audit/events");
@@ -280,33 +266,35 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
       queue(plan.timeseries, "timeseries", "/api/admin/usage/timeseries");
       queue(plan.users, "users", "/api/admin/users");
       queue(plan.providerCatalog, "provider-catalog", "/api/admin/provider-catalog");
-      queue(plan.providerAdapters, "provider-adapters", "/api/admin/provider-adapters");
+      queue(plan.providerAdapters, "provider-adapters", "/api/admin/provider-adapters", optionalExtensions);
       queue(plan.providerMonitoring, "provider-monitoring", "/api/admin/providers/monitoring");
-      queue(plan.plugins, "plugins", "/api/admin/plugins");
+      queue(plan.plugins, "plugins", "/api/admin/plugins", optionalExtensions);
       queue(plan.pluginMarketplace, "plugin-marketplace", "/api/admin/plugin-marketplace");
       queue(plan.pluginChain, "plugin-chain", "/api/admin/plugin-chain");
-      queue(plan.pluginUI, "plugin-ui", "/api/admin/plugin-ui-manifest");
-      queue(plan.pluginActions, "plugin-actions", "/api/admin/plugin-actions");
-      queue(plan.pluginBackgroundJobs, "plugin-background-jobs", "/api/admin/plugin-background-jobs");
+      queue(plan.pluginUI, "plugin-ui", "/api/admin/plugin-ui-manifest", optionalExtensions);
+      queue(plan.pluginActions, "plugin-actions", "/api/admin/plugin-actions", optionalExtensions);
+      queue(plan.pluginBackgroundJobs, "plugin-background-jobs", "/api/admin/plugin-background-jobs", optionalExtensions);
 			queue(plan.billingConnectors, "billing-connectors", "/api/admin/billing/connectors");
 			queue(plan.billingRecords, "billing-records", "/api/admin/billing/records");
 			queue(plan.billingSyncRuns, "billing-sync-runs", "/api/admin/billing/sync-runs");
 			queue(plan.reconciliationRules, "reconciliation-rules", "/api/admin/billing/reconciliation-rules");
 			queue(plan.reconciliationRuns, "reconciliation-runs", "/api/admin/billing/reconciliations");
       for (const kind of plan.resources) {
-        requests.push({ name: `resource:${kind}`, request: adminFetch(api, `/api/admin/resources/${kind}`), optional: true });
+        requests.push({ name: `resource:${kind}`, request: read(`/api/admin/resources/${kind}`), optional: "resource" });
       }
 
       const responses = await Promise.all(requests.map((item) => item.request));
+      if (generation !== loadGeneration.current) return;
       const skippedResources: string[] = [];
       for (let index = 0; index < responses.length; index += 1) {
         const resp = responses[index];
-        if (!resp.ok) {
-          if (resp.status === 403 && requests[index].optional) {
-            skippedResources.push(loadRequestLabel(requests[index].name));
-            continue;
-          }
-          throw new Error(await readLoadError(resp, requests[index].name));
+        if (resp.ok) continue;
+        const { name, optional } = requests[index];
+        if (optional && resp.status === 403) skippedResources.push(loadRequestLabel(name));
+        if (optional === "extension" && [403, 404, 405].includes(resp.status)) {
+          responses[index] = Response.json({ data: [] });
+        } else if (!(optional === "resource" && resp.status === 403)) {
+          throw new Error(await readLoadError(resp, name));
         }
       }
 
@@ -321,8 +309,11 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
           loaded.projects = overview.projects ?? [];
           loaded.providers = overview.providers ?? [];
           loaded.providerResources = overview.provider_resources ?? [];
-          loaded.models = overview.models ?? [];
+          if (overview.models) loaded.models = overview.models;
           loaded.alerts = overview.alerts ?? [];
+        } else if (name === "models") {
+          const payload = (await resp.json()) as { data?: Model[] };
+          loaded.models = payload.data ?? [];
         } else if (name === "providers") {
           const payload = (await resp.json()) as { data: Provider[] };
           loaded.providers = payload.data ?? [];
@@ -333,8 +324,16 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
           const payload = (await resp.json()) as { data: ProviderModel[] };
           loaded.providerModels = payload.data ?? [];
         } else if (name === "api-keys") {
-          const payload = (await resp.json()) as { data: APIKey[] };
-          loaded.keys = payload.data ?? [];
+          const payload = (await resp.json()) as { data?: APIKey[]; pagination?: { total_pages?: number } };
+          const keys = [...(payload.data ?? [])];
+          const pages = pagedKeys ? Math.min(payload.pagination?.total_pages ?? 1, 50) : 1;
+          for (let page = 2; page <= pages; page += 1) {
+            if (generation !== loadGeneration.current) return;
+            const next = await read(keyPagePath(page));
+            if (!next.ok) throw new Error(await readLoadError(next, name));
+            keys.push(...((await next.json() as { data?: APIKey[] }).data ?? []));
+          }
+          loaded.keys = keys;
         } else if (name === "routes") {
           const payload = (await resp.json()) as { data: ModelRoute[] };
           loaded.routes = payload.data ?? [];
@@ -391,9 +390,9 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
             };
           };
           loaded.pluginMarketplace = payload.data?.plugins ?? [];
-          loaded.pluginMarketplaceSourceURL = payload.data?.source_url;
+          loaded.pluginMarketplaceSourceURL = payload.data?.source_url ?? "";
           loaded.pluginMarketplaceAvailable = payload.data?.available;
-          loaded.pluginMarketplaceError = payload.data?.error;
+          loaded.pluginMarketplaceError = payload.data?.error ?? "";
         } else if (name === "plugin-chain") {
           const payload = (await resp.json()) as { data: GatewayChainPlan };
           loaded.pluginChain = payload.data ? { ...payload.data, hooks: payload.data.hooks ?? [] } : { hooks: [] };
@@ -429,16 +428,26 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
         }
       }
 
-      setData((current) => mergeLoadedData(current, loaded));
+      if (generation !== loadGeneration.current) return;
+      const applyData = () => {
+        setData(current => generation === loadGeneration.current ? mergeLoadedData(current, loaded) : current);
+        if (view === "models") setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : { api, status: "ready" });
+      };
+      if (background) startTransition(applyData);
+      else applyData();
       if (skippedResources.length > 0) {
         setNotice(permissionPartialLoadMessage(skippedResources));
       }
     } catch (err) {
-      if (isAuthExpiredError(err)) return;
+      if (generation !== loadGeneration.current || isAuthExpiredError(err)) return;
+      if (view === "models") {
+        setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : { api, status: "error" });
+      }
       setError(err instanceof Error ? err.message : tx("连接失败"));
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current && !background) setLoadingView(undefined);
     }
+    if (!background && await changed() && generation === loadGeneration.current) await loadView(view, "snapshot");
   }
 
   async function saveModal(values: Record<string, string>) {
@@ -536,6 +545,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
     setNotice("");
     try {
       await restoreDefaultModelCatalog(api);
+      setCatalogSyncedAt(new Date());
       setConfirmRestoreModels(false);
       setNotice(tx("模型参考目录已同步"));
       await load();
@@ -680,18 +690,20 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
     : undefined;
 
   return (
+    <ModalErrorProvider onError={(reason, fallback) => {
+      if (!isAuthExpiredError(reason)) setError(reason instanceof Error ? reason.message : fallback);
+    }}>
     <div
       className={`source-admin-content view-${activeView}`}
-      data-layout-density={shellState.shellPresentation.density}
+      data-layout-density={shellState.density}
       data-sim-layout-key={shellState.simSelection.layout.capability?.key}
       data-sim-plugin-id={shellState.simSelection.activeSIMPluginID}
       data-sim-theme-key={shellState.simSelection.theme.capability?.key}
       data-theme={theme}
-      style={shellState.shellPresentation.style}
     >
-      <div className={activeView === "playground" ? "content-panel playground-content-panel" : "content-panel"}>
+      <div ref={contentPanel} className={activeView === "playground" ? "content-panel playground-content-panel" : "content-panel"}>
         {activeView === "playground" || apiKeyUsageID ? null : (
-          <PageHeader activeView={activeView} data={data} meta={activeMeta} user={currentUser} onSelect={selectView} />
+          <PageHeader language={language} activeView={activeView} meta={activeMeta} user={currentUser} onSelect={selectView} />
         )}
 
         <StatusStack
@@ -701,14 +713,12 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
           onClearNotice={() => setNotice("")}
         />
 
-        {activeView === "playground" || apiKeyUsageID ? null : <div className="divider" />}
-
           {apiKeyUsageID ? (
             <APIKeyUsageView api={api} data={data} user={currentUser} keyID={apiKeyUsageID} onBack={() => selectView("api-keys")} />
           ) : activeView === "overview" ? (
-            <SourceAdminOverview api={api as never} data={data as never} user={currentUser as never} onSelectView={selectView as never} />
+            <SourceAdminOverview api={api} data={data} user={currentUser} onSelectView={selectView} />
           ) : activeView === "playground" ? (
-            <PlaygroundPage api={api} data={data} canViewRoutes={canAccessView(currentUser, "routes")} />
+            <PlaygroundPage api={api} data={data} canViewRoutes currentUserID={currentUser.id} onCreateKey={() => selectView("api-keys")} />
           ) : activeView === "gateway" ? (
             <GatewayView
               api={api}
@@ -722,6 +732,8 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
             />
           ) : activeView === "usage" ? (
             <UsageView api={api} data={data} user={currentUser} />
+          ) : activeView === "customer-reconciliation" ? (
+            <CustomerReconciliationView api={api} user={currentUser} data={data} />
           ) : activeView === "billing" ? (
             <BillingWorkspace api={api} role={currentUser.role}>
               <BillingView api={api} data={data} user={currentUser} loading={loading} onReload={() => load("billing")} statements={false} />
@@ -729,7 +741,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
           ) : activeView === "audit" ? (
             <AuditView api={api} data={data} user={currentUser} />
           ) : activeView === "database-status" ? (
-            <DatabaseStatusView api={api} isDark={theme === "dark"} />
+            <DatabaseStatusView api={api} />
           ) : activeView === "plugins" ? (
             pluginDetailRoute ? (
               <PluginDetailView
@@ -737,17 +749,22 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
                 key={pluginDetailRoute.pluginID}
                 activeThemeKey={shellState.simSelection.theme.capability?.key}
                 data={data}
+                loadingRegistry={loadingView === "plugins"}
                 pluginID={pluginDetailRoute.pluginID}
                 section={pluginDetailRoute.section}
                 managerTab={pluginManagerTab}
                 themeMode={theme}
                 themeOverrides={themeOverrides}
-                onBack={() => router.push("/plugins")}
+                onBack={() => navigateConsole("/plugins")}
+                onLocalInstall={() => {
+                  setPluginInstallerOpen(true);
+                  navigateConsole("/plugins");
+                }}
                 onNavigate={selectPluginDetail}
                 onOpenProviders={() => selectView("providers")}
                 onSelectManagerTab={(tab) => {
                   setPluginManagerTab(tab);
-                  router.push("/plugins");
+                  navigateConsole("/plugins");
                 }}
                 onThemeTokenOverridesChange={changeThemeTokenOverrides}
               />
@@ -755,8 +772,11 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
               <PluginsView
                 api={api}
                 activeTab={pluginManagerTab}
+                installOpen={pluginInstallerOpen}
+                onInstallOpenChange={setPluginInstallerOpen}
                 data={data}
                 onReload={() => load("plugins")}
+                onOpenMarketplaceSettings={canAccessView(currentUser, "settings") ? () => selectView("settings") : undefined}
                 onActiveTabChange={setPluginManagerTab}
                 onSelectPlugin={selectPluginDetail}
               />
@@ -765,27 +785,21 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
             <PluginPageView activePageKey={activePluginPageKey} api={api} data={data} onSelectPage={selectPluginPage} />
           ) : activeView === "settlement-settings" ? (
             canAccessView(currentUser, "settlement-settings") ? <SettlementSettingsView api={api} /> : null
-          ) : activeView === "settings" || activeView === "role-configs" || activeView === "identity-providers" ? (
+          ) : activeView === "settings" ? (
             <SettingsView
-              api={api}
               data={data}
-              activeTab={activeView}
-              language={language}
-              onLanguageChange={onLanguageChange}
+              catalogSyncing={confirmRestoreModels && actionLoading}
+              catalogSyncedAt={catalogSyncedAt}
               onRestoreModelCatalog={() => setConfirmRestoreModels(true)}
-              onCreate={(config) => setModal({ config })}
               onEdit={(config, item) => setModal({ config, item })}
-              onDelete={(config, item) => setConfirmDelete({ config, item })}
-              onAction={(action, item) => void runResourceAction(action, item, data)}
-              onToolbarAction={(action, items) => void runToolbarAction(action, items)}
             />
           ) : activeView === "security-policies" && activeConfig ? (
             <div className="security-policies-view">
-              <SecurityPolicyTabs active={securityPolicyTab} onChange={setSecurityPolicyTab} />
               {securityPolicyTab === "content" ? (
-                <ContentSecurityPolicies api={api} data={data} />
+                <ContentSecurityPolicies api={api} data={data} toolbarFilters={<SecurityPolicySelect active={securityPolicyTab} onChange={setSecurityPolicyTab} />} />
               ) : (
                 <CrudView
+                  toolbarFilters={<SecurityPolicySelect active={securityPolicyTab} onChange={setSecurityPolicyTab} />}
                   config={activeConfig}
                   data={data}
                   api={api}
@@ -800,6 +814,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
                   categoryFilter={modelCategoryFilter}
                   onCategoryFilter={setModelCategoryFilter}
                   onQuery={setQuery}
+                  onReload={() => void load()}
                   onCreate={openCreateForCurrentView}
                   onEdit={(item) => setModal({ config: activeConfig, item })}
                   onDelete={(item) => setConfirmDelete({ config: activeConfig, item })}
@@ -819,6 +834,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
               onCreate={openCreateRoute}
               onOpenModels={() => selectView("models")}
               onOpenProviders={() => selectView("providers")}
+              onReload={() => void load("routes")}
               onEdit={(route) => setModal({ config: activeConfig, item: route })}
               onDelete={(route) => setConfirmDelete({ config: activeConfig, item: route })}
               onReorder={(model, routes) => void reorderModelRoutes(model, routes)}
@@ -830,7 +846,9 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
               config={activeConfig as ResourceConfig<Model>}
               data={data}
               loading={loading}
-              readOnly={!canAccessView(currentUser, "routes")}
+              initialLoad={modelDirectoryLoad?.api === api ? modelDirectoryLoad.status : "pending"}
+              role="admin"
+              readOnly={false}
               onReload={() => load("models")}
               onCreateModel={() => setModal({ config: activeConfig })}
               onOpenProviders={() => selectView("providers")}
@@ -848,7 +866,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
               onEdit={(item) => setModal({ config: activeConfig, item })}
               onDelete={(item) => setConfirmDelete({ config: activeConfig, item })}
               onAction={(action, item) => void runResourceAction(action, item, data)}
-              onExport={(dataset) => void exportReportDataset(dataset)}
+              onExport={(dataset, period) => void exportReportDataset(dataset, period)}
             />
           ) : activeConfig ? (
             <>
@@ -868,6 +886,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
               categoryFilter={modelCategoryFilter}
               onCategoryFilter={setModelCategoryFilter}
               onQuery={setQuery}
+              onReload={() => void load()}
               onCreate={openCreateForCurrentView}
               onEdit={(item) => {
                 if (activeConfig.view === "projects") {
@@ -1083,9 +1102,10 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
           onConfirm={() => { const pending = pendingAction; setPendingAction(null); void runResourceAction(pending.action, pending.item, data, true); }}
         />
       ) : null}
-      <APIKeyAccessDialogs key={currentUser.id} baseURL={api.baseURL} issuedKey={issuedKey} onCloseIssuedKey={() => setIssuedKey("")} />
+      <APIKeyAccessDialogs key={activeView} baseURL={api.baseURL} issuedKey={issuedKey} showStoredSecret={false} onCloseIssuedKey={() => setIssuedKey("")} />
 
     </div>
+    </ModalErrorProvider>
   );
 
   async function runResourceAction<T>(action: ResourceAction<T>, item: T, appData: AppData, confirmed = false) {
@@ -1147,12 +1167,12 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
     }
   }
 
-  async function exportReportDataset(dataset: string) {
+  async function exportReportDataset(dataset: string, period: string) {
     setLoading(true);
     setError("");
     setNotice("");
     try {
-      const result = await downloadReport(api, dataset);
+      const result = await downloadReport(api, dataset, period);
       if (result) {
         setNotice(tx(`${reportDatasetLabel(dataset)} 已导出`));
         setReportHistory((current) => [
@@ -1160,7 +1180,7 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
             id: uniqueUIID("export"),
             dataset,
             file_name: result.fileName,
-            period: result.period,
+            blob: result.blob,
             exported_at: new Date().toISOString(),
           },
           ...current,
@@ -1175,25 +1195,21 @@ export function SourceAdminContent({ baseURL, adminToken, currentUser, language,
   }
 }
 
-export function adminConsoleShellState(
-  data: AppData,
+function adminConsoleShellState(
+  plugins: AppData["plugins"],
+  pluginUI: AppData["pluginUI"],
   theme: "light" | "dark",
   preference: unknown,
-  themeOverrides: PluginThemeOverrides = {},
+  simRegistry: ReturnType<typeof simRegistryFromPlugins>,
 ) {
-  const simSelection = resolveSIMSelection({ plugins: data.plugins, preference, themeMode: theme });
-  return {
-    simSelection,
-    shellPresentation: pluginShellPresentation(data.pluginUI, theme, {
-      activeLayoutID: simSelection.layout.capability?.id,
-      activeLayoutKey: simSelection.layout.capability?.key,
-      activeSIMPluginID: simSelection.activeSIMPluginID || undefined,
-      activeThemeID: simSelection.theme.capability?.id,
-      activeThemeKey: simSelection.theme.capability?.key,
-      simRegistry: simRegistryFromPlugins(data.plugins),
-      themeTokenOverrides: simSelection.theme.capability ? themeOverrides[simSelection.theme.capability.key] : undefined,
-    }),
-  };
+  const simSelection = resolveSIMSelection({ plugins, preference, themeMode: theme });
+  const { density } = pluginShellPresentation(pluginUI, theme, {
+    activeLayoutID: simSelection.layout.capability?.id,
+    activeLayoutKey: simSelection.layout.capability?.key,
+    activeSIMPluginID: simSelection.activeSIMPluginID || undefined,
+    simRegistry,
+  });
+  return { simSelection, density };
 }
 
 export function adminConsoleSIMSelectionPreference(selection: SIMSelectionResult) {
@@ -1223,26 +1239,6 @@ export function saveAdminConsoleSIMSelectionPreference(selection: SIMSelectionRe
 }
 
 export const adminConsoleSIMSelectionStorageKey = "tokenhub.admin.sim.selection.v1";
-
-function pluginPageKeyFromLocation() {
-  if (typeof window === "undefined") return "";
-  return new URLSearchParams(window.location.search).get("plugin_page") ?? "";
-}
-
-function viewURLSuffix(view: ViewKey, options: { pluginPageKey?: string; routeModelQuery?: string }) {
-  if (typeof window === "undefined") return "";
-  const hash = window.location.hash;
-  const params = new URLSearchParams();
-  if (view === "plugin-pages" && options.pluginPageKey) params.set("plugin_page", options.pluginPageKey);
-  if (view === "routes" && options.routeModelQuery) params.set("model", options.routeModelQuery);
-  const query = params.toString();
-  return `${query ? `?${query}` : ""}${hash}`;
-}
-
-function currentLocationSuffix() {
-  if (typeof window === "undefined") return "";
-  return `${window.location.search}${window.location.hash}`;
-}
 
 // Go 后端空切片会序列化为 null，这里把用量拆分里的各个列表兜底成数组。
 function normalizeUsageBreakdown(raw: Partial<UsageBreakdown> | null | undefined): UsageBreakdown {

@@ -18,7 +18,7 @@ for (const scenario of ["default", "saved", "invalid"] as const) {
       return { json: setting };
     });
     await page.goto("/settings");
-    await page.getByRole("button", { name: "编辑配置", exact: true }).click();
+    await page.locator(".system-settings-section").getByRole("button", { name: "编辑配置", exact: true }).click();
     const timezone = page.getByRole("textbox", { name: /^配额时区/ });
     await expect(timezone).toHaveValue(scenario === "saved" ? "Asia/Shanghai" : "UTC");
     await timezone.scrollIntoViewIfNeeded();
@@ -30,9 +30,10 @@ for (const scenario of ["default", "saved", "invalid"] as const) {
       await expect(timezone).toHaveValue("Nope/Nowhere");
     } else {
       await expect(timezone).toHaveCount(0);
-      const card = page.locator(".system-setting-item").filter({ has: page.getByText("配额时区", { exact: true }) });
-      await expect(card).toContainText("America/New_York");
-      await capture(page, testInfo, card, `quota-timezone-${scenario}-saved`, "配额时区保存成功");
+      const settingValue = page.locator(".system-settings-section dt").filter({ hasText: /^配额时区$/ });
+      const field = settingValue.locator("..");
+      await expect(field.locator("dd")).toHaveText("America/New_York");
+      await capture(page, testInfo, field, `quota-timezone-${scenario}-saved`, "配额时区保存成功");
     }
   });
 }

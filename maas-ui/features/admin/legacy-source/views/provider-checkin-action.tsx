@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { languageLocale, tx } from "../i18n/runtime";
 
 export function ProviderCheckinAction({ busy, disabled, error, result, onRun }: {
@@ -10,13 +11,12 @@ export function ProviderCheckinAction({ busy, disabled, error, result, onRun }: 
   const outcome = checkinResult(result);
   const number = new Intl.NumberFormat(languageLocale());
   return <div className="plugin-action-runner">
-    <button className="secondary-button" type="button" disabled={disabled || busy} onClick={onRun}>{tx(busy ? "签到中" : "签到")}</button>
-    {error ? <p className="provider-quota-error" role="alert">{error}</p> : null}
-    {outcome ? <div role="status">
-      <p>{checkinStatus(outcome.outcome)}</p>
+    <Button variant="secondary" type="button" disabled={disabled || busy} onClick={onRun}>{tx(busy ? "签到中" : "签到")}</Button>
+    {error ? <Alert compact>{error}</Alert> : null}
+    {outcome ? <Alert variant={outcome.outcome === "claimed" ? "success" : "info"} title={checkinStatus(outcome.outcome)}>
       {typeof outcome.credit === "number" ? <p>{tx("签到奖励：{amount}").replace("{amount}", number.format(outcome.credit))}</p> : null}
       {typeof outcome.streak === "number" ? <p>{tx("连续签到 {days} 天").replace("{days}", number.format(outcome.streak))}</p> : null}
-    </div> : null}
+    </Alert> : null}
   </div>;
 }
 

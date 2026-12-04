@@ -112,10 +112,7 @@ func tracingTestConfig(endpoint string) Config {
 
 func newTracingTestServer(t *testing.T, config Config) *Server {
 	t.Helper()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServerWithConfig(t, store, config)
 	if app.traceEmitter == nil {
 		t.Fatal("tracing was configured but no emitter was installed")
@@ -813,10 +810,7 @@ func TestTracingCountsExportOutcomes(t *testing.T) {
 			config.MetricsEnabled = true
 			// One second, so a refused export gives up long before the test does.
 			config.TracingTimeoutSeconds = 1
-			store := newTestMemoryStore(t)
-			if err := SeedDemoData(store); err != nil {
-				t.Fatal(err)
-			}
+			store := newDemoTestMemoryStore(t)
 			app := newManagedTestServerWithConfig(t, store, config)
 			if app.metrics == nil {
 				t.Fatal("metrics were requested but not installed")
@@ -885,10 +879,7 @@ func TestTracingRefusesRedirects(t *testing.T) {
 	config.TracingHeaders = "X-Api-Key=super-secret-value,Authorization=Basic cGs6c2s="
 	config.MetricsEnabled = true
 	config.TracingTimeoutSeconds = 2
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServerWithConfig(t, store, config)
 
 	response := doJSON(t, app.Handler(), http.MethodPost, "/v1/chat/completions", map[string]any{

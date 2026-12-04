@@ -15,10 +15,7 @@ func TestEmbeddingSpaceIsStableAcrossRequestsAndHealthChanges(t *testing.T) {
 		writeJSON(w, 200, map[string]any{"data": []any{map[string]any{"index": 0, "embedding": []float64{1, 2}}}, "usage": map[string]any{"total_tokens": 1}})
 	}))
 	defer upstream.Close()
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	store.AddModel(Model{Name: "stable-embedding", Modality: "embedding", Status: StatusActive, EmbeddingPriceUSDPer1M: 1})
 	for _, id := range []string{"a", "b"} {
 		store.AddProvider(Provider{ID: id, Type: ProviderOpenAICompatible, BaseURL: upstream.URL, Healthy: true, Status: StatusActive, Options: map[string]string{"embedding_spaces": `{"m":"space-` + id + `"}`}})

@@ -37,7 +37,7 @@ it("uses the all-time usage report for ranking metrics and shares instead of ove
 
   const table = await screen.findByRole("table");
   expect(screen.getByText("总成本").closest("article")).toHaveTextContent("$3.25");
-  await userEvent.setup().click(screen.getByRole("tab", { name: /^成本$/ }));
+  await userEvent.setup().selectOptions(screen.getByRole("combobox", { name: "趋势指标" }), "cost");
   expect(screen.getByRole("img")).toHaveTextContent("$");
   expect(screen.getByRole("img")).not.toHaveTextContent("¥");
   expect(fetcher).toHaveBeenCalledWith(expect.stringMatching(/\/api\/admin\/usage\/report\?range=all$/), expect.anything());
@@ -72,7 +72,7 @@ it("matches master's member filtering and identity resolution while retaining sh
   await userEvent.setup().click(screen.getByRole("button", { name: "占比" }));
   rows = within(table).getAllByRole("row");
   expect(within(rows[1]).getAllByRole("cell").map(cell => cell.textContent)).toEqual([
-    "1", "archived-member", "未归属客户团队", "0 / 0", "1", "0", "10", "0%", "50", "50", "0.5%", "$0.000000",
+    "1", "archived-member", "未归属客户团队", "0 / 0", "1", "0", "10", "0%", "50", "50", "0.5%", "$0.00",
   ]);
 });
 

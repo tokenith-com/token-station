@@ -1,3 +1,4 @@
+import { Alert, InputShell, Button, UnstyledButton, Input, ModalFrame } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { type ApiContext } from "../core/types";
 import { formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
@@ -105,11 +106,6 @@ export function BalanceRechargeView({ api }: { api: ApiContext }) {
 
   return (
     <section className="recharge-view" aria-label={tx("余额充值")}>
-      <header className="recharge-heading">
-        <h1>{tx("余额充值")}</h1>
-        <p>{tx("为您的账户充值，享受更多服务")}</p>
-      </header>
-
       <ol className="recharge-steps" aria-label={tx("充值流程")}>
         {steps.map((step, index) => {
           const number = index + 1;
@@ -126,8 +122,8 @@ export function BalanceRechargeView({ api }: { api: ApiContext }) {
         })}
       </ol>
 
-      {error ? <div className="recharge-alert error" role="alert">{error}</div> : null}
-      {paid ? <div className="recharge-alert success" role="status">{tx("充值成功，余额已更新")}</div> : null}
+      {error ? <Alert>{error}</Alert> : null}
+      {paid ? <Alert variant="success">{tx("充值成功，余额已更新")}</Alert> : null}
 
       <article className="recharge-card">
         <h2>{tx("账户余额")}</h2>
@@ -141,14 +137,14 @@ export function BalanceRechargeView({ api }: { api: ApiContext }) {
         <h2>{tx("选择充值规格")}</h2>
         <div className="recharge-packages">
           {(wallet?.packages_cents ?? []).map(cents => (
-            <button key={cents} type="button" className={!customAmount && amountCents === cents ? "selected" : ""} aria-pressed={!customAmount && amountCents === cents} onClick={() => choosePackage(cents)}>
+            <UnstyledButton key={cents} type="button" className={!customAmount && amountCents === cents ? "selected" : ""} aria-pressed={!customAmount && amountCents === cents} onClick={() => choosePackage(cents)}>
               {formatCNY(cents, 0)}
-            </button>
+            </UnstyledButton>
           ))}
-          <label className={`recharge-custom ${customAmount ? "selected" : ""}`}>
+          <InputShell as="label" className={`recharge-custom ${customAmount ? "selected" : ""}`}>
             <span>{tx("自定义金额")}</span>
-            <input type="number" min={minCents / 100} max={maxCents / 100} step="0.01" inputMode="decimal" placeholder={tx("输入 1 - 50000 元")} value={customAmount} onChange={event => changeCustomAmount(event.target.value)} />
-          </label>
+            <Input size="md" type="number" min={minCents / 100} max={maxCents / 100} step="0.01" inputMode="decimal" placeholder={tx("输入 1 - 50000 元")} value={customAmount} onChange={event => changeCustomAmount(event.target.value)} />
+          </InputShell>
         </div>
       </article>
 
@@ -176,27 +172,29 @@ export function BalanceRechargeView({ api }: { api: ApiContext }) {
           <span>{tx("本次充值金额")}</span>
           <strong>{formatCNY(amountValid ? amountCents : 0)}</strong>
         </div>
-        <button type="button" className="button" disabled={!amountValid || busy || !wallet} onClick={createOrder}>
+        <Button type="button" variant="primary" disabled={!amountValid || busy || !wallet} onClick={createOrder}>
           {tx("生成支付二维码")}
-        </button>
+        </Button>
       </footer>
 
       {order ? (
         <div className="modal-backdrop" role="presentation">
-          <div className="modal recharge-qr-modal" role="dialog" aria-modal="true" aria-label={tx("请扫码支付")}>
-            <h2>{tx("请扫码支付")}</h2>
-            <strong className="recharge-qr-amount">{formatCNY(order.order.amount_cents)}</strong>
-            <MockQRCode value={order.qrCode} />
-            <p>{tx(order.order.payment_method === "alipay" ? "支付宝" : "微信支付")} · {formatTranslationTemplate(tx("订单号 {id}"), { id: order.order.id })}</p>
-            <p className="muted">{tx("二维码 15 分钟内有效")}</p>
-            {wallet?.simulated_payment ? <p className="muted">{tx("当前为模拟支付环境，扫码不会真实扣款")}</p> : null}
+          <ModalFrame className="modal recharge-qr-modal" aria-label={tx("请扫码支付")}>
+            <h2 className="modal-fixed">{tx("请扫码支付")}</h2>
+            <div className="recharge-qr-content modal-scroll-body">
+              <strong className="recharge-qr-amount">{formatCNY(order.order.amount_cents)}</strong>
+              <MockQRCode value={order.qrCode} />
+              <p>{tx(order.order.payment_method === "alipay" ? "支付宝" : "微信支付")} · {formatTranslationTemplate(tx("订单号 {id}"), { id: order.order.id })}</p>
+              <p className="muted">{tx("二维码 15 分钟内有效")}</p>
+              {wallet?.simulated_payment ? <p className="muted">{tx("当前为模拟支付环境，扫码不会真实扣款")}</p> : null}
+            </div>
             <div className="modal-actions">
-              <button type="button" className="secondary-button" onClick={() => setOrder(null)} disabled={busy}>{tx("取消")}</button>
+              <Button type="button" variant="secondary" onClick={() => setOrder(null)} disabled={busy}>{tx("取消")}</Button>
               {wallet?.simulated_payment ? (
-                <button type="button" className="button" onClick={simulatePay} disabled={busy}>{tx("模拟支付成功")}</button>
+                <Button type="button" variant="primary" onClick={simulatePay} disabled={busy}>{tx("模拟支付成功")}</Button>
               ) : null}
             </div>
-          </div>
+          </ModalFrame>
         </div>
       ) : null}
     </section>
@@ -229,8 +227,8 @@ function MockQRCode({ value }: { value: string }) {
   }
   return (
     <svg className="recharge-qr" viewBox={`-1 -1 ${size + 2} ${size + 2}`} role="img" aria-label={value}>
-      <rect x="-1" y="-1" width={size + 2} height={size + 2} fill="#fff" />
-      {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#111" />)}
+      <rect x="-1" y="-1" width={size + 2} height={size + 2} fill="var(--qr-paper)" />
+      {cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="var(--qr-ink)" />)}
     </svg>
   );
 }

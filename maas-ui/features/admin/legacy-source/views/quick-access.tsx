@@ -1,5 +1,6 @@
+import { RequiredMark, Alert, DataTableFrame, Button, Input, InputShell, Select, UnstyledButton, ModalFrame, FilterBar } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
-import { ArrowRight, Bot, Check, ChevronDown, CircleAlert, KeyRound, Plus, Search, Terminal, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, KeyRound, Plus, Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { appRole } from "../../core/navigation";
 import { type AdminUser, type APIKey, type ApiContext, type AppData, type Model } from "../core/types";
@@ -33,7 +34,6 @@ export function QuickAccessView({
   onCreateKey: (values: Record<string, string>, onCreated: () => void) => void;
   onManageKeys: () => void;
 }) {
-  const ui = useCustomerTerminology();
   const hasKeys = data.keys.length > 0;
   const models = useMemo(() => playgroundModels(data), [data]);
   const [openStep, setOpenStep] = useState<QuickAccessStep | null>(() => hasKeys ? "models" : "keys");
@@ -73,12 +73,6 @@ export function QuickAccessView({
 
   return (
     <div className="quick-access">
-      <header className="quick-access-intro">
-        <p className="eyebrow">{tx("快速接入")}</p>
-        <h1>{tx("通过 API 或 AI 工具调用 TokenStation 模型")}</h1>
-        <p>{ui("完成以下配置后，即可使用项目 API Key 调用已授权的模型服务。")}</p>
-      </header>
-
       <div className="quick-access-steps">
         <QuickAccessStepPanel
           step="1"
@@ -178,23 +172,23 @@ export function QuickAPIKeyModal({
 
   return (
     <div className="modal-backdrop quick-key-backdrop" role="presentation">
-      <form aria-labelledby="quick-key-title" aria-modal="true" className="quick-key-modal" onSubmit={submit} role="dialog">
-        <header className="quick-key-modal-head">
+      <ModalFrame as="form" aria-labelledby="quick-key-title" className="quick-key-modal modal-frame" onSubmit={submit}>
+        <header className="quick-key-modal-head modal-fixed">
           <div className="quick-key-modal-icon" aria-hidden="true"><KeyRound size={19} /></div>
           <div>
             <h2 id="quick-key-title">{tx("快速创建 API Key")}</h2>
             <p>{tx("填写名称即可创建，模型范围和安全额度将使用平台默认配置。")}</p>
           </div>
-          <button aria-label={tx("关闭")} className="icon-button subtle" disabled={loading} onClick={onClose} title={tx("关闭")} type="button">
+          <UnstyledButton aria-label={tx("关闭")} className="icon-button subtle" disabled={loading} onClick={onClose} title={tx("关闭")} type="button">
             <X size={17} />
-          </button>
+          </UnstyledButton>
         </header>
 
         {hasCreateScope ? (
-          <div className="quick-key-modal-body">
+          <div className="quick-key-modal-body modal-scroll-body">
             <label className="quick-key-field">
-              <span>{tx("Key 名称")}</span>
-              <input
+              <span>{tx("Key 名称")}<RequiredMark /></span>
+              <Input size="md"
                 autoFocus
                 disabled={loading}
                 maxLength={80}
@@ -208,13 +202,13 @@ export function QuickAPIKeyModal({
             {personalKey ? null : projectOptions.length > 1 ? (
               <label className="quick-key-field">
                 <span>{ui("归属项目")}</span>
-                <select
+                <Select
                   disabled={loading}
                   onChange={(event) => setValues((current) => ({ ...current, project_id: event.target.value }))}
                   value={values.project_id}
                 >
                   {projectOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
+                </Select>
               </label>
             ) : (
               <div className="quick-key-project">
@@ -229,24 +223,24 @@ export function QuickAPIKeyModal({
             </div>
           </div>
         ) : (
-          <div className="quick-key-no-project">
+          <div className="quick-key-no-project modal-scroll-body">
             <CircleAlert size={22} />
             <strong>{ui("当前没有可发放 Key 的项目")}</strong>
             <p>{ui("请联系项目负责人或管理员将你加入项目并授予发放 Key 权限。")}</p>
           </div>
         )}
 
-        <footer className="quick-key-modal-actions">
-          <button className="secondary-button" disabled={loading} onClick={onClose} type="button">
+        <footer className="quick-key-modal-actions modal-fixed">
+          <Button variant="secondary" disabled={loading} onClick={onClose} type="button">
             {hasCreateScope ? tx("取消") : tx("关闭")}
-          </button>
+          </Button>
           {hasCreateScope ? (
-            <button className="button" disabled={!canCreate || loading} type="submit">
+            <Button variant="primary" disabled={!canCreate || loading} type="submit">
               {loading ? tx("发放中") : tx("创建 Key")}
-            </button>
+            </Button>
           ) : null}
         </footer>
-      </form>
+      </ModalFrame>
     </div>
   );
 }
@@ -273,7 +267,7 @@ function QuickAccessStepPanel({
   const ui = useCustomerTerminology();
   return (
     <section className={`quick-access-step${open ? " open" : ""}${disabled ? " disabled" : ""}`}>
-      <button
+      <UnstyledButton
         aria-expanded={open}
         className="quick-access-step-toggle"
         disabled={disabled}
@@ -289,7 +283,7 @@ function QuickAccessStepPanel({
           {summary ? <small>{summary}</small> : null}
           <ChevronDown aria-hidden="true" size={17} />
         </span>
-      </button>
+      </UnstyledButton>
       {open ? <div className="quick-access-step-content">{children}</div> : null}
     </section>
   );
@@ -314,18 +308,18 @@ function KeyStep({
   return (
     <div className="quick-access-key-step">
       <p>{tx("调用模型服务需要使用 API Key 进行身份鉴权。完整 Key 仅在创建时展示，请妥善保存。")}</p>
-      <label className="quick-access-search quick-access-key-search">
+      <InputShell as="label" className="quick-access-search quick-access-key-search">
         <Search size={16} />
-        <input
+        <Input size="md"
           aria-label={tx("搜索 API Key")}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={tx("输入 API Key 名称搜索")}
           type="search"
           value={query}
         />
-      </label>
+      </InputShell>
 
-      <div className="quick-access-key-table-wrap">
+      <DataTableFrame label="API Key">
         <table className="quick-access-key-table">
           <thead>
             <tr>
@@ -343,25 +337,24 @@ function KeyStep({
                 <td><code>{maskedKey(key)}</code></td>
                 <td>{key.allowed_models?.length ? key.allowed_models.join(", ") : tx("全部可路由模型")}</td>
                 <td>{key.ip_allowlist?.length ? key.ip_allowlist.join(", ") : tx("不限")}</td>
-                <td><button className="quick-access-text-button" onClick={onManageKeys} type="button">{tx("管理")}</button></td>
+                <td><Button variant="ghost" size="sm" className="quick-access-text-button" onClick={onManageKeys} type="button">{tx("管理")}</Button></td>
               </tr>
             ))}
+            {visibleKeys.length === 0 ? (
+              <tr><td className="ui-table-empty" colSpan={5}><div className="quick-access-key-empty">
+                <span className="quick-access-key-empty-icon" aria-hidden="true"><KeyRound size={25} /></span>
+                <strong>{keys.length ? tx("未找到匹配的 API Key") : tx("你还没有创建任何 API Key")}</strong>
+                <p>{keys.length ? tx("请尝试其他名称或清空搜索条件。") : tx("创建后即可通过 API Key 调用 TokenStation 提供的模型和推理服务。")}</p>
+                {!keys.length ? (
+                  <Button variant="ghost" size="md" className="quick-access-text-button create" onClick={onCreateKey} type="button">
+                    <Plus size={15} />{tx("创建 API Key")}
+                  </Button>
+                ) : null}
+              </div></td></tr>
+            ) : null}
           </tbody>
         </table>
-
-        {visibleKeys.length === 0 ? (
-          <div className="quick-access-key-empty">
-            <span className="quick-access-key-empty-icon" aria-hidden="true"><KeyRound size={25} /></span>
-            <strong>{keys.length ? tx("未找到匹配的 API Key") : tx("你还没有创建任何 API Key")}</strong>
-            <p>{keys.length ? tx("请尝试其他名称或清空搜索条件。") : tx("创建后即可通过 API Key 调用 TokenStation 提供的模型和推理服务。")}</p>
-            {!keys.length ? (
-              <button className="quick-access-text-button create" onClick={onCreateKey} type="button">
-                <Plus size={15} />{tx("创建 API Key")}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      </DataTableFrame>
     </div>
   );
 }
@@ -389,16 +382,16 @@ function ModelStep({
   return (
     <div className="quick-access-model-step">
       <p>{tx("从当前账号可用的模型中选择一个，确认后会生成对应的接入示例。")}</p>
-      <label className="quick-access-search">
+      <InputShell as="label" className="quick-access-search">
         <Search size={16} />
-        <input
+        <Input size="md"
           aria-label={tx("搜索模型")}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={tx("搜索模型名称或能力")}
           type="search"
           value={query}
         />
-      </label>
+      </InputShell>
 
       {models.length ? (
         <>
@@ -426,9 +419,9 @@ function ModelStep({
               <strong>{previewModel ? modelDisplayTitle(previewModel) : "-"}</strong>
               {previewModel ? <code>{previewModel.name}</code> : null}
             </div>
-            <button className="button" disabled={!previewModel} onClick={onConfirm} type="button">
+            <Button variant="primary" disabled={!previewModel} onClick={onConfirm} type="button">
               {tx("选择此模型并继续")}<ArrowRight size={16} />
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -447,7 +440,7 @@ function ModelOption({ data, model, selected, onSelect }: { data: AppData; model
   const icon = modelBrandIconSource(category, data);
   const capabilities = (model.capabilities ?? []).slice(0, 2);
   return (
-    <button
+    <UnstyledButton
       aria-selected={selected}
       className={`quick-access-model-option${selected ? " selected" : ""}`}
       onClick={onSelect}
@@ -464,7 +457,7 @@ function ModelOption({ data, model, selected, onSelect }: { data: AppData; model
       <span className="quick-access-model-tags">
         {capabilities.map((capability, index) => <em key={`${capability}:${index}`}>{tx(capability)}</em>)}
       </span>
-    </button>
+    </UnstyledButton>
   );
 }
 
@@ -509,47 +502,43 @@ function UsageStep({ api, keyHint, model }: { api: ApiContext; keyHint: string; 
 
   return (
     <div className="quick-access-usage-step">
-      <div className="quick-access-tabs" role="tablist" aria-label={tx("使用方式")}>
-        <button aria-selected={mode === "api"} className={mode === "api" ? "active" : ""} onClick={() => setMode("api")} role="tab" type="button">
-          <Terminal size={16} />{tx("API 接入")}
-        </button>
-        <button aria-selected={mode === "tools"} className={mode === "tools" ? "active" : ""} onClick={() => { setMode("tools"); setLanguage("curl"); }} role="tab" type="button">
-          <Bot size={16} />{tx("AI 工具接入")}
-        </button>
-      </div>
-
-      <div className="quick-access-usage-toolbar">
+      <FilterBar className="quick-access-usage-toolbar">
+        <Select aria-label={tx("使用方式")} value={mode} onChange={event => {
+        const nextMode = event.target.value === "tools" ? "tools" : "api";
+        setMode(nextMode);
+        if (nextMode === "tools") setLanguage("curl");
+      }}>
+        <option value="api">{tx("API 接入")}</option>
+        <option value="tools">{tx("AI 工具接入")}</option>
+      </Select>
         {mode === "api" ? (
-          <div className="quick-access-segmented" aria-label={tx("API 类型")}>
-            <button className={apiStyle === "chat" ? "active" : ""} onClick={() => setAPIStyle("chat")} type="button">Chat Completions</button>
-            <button className={apiStyle === "responses" ? "active" : ""} onClick={() => setAPIStyle("responses")} type="button">Responses API</button>
-            <button className={apiStyle === "messages" ? "active" : ""} onClick={() => setAPIStyle("messages")} type="button">Anthropic Messages</button>
-          </div>
+          <Select aria-label={tx("API 类型")} value={apiStyle} onChange={event => setAPIStyle(event.target.value as APIStyle)}>
+            <option value="chat">Chat Completions</option>
+            <option value="responses">Responses API</option>
+            <option value="messages">Anthropic Messages</option>
+          </Select>
         ) : (
-          <div className="quick-access-segmented" aria-label={tx("AI 工具类型")}>
-            <button className={toolStyle === "openai" ? "active" : ""} onClick={() => setToolStyle("openai")} type="button">{tx("OpenAI 兼容工具")}</button>
-            <button className={toolStyle === "claude" ? "active" : ""} onClick={() => setToolStyle("claude")} type="button">Claude Code</button>
-          </div>
+          <Select aria-label={tx("AI 工具类型")} value={toolStyle} onChange={event => setToolStyle(event.target.value as ToolStyle)}>
+            <option value="openai">{tx("OpenAI 兼容工具")}</option>
+            <option value="claude">Claude Code</option>
+          </Select>
         )}
         <span>{tx("当前模型")} <code>{model.name}</code></span>
-      </div>
+      </FilterBar>
 
-      <p className="quick-access-key-notice">
+      <Alert variant="info">
         <KeyRound size={15} />
         <span>{tx("示例使用环境变量保存完整 Key。当前凭证：")} <code>{keyHint}</code></span>
-      </p>
+      </Alert>
 
       <div className="quick-access-code-shell">
-        <div className="quick-access-code-tabs" role="tablist" aria-label={tx("代码语言")}>
-          {(mode === "api"
-            ? (["curl", "python", "node"] as CodeLanguage[])
-            : (["curl", "node"] as CodeLanguage[])
-          ).map((item) => (
-            <button aria-selected={language === item} className={language === item ? "active" : ""} key={item} onClick={() => setLanguage(item)} role="tab" type="button">
-              {item === "curl" ? (mode === "api" ? "cURL" : tx("环境变量")) : item === "node" ? (mode === "api" ? "Node.js" : "JSON") : "Python"}
-            </button>
+        <FilterBar>
+          <Select aria-label={tx("代码语言")} value={language} onChange={event => setLanguage(event.target.value as CodeLanguage)}>
+          {(mode === "api" ? ["curl", "python", "node"] : ["curl", "node"]).map(item => (
+            <option key={item} value={item}>{item === "curl" ? (mode === "api" ? "cURL" : tx("环境变量")) : item === "node" ? (mode === "api" ? "Node.js" : "JSON") : "Python"}</option>
           ))}
-        </div>
+        </Select>
+        </FilterBar>
         <GatewayCodeBlock code={code} />
       </div>
     </div>

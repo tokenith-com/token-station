@@ -40,7 +40,7 @@ describe("Provider account OAuth UI", () => {
       />,
     );
 
-    expect(screen.getByText("账号 OAuth 授权")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "粘贴授权回调地址" })).toBeInTheDocument();
     expect(screen.queryByText(/OpenAI\/Codex/)).not.toBeInTheDocument();
   });
 

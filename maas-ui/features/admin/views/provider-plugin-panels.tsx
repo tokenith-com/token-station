@@ -1,3 +1,4 @@
+import { Alert, Button, Select } from "@/components/ui";
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
 import { Play } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
@@ -139,9 +140,9 @@ export function ProviderPluginPanels({
                     </div>
                     <div className="provider-quota-card-actions">
                       {panelResources.length > 0 ? (
-                        <select disabled={state.busy} value={state.resourceID} onChange={(event) => updateState(contribution, panelResources, { resourceID: event.target.value, error: "", result: "" }, action)}>
+                        <Select disabled={state.busy} value={state.resourceID} onChange={(event) => updateState(contribution, panelResources, { resourceID: event.target.value, error: "", result: "" }, action)}>
                           {panelResources.map((resource) => <option key={resource.id} value={resource.id}>{resource.name || resource.id}</option>)}
-                        </select>
+                        </Select>
                       ) : null}
                       {contribution.action && action ? (
                         <PluginActionRunner
@@ -156,10 +157,10 @@ export function ProviderPluginPanels({
                           onSubmit={(descriptor, event) => void runPanel(contribution, panelResources, descriptor, event)}
                         />
                       ) : contribution.action ? (
-                        <button className="secondary-button" disabled={true} type="button">
+                        <Button variant="secondary" disabled={true} type="button">
                           <Play size={14} />
                           {tx("执行插件面板")}
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   </div>
@@ -174,7 +175,7 @@ export function ProviderPluginPanels({
                       ))}
                     </div>
                   ) : null}
-                  {!registered ? <p className="provider-quota-error">{tx("该插件动作尚未注册。")}</p> : null}
+                  {!registered ? <Alert compact>{tx("该插件动作尚未注册。")}</Alert> : null}
                 </article>
               );
             })}

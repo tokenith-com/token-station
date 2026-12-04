@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, Select, Input } from "@/components/ui";
 import { ProviderRerankFields } from "./provider-rerank-fields";
 import { ProviderEmbeddingFields } from "./provider-embedding-fields";
 import { useState } from "react";
@@ -28,14 +29,14 @@ export function ProviderConnectionFields({
   const apiKeyRequired = providerTypeRequiresAPIKey(effectiveProviderTypeOptions, values.type);
   return (
     <section className="provider-edit-section">
-      <div className="provider-form-grid provider-connect-form-grid">
+      <div className="provider-form-grid">
         <label className="field">
           <span>Base URL</span>
-          <input value={values.base_url ?? ""} onChange={(event) => onUpdate("base_url", event.target.value)} />
+          <Input value={values.base_url ?? ""} onChange={(event) => onUpdate("base_url", event.target.value)} />
         </label>
         <label className="field">
           <span>{apiKeyRequired ? "API Key" : tx("认证密钥（可选）")}</span>
-          <input
+          <Input
             autoComplete="new-password"
             value={values.api_key ?? ""}
             type="password"
@@ -87,9 +88,9 @@ export function ProviderAuthModeField({ values, onUpdate, providerTypeOptions = 
   return (
     <label className="field">
       <span>{tx("认证方式")}</span>
-      <select value={authModeValue} onChange={(event) => onUpdate(providerAuthModeField, event.target.value)}>
+      <Select value={authModeValue} onChange={(event) => onUpdate(providerAuthModeField, event.target.value)}>
         {authModes.map((mode) => <option key={mode} value={mode}>{providerAuthModeLabel(mode)}</option>)}
-      </select>
+      </Select>
       <small>{tx("认证密钥始终使用上面的加密 API Key，不需要写入自定义 Headers。")}</small>
     </label>
   );
@@ -117,7 +118,7 @@ export function ProviderAdvancedFields({
       <div className="provider-form-grid">
         <label className="field">
           <span>Provider ID</span>
-          <input
+          <Input
             value={values.id ?? ""}
             readOnly={idReadOnly}
             placeholder={idPlaceholder}
@@ -125,29 +126,29 @@ export function ProviderAdvancedFields({
           />
         </label>
         <label className="field">
-          <span>{tx(accountIntegration ? "通道名称" : "渠道名称")}</span>
-          <input value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} required />
+          <span>{tx(accountIntegration ? "通道名称" : "渠道名称")}<RequiredMark /></span>
+          <Input value={values.name ?? ""} onChange={(event) => onUpdate("name", event.target.value)} required />
         </label>
         <label className="field">
-          <span>{tx(accountIntegration ? "兼容协议" : "渠道商类型")}</span>
-          <select value={values.type ?? ""} onChange={(event) => onUpdate("type", event.target.value)} required>
+          <span>{tx(accountIntegration ? "兼容协议" : "渠道商类型")}<RequiredMark /></span>
+          <Select value={values.type ?? ""} onChange={(event) => onUpdate("type", event.target.value)} required>
             {effectiveProviderTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          </Select>
         </label>
         {creating ? (
           <label className="field">
             <span>Base URL</span>
-            <input value={values.base_url ?? ""} onChange={(event) => onUpdate("base_url", event.target.value)} />
+            <Input value={values.base_url ?? ""} onChange={(event) => onUpdate("base_url", event.target.value)} />
           </label>
         ) : null}
         <ProviderAuthModeField values={values} onUpdate={onUpdate} providerTypeOptions={effectiveProviderTypeOptions} />
         <label className="field">
           <span>{tx("优先级")}</span>
-          <input value={values.priority ?? "10"} type="number" onChange={(event) => onUpdate("priority", event.target.value)} />
+          <Input value={values.priority ?? "10"} type="number" onChange={(event) => onUpdate("priority", event.target.value)} />
         </label>
       </div>
-      {!accountIntegration ? <ProviderRerankFields values={values} onUpdate={onUpdate} /> : null}
-      {!accountIntegration ? <ProviderEmbeddingFields values={values} onUpdate={onUpdate} /> : null}
+      {!accountIntegration ? <ProviderRerankFields values={values} onUpdate={onUpdate} expanded={false} /> : null}
+      {!accountIntegration ? <ProviderEmbeddingFields values={values} onUpdate={onUpdate} expanded={false} /> : null}
       {showReasoningCompatibility ? <details className="provider-account-runtime">
         <summary>
           <strong>{tx("Provider 推理参数兼容")}</strong>
@@ -212,7 +213,7 @@ export function ProviderResourceSystemPromptTransformFields({
         {providerResources.map((resource) => (
           <label className="field" key={resource.id}>
             <span>{resource.name}</span>
-            <select
+            <Select
               disabled={busyID === resource.id}
               value={resource.options?.system_prompt_transform_policy ?? resource.options?.claude_code_attribution_policy ?? "inherit"}
               onChange={(event) => void updatePolicy(resource, event.target.value)}
@@ -220,11 +221,11 @@ export function ProviderResourceSystemPromptTransformFields({
               <option value="inherit">{tx("继承 Provider 策略")}</option>
               <option value="preserve">{tx("保留系统提示词块")}</option>
               <option value="strip">{tx("移除客户端归因块")}</option>
-            </select>
+            </Select>
           </label>
         ))}
       </div>
-      {error ? <p className="provider-quota-error" role="alert">{error}</p> : null}
+      {error ? <Alert compact>{error}</Alert> : null}
     </section>
   );
 }
