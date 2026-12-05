@@ -104,7 +104,7 @@ export function BillingProjectPicker({ projects, value, onChange }: { projects: 
               const name = projectNames.get(id) ?? id;
               return <span className="billing-project-chip" key={id}>
                 <span title={name}>{name}</span>
-                <Button variant="ghost" size="sm" aria-label={formatTranslationTemplate(tx("移除项目 {name}"), { name })} onClick={() => {
+                <Button iconOnly variant="ghost" size="sm" aria-label={formatTranslationTemplate(tx("移除项目 {name}"), { name })} onClick={() => {
                   remove(id);
                   input.current?.focus();
                 }}><X size={12} aria-hidden="true" /></Button>

@@ -1,6 +1,6 @@
 import { RequiredMark, DataTableFrame, EmptyState, EmptyTableRow, ActionBar, Button, RefreshButton, FilterBar, Input, InputShell, Pagination, ModalFooter, ModalFrame } from "@/components/ui";
 import { Search, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { type AdminResource, type AppData, type ModalState, type ResourceConfig } from "../core/types";
 import { roleDisplayName, stringifyValue } from "../domain/entities";
 import { tx } from "../i18n/runtime";
@@ -37,7 +37,7 @@ export function RoleManagementView({
   return (
     <section className="role-management-view list-card">
       <FilterBar className="role-management-toolbar list-card-toolbar">
-        <InputShell as="label" className="role-management-search">
+        <InputShell as="label" adorned className="role-management-search">
           <Search aria-hidden="true" size={15} />
           <Input
             aria-label={tx("搜索角色")}
@@ -113,14 +113,6 @@ export function RoleManagementEditModal({
   const name = item ? roleDisplayName(item) : "";
   const [description, setDescription] = useState(() => item?.description ?? "");
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !loading) onClose();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [loading, onClose]);
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextName = name.trim();
@@ -140,7 +132,7 @@ export function RoleManagementEditModal({
       }}
       role="presentation"
     >
-      <ModalFrame as="form" aria-labelledby="role-management-dialog-title" className="role-management-dialog modal-frame" onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} aria-labelledby="role-management-dialog-title" className="role-management-dialog modal-frame" onSubmit={submit}>
         <header className="role-management-dialog-header modal-fixed">
           <h2 id="role-management-dialog-title">{tx("编辑")}</h2>
           <Button variant="ghost" size="sm" aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></Button>

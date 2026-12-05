@@ -102,6 +102,18 @@ export async function expectMetricCard(card: Locator) {
   expect(excess, "A metric card may stretch to its tallest peer's content").toBeLessThanOrEqual(1);
 }
 
+export async function expectRowAction(button: Locator) {
+  const group = button.locator("xpath=ancestor::*[@data-row-actions][1]");
+  const cell = button.locator("xpath=ancestor::td[@data-column='actions'][1]");
+  await expect(group.and(cell.locator("[data-row-actions]"))).toHaveCount(1);
+  await expect(button).toHaveAttribute("data-row-action", "");
+  await expect(button).toHaveAttribute("data-variant", "ghost");
+  await expectTokenCss(button, "height", "--control-h-sm");
+  const [action, bounds] = await Promise.all([button.boundingBox(), cell.boundingBox()]);
+  expect(action!.x).toBeGreaterThanOrEqual(bounds!.x - 1);
+  expect(action!.x + action!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
+}
+
 export async function expectSharedTable(table: Locator) {
   await expect(table).toBeVisible();
   const frame = sharedParent(table, "data-table");

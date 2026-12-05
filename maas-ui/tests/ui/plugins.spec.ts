@@ -1,4 +1,4 @@
-import { expectCompactFilterGaps, expectFilterRow, expectSharedTable } from "./shared-layout";
+import { expectCompactFilterGaps, expectFilterRow, expectRowAction, expectSharedTable } from "./shared-layout";
 import type { PluginDescriptor, PluginMarketplacePlugin } from "../../features/admin/core/types";
 import { test, expect, capture } from "./harness";
 import { installConsistencyReads } from "./fixtures/ui-consistency";
@@ -99,10 +99,11 @@ for (const width of [1440, 390]) {
     await expect(coreRow.getByText("系统核心组件不可禁用")).toBeVisible();
     await expect(coreRow.getByRole("button", { name: "禁用", exact: true })).toHaveCount(0);
     await expect(providerRow.getByText("接入 Example 上游模型服务。")).toBeVisible();
-    const coreActions = coreRow.locator(".plugin-installed-actions");
-    const providerActions = providerRow.locator(".plugin-installed-actions");
+    const coreActions = coreRow.locator("[data-row-actions]");
+    const providerActions = providerRow.locator("[data-row-actions]");
     await expect(coreActions.getByRole("button")).toHaveText(["详情"]);
     await expect(providerActions.getByRole("button")).toHaveText(["详情", "禁用"]);
+    for (const action of await providerActions.getByRole("button").all()) await expectRowAction(action);
     await expect(providerRow.getByRole("cell").first().getByRole("button")).toHaveCount(0);
     const [main, first, second] = await Promise.all([
       providerRow.getByRole("cell").first().boundingBox(), coreActions.boundingBox(), providerActions.boundingBox(),
@@ -115,7 +116,7 @@ for (const width of [1440, 390]) {
       page.getByRole("searchbox", { name: "搜索插件" }),
       width === 1440,
     );
-    await expectCompactFilterGaps(page.locator('[data-plugin-manager-section="registry"] [data-ui="filter-bar"]'), 4);
+    await expectCompactFilterGaps(table.locator('xpath=ancestor::*[@data-ui="data-list"][1]').locator('[data-ui="filter-bar"]'), 4);
     const statusFilter = page.getByLabel("插件状态筛选");
     await expect(statusFilter).toBeVisible();
     await expect(statusFilter.locator("option")).toHaveCount(6);

@@ -1815,19 +1815,6 @@
   width: 188px;
 }
 
-.platform-account-search > svg {
-  position: absolute;
-  inset-inline-start: var(--space-2);
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-2);
-  pointer-events: none;
-}
-
-.platform-account-search input[data-ui="input"] {
-  inline-size: 100%;
-  padding-inline-start: var(--space-6);
-}
 
 .platform-account-select {
   display: flex;
@@ -2225,36 +2212,6 @@
 
 /* Personal api keys */
 
-.personal-api-keys-toolbar {
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-}
-
-.personal-api-key-table {
-  min-width: 860px;
-}
-
-.personal-api-key-table th:nth-child(1) {
-  width: 18%;
-}
-
-.personal-api-key-table th:nth-child(2) {
-  width: 32%;
-}
-
-.personal-api-key-table th:nth-child(3) {
-  width: 13%;
-}
-
-.personal-api-key-table th:nth-child(4) {
-  width: 22%;
-}
-
-.personal-api-key-table th:nth-child(5) {
-  width: 15%;
-}
-
 .personal-api-key-value {
   min-width: 0;
   display: grid;
@@ -2308,12 +2265,6 @@
   color: var(--status-danger-text);
 }
 
-@media (max-width: 780px) {
-  .personal-api-key-table {
-    min-width: 760px;
-  }
-}
-
 /* Role management */
 
 .role-management-view {
@@ -2348,19 +2299,6 @@
   width: 240px;
 }
 
-.role-management-search > svg {
-  position: absolute;
-  inset-inline-start: var(--space-2);
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-2);
-  pointer-events: none;
-}
-
-.role-management-search input[data-ui="input"] {
-  inline-size: 100%;
-  padding-inline-start: var(--space-6);
-}
 
 .role-management-table {
   min-width: 680px;
@@ -2531,10 +2469,6 @@
 
 .team-resource-content-panel table [data-column="name"] {
   min-width: 140px;
-}
-
-.team-resource-content-panel table [data-column="actions"] {
-  min-width: 230px;
 }
 
 .team-resource-content-panel .quick-access {

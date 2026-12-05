@@ -8,9 +8,8 @@ import { providerAuthMode, providerAuthModeField } from "../domain/provider-cust
 import { providerReasoningFieldConfigs, providerTypeSupportsReasoningConfig } from "../domain/provider-reasoning";
 import { tx } from "../i18n/runtime";
 import { adminFetch, providerResourceSystemPromptTransformPolicyPayload, readAdminError } from "../resources/payloads";
-import { providerTypeAuthModes, providerTypeManagedHeaders, providerTypePreferredAuthMode, providerTypeRequiresAPIKey, providerTypeSupportsCustomHeaders, type ProviderTypeOption } from "../shared/ui";
+import { providerTypeAuthModes, providerTypePreferredAuthMode, providerTypeSupportsCustomHeaders, type ProviderTypeOption } from "../shared/ui";
 import { ProviderInlineField } from "./provider-editor-fields";
-import { ProviderCustomHeaders } from "./provider-custom-headers";
 
 export { providerReasoningFormValues } from "../domain/provider-reasoning";
 
@@ -19,57 +18,7 @@ type ProviderEditSectionProps = {
   onUpdate: (key: string, value: string) => void;
 };
 
-export function ProviderConnectionFields({
-  values,
-  onUpdate,
-  providerTypeOptions = [],
-  validationErrors = [],
-}: ProviderEditSectionProps & { providerTypeOptions?: ProviderTypeOption[]; validationErrors?: string[] }) {
-  const effectiveProviderTypeOptions = providerTypeOptions.length > 0 ? providerTypeOptions : providerTypeOptionsForCurrentValue(values.type);
-  const apiKeyRequired = providerTypeRequiresAPIKey(effectiveProviderTypeOptions, values.type);
-  return (
-    <section className="provider-edit-section">
-      <div className="provider-form-grid">
-        <label className="field">
-          <span>Base URL</span>
-          <Input value={values.base_url ?? ""} onChange={(event) => onUpdate("base_url", event.target.value)} />
-        </label>
-        <label className="field">
-          <span>{apiKeyRequired ? "API Key" : tx("认证密钥（可选）")}</span>
-          <Input
-            autoComplete="new-password"
-            value={values.api_key ?? ""}
-            type="password"
-            onChange={(event) => {
-              onUpdate("api_key", event.target.value);
-              if (event.target.value.trim()) onUpdate("clear_api_key", "false");
-            }}
-          />
-          <small>{tx(apiKeyRequired ? "留空表示不修改现有 Key；填写新值才会覆盖。" : "留空表示不修改现有 token；填写新值才会覆盖。")}</small>
-        </label>
-        {!apiKeyRequired ? (
-          <div className="field">
-            <span>{tx("Provider 认证")}</span>
-            <label className="checkbox-line">
-              <input checked={values.clear_api_key === "true"} type="checkbox" onChange={(event) => {
-                onUpdate("clear_api_key", String(event.target.checked));
-                if (event.target.checked) onUpdate("api_key", "");
-              }} />
-              <span>{tx("移除已保存的认证密钥，改为无认证访问")}</span>
-            </label>
-          </div>
-        ) : null}
-      </div>
-      <ProviderCustomHeaders
-        disabled={!providerTypeSupportsCustomHeaders(effectiveProviderTypeOptions, values.type)}
-        managedHeaders={providerTypeManagedHeaders(effectiveProviderTypeOptions, values.type)}
-        onChange={(value) => onUpdate("custom_headers", value)}
-        validationErrors={validationErrors}
-        value={values.custom_headers ?? "[]"}
-      />
-    </section>
-  );
-}
+export { ProviderConnectionFields } from "../../views/provider-editor-sections";
 
 function providerTypeOptionsForCurrentValue(providerType: string): ProviderTypeOption[] {
   const value = providerType.trim();

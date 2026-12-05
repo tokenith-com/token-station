@@ -1,4 +1,4 @@
-import { Button, FloatingPanel, Input, UnstyledButton } from "@/components/ui";
+import { RowActionButton, Button, FloatingPanel, Input, UnstyledButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -397,10 +397,9 @@ export function APIKeyDownloadMenu({ item, data, baseURL }: { item: APIKey; data
 
   return (
     <div className="api-key-download-menu" ref={menuRef}>
-      <UnstyledButton
+      <RowActionButton
         aria-expanded={open}
         aria-haspopup="menu"
-        className="text-button api-key-download-trigger"
         onClick={toggleMenu}
         ref={triggerRef}
         title={tx("下载 Key 配置模板")}
@@ -409,7 +408,7 @@ export function APIKeyDownloadMenu({ item, data, baseURL }: { item: APIKey; data
         <Download size={13} />
         <span>{tx("下载")}</span>
         <ChevronDown size={12} />
-      </UnstyledButton>
+      </RowActionButton>
       {open ? createPortal(
         <FloatingPanel className="api-key-download-options" ref={optionsRef} role="menu" position={position}>
           {projectKeyDownloadTemplates.map((template) => (

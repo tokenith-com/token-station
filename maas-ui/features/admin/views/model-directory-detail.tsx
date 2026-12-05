@@ -7,13 +7,11 @@ import { findProvider, modelRoutesFor, routeProjectScopeSummary } from "../domai
 import { modelDisplayName } from "../domain/model-display-name";
 import { modelEndpointProtocols } from "../domain/model-endpoints";
 import { formatLocaleNumber, tx } from "../i18n/runtime";
-import { useModalFocus } from "../shared/modal-focus";
 import { StatusPill } from "../shared/ui";
 import { ModelDirectoryPrice } from "./model-directory-price";
 
 export function ModelDirectoryDetail({ model, data, readOnly, onClose }: { model: Model; data: AppData; readOnly: boolean; onClose: () => void }) {
   const ui = useCustomerTerminology();
-  const focus = useModalFocus(onClose);
   const routes = readOnly ? [] : modelRoutesFor(model, data);
   const facts = [
     { label: "模型能力", values: model.capabilities ?? [] },
@@ -25,7 +23,7 @@ export function ModelDirectoryDetail({ model, data, readOnly, onClose }: { model
 
   return createPortal(
     <div className="modal-backdrop model-detail-backdrop" role="presentation">
-      <ModalFrame className="model-detail-dialog modal-frame" aria-label={tx("模型详情")} {...focus}>
+      <ModalFrame onDismiss={onClose} className="model-detail-dialog modal-frame" aria-label={tx("模型详情")}>
         <header className="model-detail-header modal-fixed">
           <div><span>{tx("模型详情")}</span><h2>{modelDisplayName(model.metadata, model.name)}</h2></div>
           <UnstyledButton className="icon-button" aria-label={tx("关闭")} onClick={onClose} type="button"><X size={20} /></UnstyledButton>

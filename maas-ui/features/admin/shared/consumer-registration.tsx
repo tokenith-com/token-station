@@ -4,14 +4,12 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestActivation, requestCaptcha } from "../core/registration-api";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
 import { type AgreementDocument, paymentAgreement, termsOfService } from "./consumer-agreements";
-import { useModalFocus } from "./modal-focus";
 
 function AgreementDialog({ document, onClose }: { document: AgreementDocument; onClose: () => void }) {
-  const focus = useModalFocus(onClose);
   const title = document.key === "terms" ? tx("《用户服务协议》") : tx("《支付协议》");
   return (
     <div className="consumer-agreement-backdrop" onClick={onClose}>
-      <ModalFrame {...focus} className="consumer-agreement-dialog modal-frame" aria-labelledby="consumer-agreement-title" onClick={event => event.stopPropagation()}>
+      <ModalFrame onDismiss={onClose} className="consumer-agreement-dialog modal-frame" aria-labelledby="consumer-agreement-title" onClick={event => event.stopPropagation()}>
         <header>
           <h2 id="consumer-agreement-title">{title}</h2>
           <p>{formatTranslationTemplate(tx("更新日期：{date}"), { date: document.updatedAt })}</p>

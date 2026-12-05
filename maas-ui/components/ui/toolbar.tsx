@@ -23,12 +23,16 @@ function Toolbar({ kind, size = "md", children, ...props }: ToolbarProps & {
   );
 }
 
-export function FilterBar(props: ToolbarProps) {
-  return <Toolbar {...props} kind="filter-bar" />;
+export function FilterBar({ inset, ...props }: ToolbarProps & { inset?: boolean }) {
+  return <Toolbar {...props} kind="filter-bar" data-inset={inset || undefined} />;
 }
 
 export function ActionBar(props: ToolbarProps) {
   return <Toolbar {...props} kind="action-bar" />;
+}
+
+export function RowActions(props: Omit<ToolbarProps, "size">) {
+  return <ActionBar {...props} size="sm" data-row-actions="" />;
 }
 
 export function FormActionRow({ inline, ...props }: ToolbarProps & { inline?: boolean }) {

@@ -1,7 +1,7 @@
 import { RequiredMark, Alert, DataTableFrame, EmptyState, EmptyTableRow, ActionBar, Button, RefreshButton, FilterBar, Input, InputShell, Pagination, Select, ModalFooter, ModalFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { Plus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { type AdminUser, type AppData } from "../core/types";
 import { firstActiveTeam, roleDisplayLabel, roleSelectOptions, userTeamIDs, userTeamLabels } from "../domain/entities";
 import { tx } from "../i18n/runtime";
@@ -74,7 +74,7 @@ export function PlatformAccountsView({
         </ActionBar>
 
         <div className="platform-account-filters">
-          <InputShell as="label" className="platform-account-search">
+          <InputShell as="label" adorned className="platform-account-search">
             <Search aria-hidden="true" size={14} />
             <Input
               aria-label={tx(isTeamView ? "搜索团队成员" : "搜索平台账号")}
@@ -232,14 +232,6 @@ function PlatformAccountDialog({
   }));
   const [validationError, setValidationError] = useState("");
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !loading) onClose();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [loading, onClose]);
-
   function update(key: string, value: string) {
     setValidationError("");
     setValues((current) => ({ ...current, [key]: value }));
@@ -280,7 +272,7 @@ function PlatformAccountDialog({
     <div className="modal-backdrop platform-account-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !loading) onClose();
     }} role="presentation">
-      <ModalFrame as="form" aria-labelledby="platform-account-dialog-title" className={`platform-account-dialog modal-frame${isTeamView ? " team-account-dialog" : ""} is-${state.mode}`} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} aria-labelledby="platform-account-dialog-title" className={`platform-account-dialog modal-frame${isTeamView ? " team-account-dialog" : ""} is-${state.mode}`} onSubmit={submit}>
         <header className="platform-account-dialog-header modal-fixed">
           <h2 id="platform-account-dialog-title">{ui(title)}</h2>
           <Button variant="ghost" size="sm" aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></Button>

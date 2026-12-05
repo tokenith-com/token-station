@@ -99,7 +99,7 @@ describe("PluginsView", () => {
     expect(within(core).getByText("提供 Provider 高级配置与资源级系统提示词转换。")).toBeVisible();
     expect(within(ecosystem).getByText("提供插件生态概览、插件运行指标与路由扩展信息。")).toBeVisible();
     expect(within(core).queryByRole("button", { name: "禁用" })).not.toBeInTheDocument();
-    expect(within(core.querySelector(".plugin-installed-actions") as HTMLElement).getByRole("button", { name: "详情" })).toBeVisible();
+    expect(within(core.querySelector("[data-row-actions]") as HTMLElement).getByRole("button", { name: "详情" })).toBeVisible();
     expect(within(core.querySelector("td") as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "adapters" } });

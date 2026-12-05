@@ -250,7 +250,7 @@ export function ProviderAccountQuotaReset({
       {confirmation ? createPortal(
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
           {resetBusy ? (
-            <ModalFrame aria-labelledby="provider-quota-reset-progress-title" className="confirm-modal provider-account-reset-progress-modal">
+            <ModalFrame onDismiss={undefined} aria-labelledby="provider-quota-reset-progress-title" className="confirm-modal provider-account-reset-progress-modal">
               <div className="modal-scroll-body">
                 <RotateCcw aria-hidden="true" className="provider-account-reset-spinner" size={64} />
                 <div>
@@ -260,7 +260,7 @@ export function ProviderAccountQuotaReset({
               </div>
             </ModalFrame>
           ) : (
-            <ModalFrame aria-labelledby="provider-quota-reset-confirmation-title" className="confirm-modal provider-account-confirmation-modal">
+            <ModalFrame onDismiss={closeConfirmation} aria-labelledby="provider-quota-reset-confirmation-title" className="confirm-modal provider-account-confirmation-modal">
               <header className="modal-header">
                 <h2 id="provider-quota-reset-confirmation-title">{tx("确认重置用量窗口")}</h2>
               </header>

@@ -233,6 +233,29 @@ export async function inspectTableFrames(scope: Locator, listCardsOnly = false) 
           issues.push(`${label}: a table inside a card must be flush with its frame`);
         }
       }
+      const list = table.parentElement;
+      if (!list?.matches('[data-ui="data-list"]')) continue;
+      const toolbar = list.querySelector(':scope > [data-ui="filter-bar"]');
+      if (toolbar) {
+        const style = getComputedStyle(toolbar);
+        if (style.columnGap !== style.getPropertyValue("--space-2").trim()) {
+          issues.push(`${label}: list filter spacing must use --space-2`);
+        }
+      }
+      for (const cell of table.querySelectorAll('tbody td[data-column="actions"]')) {
+        const bounds = cell.getBoundingClientRect();
+        const group = cell.querySelector(':scope > [data-row-actions]');
+        if (!group) {
+          issues.push(`${label}: action cell must use the shared action group`);
+          continue;
+        }
+        for (const action of group.querySelectorAll("[data-row-action]")) {
+          const box = action.getBoundingClientRect();
+          if (box.width > 0 && (box.left < bounds.left - 1 || box.right > bounds.right + 1)) {
+            issues.push(`${label}: ${action.getAttribute("aria-label") || action.textContent?.trim()} extends outside its action cell`);
+          }
+        }
+      }
     }
     return issues;
   });

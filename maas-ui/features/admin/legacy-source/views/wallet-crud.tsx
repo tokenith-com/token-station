@@ -4,7 +4,6 @@ import { CrudView } from "./crud-projects";
 import type { AdminResource } from "../core/types";
 import { ownerUserLabel, stringifyValue } from "../domain/entities";
 import { languageLocale, tx } from "../i18n/runtime";
-import { useModalFocus } from "../shared/modal-focus";
 import { WalletCreditDialog } from "../../views/wallet-credit-dialog";
 import { WalletLedger } from "../../views/wallet-ledger";
 import { loadWalletBalance, walletMoney } from "../../views/wallet-contract";
@@ -46,6 +45,5 @@ function WalletTeamDialog({ api, team, mode, userID, owner, copy, onClose, onSav
   return <LedgerDialog api={api} team={team} copy={copy} onClose={onClose} />;
 }
 function LedgerDialog({ api, team, copy, onClose }: { api: NonNullable<CrudProps["api"]>; team: AdminResource; copy: { tx: typeof tx; locale: string }; onClose: () => void }) {
-  const focus = useModalFocus(onClose);
-  return <div className="modal-backdrop"><ModalFrame {...focus} className="modal wallet-ledger-modal" aria-label={tx("资金流水")}><div className="modal-header"><h2>{team.name || team.id}</h2><Button variant="secondary" type="button" onClick={onClose}>{tx("关闭")}</Button></div><div className="modal-body wallet-ledger-body"><WalletLedger api={api} teamID={team.id} copy={copy} /></div></ModalFrame></div>;
+  return <div className="modal-backdrop"><ModalFrame onDismiss={onClose} className="modal wallet-ledger-modal" aria-label={tx("资金流水")}><div className="modal-header"><h2>{team.name || team.id}</h2><Button variant="secondary" type="button" onClick={onClose}>{tx("关闭")}</Button></div><div className="modal-body wallet-ledger-body"><WalletLedger api={api} teamID={team.id} copy={copy} /></div></ModalFrame></div>;
 }

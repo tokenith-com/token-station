@@ -1,4 +1,4 @@
-import { Alert, DataTableFrame, EmptyTableRow, Button, Select, UnstyledButton, ModalFrame } from "@/components/ui";
+import { Alert, DataList, Button, Select, UnstyledButton, ModalFrame, RowActionButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { Plus, Settings2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -7,48 +7,55 @@ import { modelRoutesFor, routeProjectScopeSummary } from "../domain/entities";
 import { modelRuntimeState } from "../domain/model-directory";
 import { routeSummarySources, routeSummaryStrategy } from "../domain/route-summary";
 import { countRatioWithUnit, formatLocaleNumber, formatTranslationTemplate, tx } from "../i18n/runtime";
-import { useModalFocus } from "../shared/modal-focus";
-import { PaginationControls, usePagination } from "../shared/pagination";
+import { usePagination } from "../shared/pagination";
 import { ConfirmDialog, StatusPill } from "../shared/ui";
 
-export function RouteSummaryTable({ models, empty, data, loading, onConfigure }: {
+export function RouteSummaryTable({ models, empty, filters, data, loading, onConfigure }: {
   models: Model[];
   empty?: ReactNode;
+  filters?: ReactNode;
   data: AppData;
   loading: boolean;
   onConfigure: (model: Model) => void;
 }) {
   const ui = useCustomerTerminology();
-  const pagination = usePagination(models.length, JSON.stringify(models.map((model) => model.name)));
-  return (
-    <DataTableFrame label={tx("路由策略")} className="route-summary-scroll" footer={<PaginationControls pagination={pagination} totalItems={models.length} alwaysVisible />}>
-      <table className="route-summary-table">
-        <thead><tr><th>{tx("对外模型")}</th><th>{tx("路由方式")}</th><th>{tx("模型来源")}</th><th>{tx("状态")}</th><th>{tx("操作")}</th></tr></thead>
-        <tbody>
-          {models.length === 0 && <EmptyTableRow columns={5}>{empty}</EmptyTableRow>}
-          {models.slice(pagination.startIndex, pagination.endIndex).map((model) => {
-          const routes = modelRoutesFor(model, data);
-          const active = routes.filter((route) => route.status === "active").length;
-          const sources = routeSummarySources(routes, data);
-          const runtime = modelRuntimeState(model, data);
-          const restricted = routes.filter((route) => route.project_scope === "include" || route.project_scope === "exclude");
-          return (
-            <tr key={model.name}>
-              <td><strong>{model.name}</strong><small>{model.modality || "chat"}</small></td>
-              <td data-label={tx("路由方式")}>{routeSummaryStrategy(routes)}</td>
-              <td data-label={tx("模型来源")}>
-                <span title={sources.join(", ")}>{sources.slice(0, 2).join(", ") || "—"}{sources.length > 2 ? ` +${formatLocaleNumber(sources.length - 2)}` : ""}</span>
-                {routes.length > 0 && <small>{countRatioWithUnit(active, routes.length, "条启用线路", "active route", "件の有効ルート")}</small>}
-                {restricted.length > 0 && <small title={restricted.map((route) => routeProjectScopeSummary(route, data, ui)).join("; ")}>{ui("含项目范围限制")}</small>}
-              </td>
-              <td><StatusPill status={active && model.status === "active" ? "active" : "disabled"} label={!routes.length ? tx("未配置") : active && model.status === "active" ? tx("已启用") : tx("已停用")} />{active > 0 && model.status === "active" && (runtime === "unavailable" || runtime === "degraded") ? <small className="route-summary-warning">{tx(runtime === "degraded" ? "部分线路异常" : "线路需检查")}</small> : null}</td>
-              <td><Button aria-label={formatTranslationTemplate(tx("配置路由：{model}"), { model: model.name })} variant="secondary" disabled={loading} onClick={() => onConfigure(model)} type="button"><Settings2 size={14} />{tx("配置")}</Button></td>
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </DataTableFrame>
-  );
+  const pagination = usePagination(models.length, JSON.stringify(models.map(model => model.name)));
+  const rows = models.slice(pagination.startIndex, pagination.endIndex).map(model => {
+    const routes = modelRoutesFor(model, data);
+    return { model, routes, active: routes.filter(route => route.status === "active").length };
+  });
+  return <DataList
+    label={tx("路由策略")}
+    filters={filters}
+    layoutClassName="route-management"
+    pagination={{ pagination, totalItems: models.length, alwaysVisible: true }}
+    rows={rows}
+    rowKey={({ model }) => model.name}
+    empty={empty}
+    columns={[
+      { key: "model", header: tx("对外模型"), cell: ({ model }) => <div className="stacked-cell"><strong>{model.name}</strong><small>{model.modality || "chat"}</small></div> },
+      { key: "strategy", header: tx("路由方式"), cell: ({ routes }) => routeSummaryStrategy(routes) },
+      { key: "sources", header: tx("模型来源"), cell: ({ routes, active }) => {
+        const sources = routeSummarySources(routes, data);
+        const restricted = routes.filter(route => route.project_scope === "include" || route.project_scope === "exclude");
+        return <div className="stacked-cell">
+          <span title={sources.join(", ")}>{sources.slice(0, 2).join(", ") || "—"}{sources.length > 2 ? ` +${formatLocaleNumber(sources.length - 2)}` : ""}</span>
+          {routes.length > 0 && <small>{countRatioWithUnit(active, routes.length, "条启用线路", "active route", "件の有効ルート")}</small>}
+          {restricted.length > 0 && <small title={restricted.map(route => routeProjectScopeSummary(route, data, ui)).join("; ")}>{ui("含项目范围限制")}</small>}
+        </div>;
+      } },
+      { key: "status", header: tx("状态"), cell: ({ model, routes, active }) => {
+        const runtime = modelRuntimeState(model, data);
+        const enabled = active > 0 && model.status === "active";
+        return <div className="stacked-cell">
+          <StatusPill status={enabled ? "active" : "disabled"} label={!routes.length ? tx("未配置") : enabled ? tx("已启用") : tx("已停用")} />
+          {enabled && (runtime === "unavailable" || runtime === "degraded") && <small className="route-summary-warning">{tx(runtime === "degraded" ? "部分线路异常" : "线路需检查")}</small>}
+        </div>;
+      } },
+    ]}
+    rowActions={({ model }) => <RowActionButton aria-label={formatTranslationTemplate(tx("配置路由：{model}"), { model: model.name })}
+      disabled={loading} onClick={() => onConfigure(model)}><Settings2 size={14} aria-hidden="true" />{tx("配置")}</RowActionButton>}
+  />;
 }
 
 export function RouteConfigurationDialog({ model, models, loading, error, onClose, onSelect, onCreate, children }: {
@@ -69,11 +76,10 @@ export function RouteConfigurationDialog({ model, models, loading, error, onClos
     if (dirty) setPending(() => action);
     else action();
   }
-  const focus = useModalFocus(() => guard(onClose));
   return (
     <>
       <div className="modal-backdrop route-configuration-backdrop" role="presentation">
-        <ModalFrame className="route-configuration-dialog modal-frame" aria-label={tx("配置模型路由")} {...focus}>
+        <ModalFrame onDismiss={() => guard(onClose)} className="route-configuration-dialog modal-frame" aria-label={tx("配置模型路由")}>
           <header className="route-configuration-header modal-fixed">
             <div><span>{tx("配置模型路由")}</span><h2>{model.name}</h2></div>
             <UnstyledButton className="icon-button" aria-label={tx("关闭")} disabled={loading} onClick={() => guard(onClose)} type="button"><X size={20} /></UnstyledButton>

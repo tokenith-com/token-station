@@ -1,4 +1,4 @@
-import { RequiredMark, ActionBar, Alert, DataTable, EmptyState, FilterBar, FormActionRow, FormSection, Button, RefreshButton, Select, Input, SummaryPanel, Workspace, WorkspacePanel } from "@/components/ui";
+import { RequiredMark, ActionBar, Alert, DataList, EmptyState, FormActionRow, FormSection, Button, RefreshButton, Select, Input, RowActionButton, Workspace, WorkspacePanel } from "@/components/ui";
 import { reportRequest } from "./customer-reconciliation-api";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { type AdminUser, type ApiContext, type AppData } from "../core/types";
@@ -28,6 +28,7 @@ export function CustomerReconciliationView({ api, user, data }: { api: ApiContex
   const [previewStatus, setPreviewStatus] = useState("");
   const [exportSearch, setExportSearch] = useState("");
   const generation = useRef(0);
+  const viewSelect = useRef<HTMLSelectElement>(null);
   const customer = customers.find(item => item.id === query.team_id);
   const timezones = [...new Set([browserZone, "Asia/Shanghai", "UTC", "Asia/Tokyo", "America/New_York", "Europe/London", query.timezone])].filter(Boolean);
   const models = [...new Set([...data.models.map(model => model.name), query.model])].filter(Boolean);
@@ -129,24 +130,28 @@ export function CustomerReconciliationView({ api, user, data }: { api: ApiContex
       : <Button variant="primary" form={formId} disabled={busy || !customer || Boolean(customer.mapping_error) || Boolean(pending && activeReport(pending))} type="submit">{tx("预览消费")}</Button>}
   </ActionBar>;
 
+  const filters = <>
+    <Select ref={viewSelect} aria-label={tx("对账中心")} value={tab} onChange={event => {
+      setTab(event.target.value === "history" ? "history" : "consumption");
+      requestAnimationFrame(() => viewSelect.current?.focus());
+    }}>
+      <option value="consumption">{tx("消费对账")}</option>
+      <option value="history">{tx("导出记录")}</option>
+    </Select>
+    <Input type="search" aria-label={tx(showHistory ? "搜索导出记录" : "搜索预览任务")}
+      placeholder={tx("搜索客户或任务编号")} value={showHistory ? exportSearch : previewSearch}
+      onChange={event => (showHistory ? setExportSearch : setPreviewSearch)(event.target.value)} />
+    {!showHistory && <Select aria-label={tx("任务状态")} value={previewStatus} onChange={event => setPreviewStatus(event.target.value)}>
+      <option value="">{tx("全部状态")}</option>
+      {["queued", "running", "completed", "failed", "cancelled", "expired"].map(status => (
+        <option key={status} value={status}>{reportStatus(status)}</option>
+      ))}
+    </Select>}
+    {showHistory && actions}
+  </>;
+
   return <Workspace className="customer-reconciliation">
     <WorkspacePanel stack className="reconciliation-content">
-      <FilterBar className="reconciliation-list-toolbar">
-        <Select aria-label={tx("对账中心")} value={tab} onChange={event => setTab(event.target.value === "history" ? "history" : "consumption")}>
-          <option value="consumption">{tx("消费对账")}</option>
-          <option value="history">{tx("导出记录")}</option>
-        </Select>
-        <Input type="search" aria-label={tx(showHistory ? "搜索导出记录" : "搜索预览任务")}
-          placeholder={tx("搜索客户或任务编号")} value={showHistory ? exportSearch : previewSearch}
-          onChange={event => (showHistory ? setExportSearch : setPreviewSearch)(event.target.value)} />
-        {!showHistory && <Select aria-label={tx("任务状态")} value={previewStatus} onChange={event => setPreviewStatus(event.target.value)}>
-          <option value="">{tx("全部状态")}</option>
-          {["queued", "running", "completed", "failed", "cancelled", "expired"].map(status => (
-            <option key={status} value={status}>{reportStatus(status)}</option>
-          ))}
-        </Select>}
-        {showHistory && actions}
-      </FilterBar>
       {error ? <Alert>{error}</Alert> : null}
       {!showHistory ? <>
         <form id={formId} onSubmit={event => void preview(event)}>
@@ -166,7 +171,7 @@ export function CustomerReconciliationView({ api, user, data }: { api: ApiContex
         </form>
         <ReconciliationPreviewJobs api={api} jobs={jobs.filter(job => job.kind === "snapshot")} customers={customers}
           current={snapshot ?? undefined} pending={snapshot ? undefined : pending ?? undefined}
-          busy={busy} status={previewStatus} search={previewSearch} onRestore={restore} onCancel={job => action(job, "cancel")} onRetry={job => action(job, "retry")} />
+          busy={busy} status={previewStatus} search={previewSearch} filters={filters} onRestore={restore} onCancel={job => action(job, "cancel")} onRetry={job => action(job, "retry")} />
         {snapshot ? <>
           <CustomerReportPreview key={snapshot.job.id} api={api} snapshot={snapshot} onChange={value => setSnapshot(current => current?.job.id === value.job.id ? value : current)} />
           <div className="reconciliation-export">
@@ -180,9 +185,9 @@ export function CustomerReconciliationView({ api, user, data }: { api: ApiContex
             <p>{tx("超过 5,000 条自动生成 ZIP；最多 100,000 条，文件与快照保留七天。")}</p>
           </div>
         </> : null}
-      </> : <SummaryPanel heading={tx("导出记录")}>
-        <DataTable
-          tableLayout="auto"
+      </> : <DataList
+          heading={tx("导出记录")}
+          filters={filters}
           label={tx("导出记录")}
           rows={exports.slice(exportsPagination.startIndex, exportsPagination.endIndex)}
           rowKey={job => job.id}
@@ -195,15 +200,13 @@ export function CustomerReconciliationView({ api, user, data }: { api: ApiContex
             { key: "count", header: tx("记录数"), numeric: true, cell: job => new Intl.NumberFormat(languageLocale()).format(job.row_count) },
             { key: "created", header: tx("生成时间"), cell: job => date(job.created_at) },
             { key: "expires", header: tx("到期时间"), cell: job => date(job.expires_at) },
-            { key: "action", header: tx("操作"), cell: job => job.status === "completed"
-              ? <Button size="sm" disabled={busy} onClick={() => void action(job, "download")}>{tx("下载")}</Button>
-              : activeReport(job)
-                ? <Button size="sm" disabled={busy} onClick={() => void action(job, "cancel")}>{tx("取消任务")}</Button>
-                : tx("请重新生成预览"),
-            },
           ]}
-        />
-      </SummaryPanel>}
+          rowActions={job => job.status === "completed"
+            ? <RowActionButton disabled={busy} onClick={() => void action(job, "download")}>{tx("下载")}</RowActionButton>
+            : activeReport(job)
+              ? <RowActionButton disabled={busy} onClick={() => void action(job, "cancel")}>{tx("取消任务")}</RowActionButton>
+              : tx("请重新生成预览")}
+        />}
     </WorkspacePanel>
   </Workspace>;
 }

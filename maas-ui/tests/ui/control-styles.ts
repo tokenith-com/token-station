@@ -235,7 +235,8 @@ export async function inspectHover(scope: Locator) {
       }
       const sample = document.createElement("span");
       sample.hidden = true;
-      sample.style.backgroundColor = `var(${element.matches(".text-button.danger") ? "--danger-weak" : token})`;
+      const destructiveGhost = element.matches('.text-button.danger, [data-row-action][data-tone="danger"]');
+      sample.style.backgroundColor = `var(${destructiveGhost ? "--danger-weak" : token})`;
       element.parentElement!.append(sample);
       const expected = getComputedStyle(sample).backgroundColor;
       sample.remove();

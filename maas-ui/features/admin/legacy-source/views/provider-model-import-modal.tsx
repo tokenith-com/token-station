@@ -8,7 +8,6 @@ import { type ApiContext, type AppData } from "../core/types";
 import { providerImportCandidates, providerImportMetadata, providerImportValues, validImportPrice, validProviderImportDraft, type ProviderImportDraft } from "../domain/provider-model-import";
 import { formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
 import { adminFetch, modelPayload, readAdminError } from "../resources/payloads";
-import { useModalFocus } from "../shared/modal-focus";
 import { ProviderImportModelRow } from "./provider-model-import-row";
 
 type ImportResult = { status: "success" | "error"; message?: string };
@@ -22,6 +21,7 @@ export function ProviderModelImportModal({ api, data, onReload, onClose, onOpenP
   onOpenProviders: () => void;
 }) {
   const providers = data.providers.filter((provider) => provider.status === "active");
+  const form = useRef<HTMLFormElement>(null);
   const [providerID, setProviderID] = useState(providers.length === 1 ? providers[0].id : "");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -37,7 +37,6 @@ export function ProviderModelImportModal({ api, data, onReload, onClose, onOpenP
   const pendingSubmit = useRef(false);
   const confirmation = useRef<HTMLInputElement>(null);
   const validationID = useId();
-  const focus = useModalFocus<HTMLFormElement>(busy ? undefined : onClose);
   const candidates = providerImportCandidates(data, providerID);
   const visible = candidates.filter(({ model }) => [model.upstream_model, model.display_name, model.family].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const selectable = visible.filter((item) => !item.collision && (!item.costRequired || item.canConfirmZeroCost) && results[item.model.id]?.status !== "success");
@@ -83,13 +82,13 @@ export function ProviderModelImportModal({ api, data, onReload, onClose, onOpenP
     if (validation) {
       flushSync(() => { setValidationAttempted(true); if (blocked || invalidPrices.length) setQuery(""); });
       if (blocked || invalidPrices.length) {
-        focus.ref.current?.querySelector<HTMLInputElement>(blocked
+        form.current?.querySelector<HTMLInputElement>(blocked
           ? '.model-provider-import-model[data-blocked="true"] input[type="checkbox"]'
           : '.model-provider-import-row-fields input[aria-invalid="true"]:not(:disabled)')?.focus();
       } else confirmation.current?.focus();
       return;
     }
-    const invalidField = focus.ref.current?.querySelector<HTMLInputElement>('.model-provider-import-row-fields input:not(:disabled):invalid');
+    const invalidField = form.current?.querySelector<HTMLInputElement>('.model-provider-import-row-fields input:not(:disabled):invalid');
     if (invalidField) {
       invalidField.focus();
       invalidField.reportValidity();
@@ -130,7 +129,7 @@ export function ProviderModelImportModal({ api, data, onReload, onClose, onOpenP
   }
 
   return <div className="modal-backdrop" role="presentation">
-    <ModalFrame as="form" className="modal provider-model-import-modal" aria-label={tx("从 Provider 引入")} aria-busy={busy} data-validation-attempted={validationAttempted || undefined} {...focus} noValidate onSubmit={submit}>
+    <ModalFrame as="form" ref={form} onDismiss={busy ? undefined : onClose} className="modal provider-model-import-modal" aria-label={tx("从 Provider 引入")} aria-busy={busy} data-validation-attempted={validationAttempted || undefined} noValidate onSubmit={submit}>
       <header className="model-provider-import-header modal-fixed"><div><h2>{tx("从 Provider 引入")}</h2><p>{tx("每个所选上游模型会生成一个同名对外模型和一条独立路由。")}</p></div><UnstyledButton className="icon-button" type="button" aria-label={tx("关闭")} disabled={busy} onClick={onClose}><X size={18} /></UnstyledButton></header>
       <div className="model-provider-import-body modal-scroll-body">
         <p className="model-provider-import-help">{tx("对外价格由你单独设置，不会复制 Provider 成本。明确填写 0 表示免费；可在引入后编辑缓存和分时价格。")}</p>

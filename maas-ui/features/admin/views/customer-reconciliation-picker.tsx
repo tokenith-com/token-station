@@ -1,4 +1,5 @@
-import { Input, RequiredMark } from "@/components/ui";
+import { Input, InputShell, RequiredMark } from "@/components/ui";
+import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { tx } from "../i18n/runtime";
@@ -28,6 +29,7 @@ export function CustomerPicker({
   return <div className="reconciliation-customer-picker" data-open={open && !disabled} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
     <label htmlFor={id}>{label}{required ? <RequiredMark /> : null}</label>
     <div className="customer-picker-control">
+    <InputShell adorned>
     <Input size="md" id={id} role="combobox" aria-autocomplete="list" aria-expanded={open && !disabled} aria-controls={open && !disabled ? `${id}-list` : undefined}
       aria-required={required || undefined} aria-describedby={help ? `${id}-help` : undefined}
       aria-activedescendant={open && matches[active] ? `${id}-option-${active}` : undefined}
@@ -44,6 +46,8 @@ export function CustomerPicker({
         }
         if (event.key === "Enter" && open) { event.preventDefault(); if (matches[active]) choose(matches[active]); }
       }} />
+    <ChevronDown size={14} aria-hidden="true" />
+    </InputShell>
     {open && !disabled ? <div className="reconciliation-customer-options" id={`${id}-list`} role="listbox" aria-label={label}>
       {matches.map((customer, index) => <div key={customer.id} id={`${id}-option-${index}`} role="option" aria-selected={customer.id === value}
         className={index === active ? "is-active" : undefined} onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(customer)}>{customer.name}</div>)}

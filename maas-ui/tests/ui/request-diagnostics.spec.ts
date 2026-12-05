@@ -18,6 +18,10 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
       const trigger = page.locator(".request-log-link").first();
       await trigger.click();
       await expect(detail).toBeVisible();
+      const { x, y, width, height } = (await detail.boundingBox())!;
+      const viewport = page.viewportSize()!;
+      expect(Math.abs(2 * x + width - viewport.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(2 * y + height - viewport.height)).toBeLessThanOrEqual(2);
       const viewer = page.locator(".request-diagnostics");
       await expect(viewer).toBeVisible();
       const english = scenario === "english";

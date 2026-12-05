@@ -23,7 +23,7 @@ export function IssuedKeyModal({ value, onClose }: { value: string; onClose: () 
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame className="confirm-modal issued-key-modal" aria-labelledby="issued-key-title">
+      <ModalFrame onDismiss={closeCountdown > 0 ? undefined : onClose} className="confirm-modal issued-key-modal" aria-labelledby="issued-key-title">
         <div className="modal-scroll-body">
           <div className="issued-key-icon" aria-hidden="true">
             <KeyRound size={18} />

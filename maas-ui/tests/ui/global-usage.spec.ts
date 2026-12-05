@@ -209,6 +209,10 @@ for (const viewport of ["desktop", "mobile"] as const) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await capture(page, info, usage, `global-usage-${range.value}-${viewport}`, `全局用量：${range.label}统计与趋势`, "viewport");
     }
+    const firstDate = usage.locator(".global-usage-chart-table tbody th[scope=row]").first();
+    await expectTokenCss(firstDate, "color", "--ink");
+    await expect(firstDate).toHaveCSS("color", await firstDate.locator("xpath=following-sibling::td[1]")
+      .evaluate(cell => getComputedStyle(cell).color));
     const metric = usage.getByRole("group", { name: "请求数", exact: true });
     await expectMetricCard(metric);
     if (viewport === "mobile") {

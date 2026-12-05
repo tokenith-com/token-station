@@ -720,12 +720,6 @@
   display: inline-flex;
 }
 
-.api-key-download-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .api-key-download-options {
   position: fixed;
   z-index: var(--z-dropdown);
@@ -1807,20 +1801,6 @@ dialog.modal-frame[open] {
 
 .multi-select-field {
   grid-column: 1 / -1;
-}
-
-.multi-select-disclosure {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.multi-select-disclosure small {
-  margin-inline-start: auto;
-  color: var(--muted);
-}
-
-.multi-select-disclosure[aria-expanded="true"] svg {
-  transform: rotate(180deg);
 }
 
 .multi-select-disclosure-content:not([hidden]) {

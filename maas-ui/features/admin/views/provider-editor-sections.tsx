@@ -1,4 +1,4 @@
-import { RequiredMark, Alert, Select, Input } from "@/components/ui";
+import { RequiredMark, Alert, Checkbox, Select, Input } from "@/components/ui";
 import { ProviderRerankFields } from "./provider-rerank-fields";
 import { useModalError } from "../shared/modal-error";
 import { ProviderEmbeddingFields } from "./provider-embedding-fields";
@@ -51,8 +51,8 @@ export function ProviderConnectionFields({
         {!apiKeyRequired ? (
           <div className="field">
             <span>{tx("Provider 认证")}</span>
-            <label className="checkbox-line">
-              <input checked={values.clear_api_key === "true"} type="checkbox" onChange={(event) => {
+            <label>
+              <Checkbox checked={values.clear_api_key === "true"} onChange={(event) => {
                 onUpdate("clear_api_key", String(event.target.checked));
                 if (event.target.checked) onUpdate("api_key", "");
               }} />

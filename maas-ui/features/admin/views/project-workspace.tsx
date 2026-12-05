@@ -238,7 +238,7 @@ export function ProjectWorkspace({
 
   return (
     <div className="modal-backdrop project-workspace-backdrop" role="presentation">
-      <ModalFrame as="form" className="project-workspace modal-frame" onSubmit={submit} aria-labelledby="project-workspace-title">
+      <ModalFrame as="form" className="project-workspace modal-frame" onSubmit={submit} onDismiss={onClose} aria-labelledby="project-workspace-title">
         <header className="ui-modal-header">
           <div className="project-workspace-title">
             <div className="project-workspace-title-row">

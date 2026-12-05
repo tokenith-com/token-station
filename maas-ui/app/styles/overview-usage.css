@@ -1147,6 +1147,7 @@
 .global-usage-chart-table caption { padding-bottom: 10px; text-align: left; color: var(--muted); }
 .global-usage-chart-table th, .global-usage-chart-table td { text-align: right; white-space: nowrap; }
 .global-usage-chart-table th:first-child { text-align: left; }
+.global-usage-chart-table tbody td { color: var(--ink); }
 .global-usage-details > summary { padding: 12px 0; color: var(--muted-strong); font-size: calc(13 * var(--content-font-unit, 1px)); cursor: pointer; }
 @media (max-width: 480px) {
   .global-usage-ranges { width: 100%; }

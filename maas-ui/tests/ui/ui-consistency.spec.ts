@@ -11,7 +11,7 @@ import { installUsageFixtures } from "./fixtures/global-usage";
 import { renderUIPrimitives } from "./fixtures/ui-primitives";
 import { inspectControlStyles, inspectFocus, inspectHover } from "./control-styles";
 import { inspectDialogScroll, inspectFormRows, inspectTableFrames, inspectUI, standardToolbars } from "./ui-inspection";
-import { expectCompactFilterGaps, expectFilterRow, expectFormActionRow, expectSharedTable, expectTokenCss } from "./shared-layout";
+import { expectCompactFilterGaps, expectFilterRow, expectFormActionRow, expectRowAction, expectSharedTable, expectTokenCss } from "./shared-layout";
 
 const rechargeScenarios: { view: ConsistencyView; path: string; ready: (page: Page) => Locator; label: string }[] = [
   { view: "recharge-settings", path: "/billing/", ready: page => page.getByLabel(/^最低金额（元）\*?$/), label: "充值设置" },
@@ -179,7 +179,7 @@ test.describe("UI consistency", () => {
         { view: "users", menu: "平台账号", ready: () => page.getByRole("button", { name: "开通客户", exact: true }) },
         { view: "role-configs", menu: "角色配置", ready: () => page.getByRole("row").filter({ hasText: "Consistency Role" }) },
         { view: "security-policies", menu: "安全策略", ready: () => page.locator(".security-policies-view") },
-        { view: "plugins", menu: "插件管理", ready: () => page.locator(".plugin-installed-section") },
+        { view: "plugins", menu: "插件管理", ready: () => page.getByRole("table", { name: "已安装插件", exact: true }) },
         { view: "settings", menu: "基础设置", ready: () => page.locator(".system-settings-section") },
         { view: "identity-providers", menu: "身份源", ready: () => page.locator(".resource-table-pane table") },
         { view: "notification-channels", menu: "通知渠道", ready: () => page.getByRole("combobox", { name: "通知渠道类型" }) },
@@ -390,7 +390,7 @@ test.describe("UI consistency", () => {
     api.respond("GET", `${base}/jobs`, { data: [job] });
     api.respond("GET", `${base}/jobs/${job.id}`, { job, query: { from: "2026-08-01", to: "2026-09-01", timezone: "UTC" } });
     await page.goto("/customer-reconciliation/");
-    await expectSecondaryButton(page.getByRole("button", { name: "恢复预览", exact: true }));
+    await expectRowAction(page.getByRole("button", { name: "恢复预览", exact: true }));
     await page.getByRole("combobox", { name: "对账中心", exact: true }).selectOption("history");
     const scope = page.locator(".customer-reconciliation");
     const refresh = scope.getByRole("button", { name: "刷新", exact: true });
@@ -649,9 +649,17 @@ test.describe("UI consistency", () => {
     await page.getByRole("button", { name: "新建对外模型", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "新建对外模型" });
     await expect(dialog.locator(".model-create-template-list > button")).toHaveCount(24);
+    const option = dialog.getByRole("button", { name: /Consistency Template 0\b/ });
+    await expect(option).toHaveAttribute("aria-pressed", "false");
+    await expect(option).toHaveCSS("display", "grid");
+    await expectTokenCss(option, "padding-inline-start", "--space-3");
+    const [optionBox, listBox] = await Promise.all([option.boundingBox(), option.locator("..").boundingBox()]);
+    expect(optionBox!.width).toBeGreaterThan(listBox!.width - 16);
+    expect(optionBox!.height).toBeGreaterThanOrEqual(44);
     await inspectUI(dialog, { dialog: "scrolling" });
     await capture(page, info, dialog, "consistency-model-catalog-dialog", "模型目录选择", "viewport");
-    await dialog.getByRole("button", { name: /Consistency Template 0\b/ }).click();
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "下一步：选择 Provider 模型", exact: true }).click();
     await expect(dialog.getByRole("heading", { name: "配置 Provider 映射与对外价格" })).toBeVisible();
     const stepLabel = dialog.getByText("选择 Provider 模型并定价", { exact: true });
@@ -1418,7 +1426,8 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByText("插件运行时状态", { exact: true })).toHaveCount(0);
         await expect(page.getByText("Synthetic Runtime", { exact: true })).toHaveCount(0);
         if (path === "plugins") {
-          const toolbar = page.locator('.plugin-installed-section [data-ui="filter-bar"]');
+          const registry = page.getByRole("table", { name: "已安装插件", exact: true }).locator('xpath=ancestor::*[@data-ui="data-list"][1]');
+          const toolbar = registry.locator(':scope > [data-ui="filter-bar"]');
           await inspectUI(toolbar);
           if (width === 1440) {
             const [mode, search] = await Promise.all([toolbar.getByLabel("插件管理模块").boundingBox(), toolbar.getByLabel("搜索插件").boundingBox()]);

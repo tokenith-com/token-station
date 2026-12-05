@@ -52,10 +52,13 @@ for (const state of ["save", "failure", "mobile"] as const) {
     await expect(page.getByRole("combobox", { name: "路由显示范围" })).toHaveValue("configured");
     await expect(page.getByRole("option", { name: "Jev 智能路由" })).toHaveCount(0);
     if (state === "mobile") {
-      await expect(page.getByRole("button", { name: `配置路由：${model.name}`, exact: true })).toBeInViewport({ ratio: 1 });
-      expect(await page.locator(".route-summary-scroll").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const configure = page.getByRole("button", { name: `配置路由：${model.name}`, exact: true });
+      await configure.scrollIntoViewIfNeeded();
+      await expect(configure).toBeInViewport({ ratio: 1 });
+      await expect(configure.locator('xpath=ancestor::td[1]')).toHaveAttribute("data-column", "actions");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
-    await capture(page, testInfo, page.locator(".route-summary-table"), `semantic-routing-${state}-summary`, "路由摘要：按模型查看已配置策略");
+    await capture(page, testInfo, page.getByRole("table", { name: /路由策略|Routing|ルーティング/ }), `semantic-routing-${state}-summary`, "路由摘要：按模型查看已配置策略");
     await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
     await expect(page.getByLabel("模型选择指令")).toHaveCount(0);
     await page.getByRole("combobox", { name: "模型路由策略" }).selectOption("jev");

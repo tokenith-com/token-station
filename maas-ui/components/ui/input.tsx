@@ -13,6 +13,10 @@ export function Input({ size = "md", ...props }: InputProps) {
   return <input {...props} data-ui="input" data-size={controlSize} />;
 }
 
+export function Checkbox(props: Omit<ComponentPropsWithRef<"input">, "type" | "size">) {
+  return <input {...props} type="checkbox" data-ui="checkbox" />;
+}
+
 export function Textarea(props: ComponentPropsWithRef<"textarea">) {
   return <textarea {...props} data-ui="textarea" />;
 }
@@ -20,9 +24,10 @@ export function Textarea(props: ComponentPropsWithRef<"textarea">) {
 type InputShellProps = HTMLAttributes<HTMLElement> & {
   htmlFor?: string;
   wrap?: boolean;
+  adorned?: boolean;
   as?: "div" | "label" | "span";
 };
 
-export function InputShell({ as: Element = "div", wrap = false, ...props }: InputShellProps) {
-  return <Element {...props} data-ui="input-shell" data-wrap={wrap || undefined} />;
+export function InputShell({ as: Element = "div", wrap = false, adorned = false, ...props }: InputShellProps) {
+  return <Element {...props} data-ui="input-shell" data-wrap={wrap || undefined} data-adorned={adorned || undefined} />;
 }
