@@ -60,7 +60,9 @@ test("provider editing keeps authentication and header validation in the shared 
     provider_policy: { api_key_required: false, supports_custom_headers: true } }] });
   await page.goto("/providers/");
   const edit = page.locator('button[data-action-id="edit"]');
-  if (!(await edit.isVisible())) await page.getByLabel(`更多操作：${provider.name}`, { exact: true }).click();
+  const more = page.getByLabel(`更多操作：${provider.name}`, { exact: true });
+  await expect(edit.filter({ visible: true }).or(more.filter({ visible: true })).first()).toBeVisible();
+  if (!(await edit.isVisible())) await more.click();
   await edit.click();
   const dialog = page.getByRole("dialog");
   const checkbox = dialog.getByRole("checkbox", { name: /移除已保存的认证密钥/ });

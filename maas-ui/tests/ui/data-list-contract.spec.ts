@@ -91,6 +91,12 @@ test("managed Key list visual baseline on desktop and mobile", async ({ api, pag
   test.skip(process.platform !== "linux" && process.platform !== "darwin", "Visual baselines are maintained on Linux and macOS.");
   installConsistencyReads(api, "api-keys");
   await page.goto("/api-keys/");
+  if (process.platform === "linux") {
+    // Playwright installs both fonts. Use the same faces on Ubuntu runners and in its container.
+    await page.addStyleTag({
+      content: '[data-ui="data-list"], [data-ui="data-list"] * { font-family: "Liberation Sans", "WenQuanYi Zen Hei", sans-serif !important; }',
+    });
+  }
   const list = page.getByRole("row").filter({ hasText: "Synthetic Consistency Key" }).locator('xpath=ancestor::*[@data-ui="data-list"][1]');
   for (const viewport of [sizes[0], sizes[2]]) {
     await page.setViewportSize(viewport);
