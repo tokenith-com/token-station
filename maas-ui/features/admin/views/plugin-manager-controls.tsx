@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui";
+import { RowActionButton } from "@/components/ui";
 import { Power, PowerOff, RotateCcw } from "lucide-react";
 import { type PluginDescriptor } from "../core/types";
 import { type PluginManagerDisplayState } from "../domain/plugin-manager";
@@ -65,8 +65,7 @@ export function PluginLifecycleActions({
   return (
     <>
       {nextStatus ? (
-        <Button
-          variant="secondary" size="sm"
+        <RowActionButton
           disabled={Boolean(draft.busy)}
           onClick={() => onUpdate(plugin, nextStatus)}
           title={tx(nextStatus === "enabled" ? "启用插件" : "禁用插件")}
@@ -74,11 +73,10 @@ export function PluginLifecycleActions({
         >
           {nextStatus === "enabled" ? <Power size={14} /> : <PowerOff size={14} />}
           <span>{tx(draft.busy ? "更新中" : nextStatus === "enabled" ? "启用" : "禁用")}</span>
-        </Button>
+        </RowActionButton>
       ) : null}
       {lifecycle.actions.rollback.available ? (
-        <Button
-          variant="secondary" size="sm"
+        <RowActionButton
           disabled={rollbackDraft.busy}
           onClick={() => onRollback(plugin)}
           title={tx("回滚插件")}
@@ -86,7 +84,7 @@ export function PluginLifecycleActions({
         >
           <RotateCcw size={14} />
           <span>{tx(rollbackDraft.busy ? "回滚中" : "回滚")}</span>
-        </Button>
+        </RowActionButton>
       ) : null}
     </>
   );
@@ -102,14 +100,13 @@ export function PluginDeleteControl({
   onDelete: (plugin: PluginDescriptor) => void;
 }) {
   return (
-    <Button variant="ghost" size="sm"
-        className="text-button danger compact-button"
+    <RowActionButton destructive
         disabled={draft.busy}
         onClick={() => onDelete(plugin)}
         title={tx("卸载插件")}
         type="button"
       >
         <span>{tx(draft.busy ? "卸载中" : "删除")}</span>
-    </Button>
+    </RowActionButton>
   );
 }

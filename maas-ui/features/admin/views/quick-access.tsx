@@ -176,7 +176,7 @@ export function QuickAPIKeyModal({
 
   return (
     <div className="modal-backdrop quick-key-backdrop" role="presentation">
-      <ModalFrame as="form"
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose}
         aria-labelledby="quick-key-title"
         className={`quick-key-modal modal-frame${personalKey ? " personal-key-create-modal" : ""}`}
         onSubmit={submit}

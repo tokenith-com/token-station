@@ -172,7 +172,7 @@ export function QuickAPIKeyModal({
 
   return (
     <div className="modal-backdrop quick-key-backdrop" role="presentation">
-      <ModalFrame as="form" aria-labelledby="quick-key-title" className="quick-key-modal modal-frame" onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} aria-labelledby="quick-key-title" className="quick-key-modal modal-frame" onSubmit={submit}>
         <header className="quick-key-modal-head modal-fixed">
           <div className="quick-key-modal-icon" aria-hidden="true"><KeyRound size={19} /></div>
           <div>

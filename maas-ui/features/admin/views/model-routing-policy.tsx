@@ -1,4 +1,4 @@
-import { Alert, UnstyledButton, Button, Input, FilterBar, Select } from "@/components/ui";
+import { RowActions, RowActionButton, Alert, UnstyledButton, Button, Input, FilterBar, Select } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { AlertTriangle, CircleHelp, GripVertical, Save } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -364,12 +364,10 @@ function ModelRoutePolicyRow({
       </div>
       <RouteParameterControl strategy={strategy} draft={draft} share={share} disabled={loading} onChange={onChange} />
       <StatusPill status={route.status} />
-      <div className="route-row-actions">
-        <Button variant="ghost" size="sm" className="text-button" disabled={loading} onClick={onEdit} type="button">{tx("编辑")}</Button>
-        <Button variant="ghost" size="sm" className="text-button danger" disabled={loading} onClick={onDelete} title={tx("删除")} type="button">
-          {tx("删除")}
-        </Button>
-      </div>
+      <RowActions className="route-row-actions">
+        <RowActionButton disabled={loading} onClick={onEdit}>{tx("编辑")}</RowActionButton>
+        <RowActionButton destructive disabled={loading} onClick={onDelete} title={tx("删除")}>{tx("删除")}</RowActionButton>
+      </RowActions>
     </div>
   );
 }

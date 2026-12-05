@@ -7,7 +7,6 @@ import { copyText } from "../domain/clipboard";
 import { tx } from "../i18n/runtime";
 import { issuedKeyCloseCountdownLabel } from "./ui";
 import { fetchAPIKeySecret } from "./api-key-value";
-import { useModalFocus } from "./modal-focus";
 
 const accessEvent = "tokenhub-use-key";
 
@@ -50,7 +49,6 @@ export function APIKeyAccessModal({ baseURL, secret = "", apiKey, showStoredSecr
     })();
     return () => { active = false; };
   }, [apiKey, secret, showStoredSecret]);
-  const focus = useModalFocus(!showStoredSecret && !secret ? onClose : undefined);
   const displaySecret = resolvedSecret || secret;
   const config = apiKeyAccessConfig(baseURL, protocol, displaySecret, model);
   const unusable = apiKey && (apiKey.status !== "active" || (apiKey.expires_at && Date.parse(apiKey.expires_at) <= Date.now()));
@@ -65,7 +63,7 @@ export function APIKeyAccessModal({ baseURL, secret = "", apiKey, showStoredSecr
   }, [countdown]);
 
   return <div className="modal-backdrop" role="presentation">
-    <ModalFrame className="api-key-access-modal modal-frame" aria-labelledby="key-access-title" {...focus}>
+    <ModalFrame onDismiss={countdown > 0 ? undefined : onClose} className="api-key-access-modal modal-frame" aria-labelledby="key-access-title">
       <header className="api-key-access-header">
         <h2 id="key-access-title">{tx("使用 API Key")}</h2>
         <p>{secret ? tx("新 Key 已生成。复制接入信息，即可配置客户端。") : displaySecret ? tx("完整 Key 已加载。复制接入信息，即可配置客户端。") : apiKey?.name}</p>

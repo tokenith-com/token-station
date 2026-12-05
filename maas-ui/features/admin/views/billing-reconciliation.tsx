@@ -124,8 +124,8 @@ export function ReconciliationManager({ api, data, loading, onReload, inlineErro
             `${rule.schedule_interval_minutes > 0 ? formatMinutes(rule.schedule_interval_minutes) : tx("手动")} / ${formatMinutes(rule.billing_delay_minutes)}`,
             <span key={`${rule.id}:status`}><StatusPill status={rule.status} /> <small>v{formatReconciliationNumber(rule.version)}</small></span>,
             <ActionBar className="billing-row-actions" size="sm" key={`${rule.id}:actions`}>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy) || loading || rule.status !== "active"} onClick={() => setRunRule(rule)} title={tx("发起对账")} type="button"><CalendarRange size={15} /></Button>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy) || loading} onClick={() => void toggleRule(rule)} title={tx(rule.status === "active" ? "停用对账规则" : "启用对账规则")} type="button">
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy) || loading || rule.status !== "active"} onClick={() => setRunRule(rule)} title={tx("发起对账")} type="button"><CalendarRange size={15} /></Button>
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy) || loading} onClick={() => void toggleRule(rule)} title={tx(rule.status === "active" ? "停用对账规则" : "启用对账规则")} type="button">
                 {rule.status === "active" ? <CirclePause size={15} /> : <CirclePlay size={15} />}
               </Button>
             </ActionBar>,
@@ -145,10 +145,10 @@ export function ReconciliationManager({ api, data, loading, onReload, inlineErro
             formatReconciliationMoney(run.difference_amount, run.currency || "USD"),
             <span key={`${run.id}:hash`}>{reconciliationTemplate(tx("规则版本：v{version}"), { version: formatReconciliationNumber(run.rule_version) })}<small>{reconciliationTemplate(tx("输入指纹：{fingerprint}"), { fingerprint: shortHash(run.input_hash) })}</small></span>,
             <ActionBar className="billing-row-actions" size="sm" key={`${run.id}:actions`}>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void loadDetail(run.id)} title={tx("查看差异明细")} type="button"><Eye size={15} /></Button>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy) || Boolean(run.locked_at) || run.status !== "succeeded"} onClick={() => void runAction(run, "recalculate")} title={tx("重新计算")} type="button"><RefreshCw size={15} /></Button>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy) || Boolean(run.locked_at) || run.status !== "succeeded"} onClick={() => void runAction(run, "lock")} title={tx("锁定结果")} type="button"><LockKeyhole size={15} /></Button>
-              <Button variant="ghost" size="sm" disabled={Boolean(busy) || run.status !== "succeeded"} onClick={() => void exportRun(run)} title={tx("导出差异报告")} type="button"><Download size={15} /></Button>
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void loadDetail(run.id)} title={tx("查看差异明细")} type="button"><Eye size={15} /></Button>
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy) || Boolean(run.locked_at) || run.status !== "succeeded"} onClick={() => void runAction(run, "recalculate")} title={tx("重新计算")} type="button"><RefreshCw size={15} /></Button>
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy) || Boolean(run.locked_at) || run.status !== "succeeded"} onClick={() => void runAction(run, "lock")} title={tx("锁定结果")} type="button"><LockKeyhole size={15} /></Button>
+              <Button iconOnly variant="ghost" size="sm" disabled={Boolean(busy) || run.status !== "succeeded"} onClick={() => void exportRun(run)} title={tx("导出差异报告")} type="button"><Download size={15} /></Button>
             </ActionBar>,
           ])}
         />
@@ -342,7 +342,7 @@ function ReconciliationRuleEditor({ api, connectors, onClose, onSaved, inlineErr
   const supportsDetail = selectedConnector?.type !== "newapi";
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal reconciliation-rule-modal" aria-label={tx("新增对账规则")} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={busy ? undefined : onClose} className="modal reconciliation-rule-modal" aria-label={tx("新增对账规则")} onSubmit={submit}>
         <div className="modal-header"><div><h2>{tx("新增对账规则")}</h2></div><Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button"><X size={18} /></Button></div>
         <div className="modal-body reconciliation-rule-form">
           <label className="field"><span>{tx("名称")}<RequiredMark /></span><Input size="md" value={values.name} onChange={(event) => update("name", event.target.value)} required /></label>
@@ -406,7 +406,7 @@ function ReconciliationRunDialog({ api, rule, onClose, onStarted, inlineErrors }
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal reconciliation-run-modal" aria-label={tx("发起对账")} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={busy ? undefined : onClose} className="modal reconciliation-run-modal" aria-label={tx("发起对账")} onSubmit={submit}>
         <div className="modal-header"><div><h2>{tx("发起对账")}</h2><span>{rule.name}</span></div><Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button"><X size={18} /></Button></div>
         <div className="modal-body reconciliation-run-form">
           <label className="field"><span>{tx("账期开始")}<RequiredMark /></span><Input size="md" type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} required /></label>

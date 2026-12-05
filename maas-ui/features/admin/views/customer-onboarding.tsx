@@ -49,15 +49,7 @@ export function CustomerOnboardingDialog({ onClose, onSubmit }: {
   }
 
   return <div className="modal-backdrop platform-account-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) onClose(); }}>
-    <ModalFrame as="form" ref={form} aria-labelledby="customer-onboarding-title" className="platform-account-dialog modal-frame" onSubmit={submit} onKeyDown={event => {
-      if (event.key === "Escape" && !saving) onClose();
-      if (event.key === "Tab") {
-        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]'));
-        const first = controls[0]; const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
-    }}>
+    <ModalFrame as="form" ref={form} onDismiss={saving ? undefined : onClose} aria-labelledby="customer-onboarding-title" className="platform-account-dialog modal-frame" onSubmit={submit}>
       <header className="platform-account-dialog-header modal-fixed"><h2 id="customer-onboarding-title">{tx("开通客户")}</h2><UnstyledButton aria-label={tx("关闭")} disabled={saving} onClick={onClose} type="button"><X size={17} /></UnstyledButton></header>
       <div className="platform-account-dialog-body modal-scroll-body">
         <ol aria-label={tx("开通步骤")} className="customer-onboarding-steps">{steps.map((title, index) => <li aria-current={index === step ? "step" : undefined} key={title}>{ui(title)}</li>)}</ol>

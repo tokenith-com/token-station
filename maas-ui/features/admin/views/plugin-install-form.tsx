@@ -1,7 +1,6 @@
 import { RequiredMark, Alert, Button, Input, InputShell, ModalFrame, FilterBar, Select } from "@/components/ui";
 import { Download, Upload, X } from "lucide-react";
 import { type Dispatch, type FormEvent, type SetStateAction, useId, useRef } from "react";
-import { useModalFocus } from "../shared/modal-focus";
 import { tx } from "../i18n/runtime";
 import { PluginPermissionDiffPreview, type PluginPermissionDiffPreviewDraft } from "./plugin-permission-diff-preview";
 
@@ -32,7 +31,6 @@ export function PluginInstallDialog({
   onPermissionPreview: () => void;
   setDraft: Dispatch<SetStateAction<PluginInstallDraft>>;
 }) {
-  const focus = useModalFocus<HTMLFormElement>(() => { if (!draft.busy) onClose(); });
   const titleId = useId();
   const checksumHelpId = useId();
   const fileNameId = useId();
@@ -46,7 +44,7 @@ export function PluginInstallDialog({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" aria-labelledby={titleId} className="modal plugin-install-modal" onSubmit={onInstall} {...focus}>
+      <ModalFrame as="form" onDismiss={draft.busy ? undefined : onClose} aria-labelledby={titleId} className="modal plugin-install-modal" onSubmit={onInstall}>
         <div className="modal-header">
           <h2 id={titleId}>{tx("安装插件包")}</h2>
           <Button variant="ghost" aria-label={tx("关闭")} disabled={draft.busy} onClick={onClose} type="button">

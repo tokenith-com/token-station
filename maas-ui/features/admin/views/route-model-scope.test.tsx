@@ -33,11 +33,11 @@ describe("route model display scopes", () => {
       onDelete: vi.fn(), onReorder: vi.fn(), onSavePolicy: vi.fn(),
     };
     const { container, rerender } = render(<RouteStrategyView {...props} initialQuery="draft-model" />);
-    expect(container.querySelectorAll(".route-summary-table tbody tr")).toHaveLength(1);
+    expect(container.querySelectorAll('[data-ui="data-list"] tbody tr')).toHaveLength(1);
     expect(screen.getByRole("row", { name: /draft-model/ })).toBeInTheDocument();
     rerender(<RouteStrategyView {...props} initialQuery="configured-model" />);
     expect(screen.getByPlaceholderText("搜索模型或 Provider")).toHaveValue("configured-model");
-    expect(container.querySelectorAll(".route-summary-table tbody tr")).toHaveLength(1);
+    expect(container.querySelectorAll('[data-ui="data-list"] tbody tr')).toHaveLength(1);
     expect(screen.getByRole("row", { name: /configured-model/ })).toBeInTheDocument();
   });
 
@@ -64,7 +64,7 @@ describe("route model display scopes", () => {
     const scope = screen.getByRole("combobox", { name: "路由显示范围" });
     const category = screen.getByRole("combobox", { name: "模型分类" });
     const categories = category.innerHTML;
-    const rows = () => container.querySelectorAll(".route-summary-table tbody tr");
+    const rows = () => container.querySelectorAll('[data-ui="data-list"] tbody tr');
     expect(scope).toHaveValue("configured");
     expect(rows()).toHaveLength(2);
     expect(screen.getByText("第 1-2 条，共 2 条")).toBeVisible();

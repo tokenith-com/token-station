@@ -12,7 +12,6 @@ import { enumOptionLabel, enumValueLabel, providerTypeLabel, splitList } from ".
 import { providerCatalogEntriesFromPluginCapabilities } from "../domain/provider-plugin-catalog";
 import { clearCustomValidity, formatLocaleNumber, formatTranslationTemplate, handleRequiredFieldInvalid, selectedModelsText, selectedOptionsText, translatedCell, tx } from "../i18n/runtime";
 import { PaginationControls, usePagination } from "./pagination";
-import { useModalFocus } from "./modal-focus";
 
 function HiddenSelectIndicator() {
   return null;
@@ -36,10 +35,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const ui = useCustomerTerminology();
-  const focus = useModalFocus(loading ? undefined : onCancel);
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame className="confirm-modal" aria-label={ui(title)} {...focus}>
+      <ModalFrame onDismiss={loading ? undefined : onCancel} className="confirm-modal" aria-label={ui(title)}>
         <h2 className="modal-fixed">{ui(title)}</h2>
         <div className="modal-scroll-body"><p>{tx(message)}</p></div>
         <div className="modal-actions">

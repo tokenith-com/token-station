@@ -179,7 +179,7 @@ export function BalanceRechargeView({ api }: { api: ApiContext }) {
 
       {order ? (
         <div className="modal-backdrop" role="presentation">
-          <ModalFrame className="modal recharge-qr-modal" aria-label={tx("请扫码支付")}>
+          <ModalFrame onDismiss={busy ? undefined : () => setOrder(null)} className="modal recharge-qr-modal" aria-label={tx("请扫码支付")}>
             <h2 className="modal-fixed">{tx("请扫码支付")}</h2>
             <div className="recharge-qr-content modal-scroll-body">
               <strong className="recharge-qr-amount">{formatCNY(order.order.amount_cents)}</strong>

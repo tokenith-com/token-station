@@ -585,10 +585,10 @@ export function BillingConnectorManager({ api, data, loading, onReload }: { api:
             connector.schedule_interval_minutes > 0 ? `${connector.schedule_interval_minutes} min` : tx("手动"),
             <div className="billing-sync-state" key={`${connector.id}:sync`}><StatusPill status={connector.last_sync_status || "pending"} /><span>{formatBillingDate(connector.last_sync_at)}</span></div>,
             <ActionBar size="sm" className="billing-row-actions" key={`${connector.id}:actions`}>
-              <Button variant="ghost" disabled={Boolean(busy) || loading} onClick={() => setEditor(connector)} title={tx("编辑连接器")} type="button"><Pencil size={15} /></Button>
-              <Button variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void runAction(connector, "test")} title={tx("测试连接")} type="button"><TestTube2 size={15} /></Button>
-              <Button variant="ghost" disabled={Boolean(busy) || loading || connector.status !== "active"} onClick={() => void runAction(connector, "sync")} title={tx("立即同步")} type="button"><RefreshCw className={busy === `${connector.id}:sync` ? "spin" : ""} size={15} /></Button>
-              <Button variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void toggleConnector(connector)} title={tx(connector.status === "active" ? "停用连接器" : "启用连接器")} type="button">
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => setEditor(connector)} title={tx("编辑连接器")} type="button"><Pencil size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void runAction(connector, "test")} title={tx("测试连接")} type="button"><TestTube2 size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading || connector.status !== "active"} onClick={() => void runAction(connector, "sync")} title={tx("立即同步")} type="button"><RefreshCw className={busy === `${connector.id}:sync` ? "spin" : ""} size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void toggleConnector(connector)} title={tx(connector.status === "active" ? "停用连接器" : "启用连接器")} type="button">
                 {connector.status === "active" ? <CirclePause size={15} /> : <CirclePlay size={15} />}
               </Button>
             </ActionBar>,
@@ -679,7 +679,7 @@ function BillingConnectorEditor({ api, connector, onClose, onSaved }: { api: Api
   }));
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal billing-connector-modal" aria-label={tx("账单连接器")} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={busy ? undefined : onClose} className="modal billing-connector-modal" aria-label={tx("账单连接器")} onSubmit={submit}>
         <div className="modal-header">
           <div><h2>{tx(connector ? "编辑账单连接器" : "新增账单连接器")}</h2></div>
           <Button variant="ghost" onClick={onClose} aria-label={tx("关闭")}><X size={16} aria-hidden="true" /></Button>

@@ -1,4 +1,4 @@
-import { Alert, InputShell, Button, Select, UnstyledButton, Input, ModalFrame } from "@/components/ui";
+import { Alert, FilterBar, InputShell, Button, Select, UnstyledButton, Input, ModalFrame } from "@/components/ui";
 import { ModelCatalogNotices } from "./model-catalog-notices";
 import { Boxes, ChevronDown, ChevronRight, CircleCheck, Info, Search, SlidersHorizontal, X } from "lucide-react";
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +9,6 @@ import { compactNumber } from "../domain/formatting";
 import { initialModelRoutes } from "../domain/provider-model-selection";
 import { modelCatalogTemplatesHintText, tx } from "../i18n/runtime";
 import { FieldInput } from "../shared/ui";
-import { useModalFocus } from "../shared/modal-focus";
 import { ModelBrandIcon } from "./model-catalog";
 
 const advancedFieldKeys = [
@@ -57,8 +56,7 @@ export function ModelCreateModal({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [focusField, setFocusField] = useState("");
   const [validationError, setValidationError] = useState("");
-  const focus = useModalFocus<HTMLFormElement>(loading ? undefined : onClose);
-  const form = focus.ref;
+  const form = useRef<HTMLFormElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const templates = useMemo(() => referenceModelTemplates(data.models), [data.models]);
   const filteredTemplates = useMemo(
@@ -146,7 +144,7 @@ export function ModelCreateModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal model-create-modal" aria-label={tx("新建对外模型")} {...focus} onSubmit={submit} onInvalid={(event) => {
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} className="modal model-create-modal" aria-label={tx("新建对外模型")} ref={form} onSubmit={submit} onInvalid={(event) => {
         event.preventDefault();
         const target = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
         if (target !== form.current?.querySelector("input:invalid, select:invalid, textarea:invalid")) return;
@@ -176,17 +174,17 @@ export function ModelCreateModal({
           <div className="model-create-catalog-step modal-scroll-body">
             {error && error !== submitError ? <Alert>{error}</Alert> : null}
             <div className="model-create-intro">
-              <div><strong>{tx("模型参考目录")}</strong><span>{modelCatalogTemplatesHintText(templates.length)}</span></div>
-              <div className="model-create-filters">
+              <FilterBar className="model-create-filters">
                 <InputShell as="label" className="search-box"><Search size={15} /><Input size="md" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索模型名称、系列或能力")} /></InputShell>
                 <Select aria-label={tx("模型分类")} value={category} onChange={(event) => setCategory(event.target.value)}>
                   <option value="all">{tx("全部分类")}</option>
                   {categories.map(([key, count]) => <option key={key} value={key}>{tx(modelCategoryLabel(key, data))} ({count})</option>)}
                 </Select>
-              </div>
+              </FilterBar>
+              <small>{modelCatalogTemplatesHintText(templates.length)}</small>
             </div>
 
-            <UnstyledButton className={`model-create-template custom ${selectedTemplate === customModelTemplateID ? "selected" : ""}`} onClick={() => selectTemplate()} type="button">
+            <UnstyledButton className="model-create-template custom" aria-pressed={selectedTemplate === customModelTemplateID} onClick={() => selectTemplate()}>
               <span className="model-create-custom-icon"><SlidersHorizontal size={18} /></span>
               <span><strong>{tx("自定义对外模型")}</strong><small>{tx("目录中没有时，从空白配置开始。")}</small></span>
               {selectedTemplate === customModelTemplateID ? <CircleCheck size={18} /> : <ChevronRight size={18} />}
@@ -200,11 +198,18 @@ export function ModelCreateModal({
                 const modelCategoryKey = modelCategory(model, data);
                 const modelCategoryText = modelCategoryLabel(modelCategoryKey, data);
                 return (
-                  <UnstyledButton className={`model-create-template ${selected ? "selected" : ""}`} key={model.name} onClick={() => selectTemplate(model)} type="button">
+                  <UnstyledButton className="model-create-template" aria-pressed={selected} key={model.name} onClick={() => selectTemplate(model)}>
                     <ModelBrandIcon category={modelCategoryKey} label={modelCategoryText} data={data} compact />
-                    <span><strong>{model.name}</strong><small>{model.family || modelCategoryText} · {model.modality || "chat"}</small><ModelCatalogNotices metadata={model.metadata} /></span>
-                    <span className="model-create-template-metrics"><b>{compactNumber(model.context_window || 0)} ctx</b><small>{priceMetric(model.input_price_usd_per_1m)} / {priceMetric(model.output_price_usd_per_1m)}</small></span>
-                    {selected ? <CircleCheck size={18} /> : <ChevronRight size={18} />}
+                    <span className="model-create-template-label">
+                      <strong>{model.name}</strong>
+                      <small>{model.family || modelCategoryText} · {model.modality || "chat"}</small>
+                    </span>
+                    <span className="model-create-template-metrics">
+                      {model.context_window ? <b>{compactNumber(model.context_window)} ctx</b> : null}
+                      <small>{priceMetric(model.input_price_usd_per_1m)} / {priceMetric(model.output_price_usd_per_1m)}</small>
+                    </span>
+                    {selected ? <CircleCheck size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+                    <ModelCatalogNotices metadata={model.metadata} />
                   </UnstyledButton>
                 );
               })}

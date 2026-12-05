@@ -144,7 +144,7 @@ test("admin can inspect plugin details and files without fake settings", async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await expect.poll(() => page.locator(".plugin-installed-actions").evaluateAll((actions) => actions.every((item) => item.scrollWidth <= item.clientWidth))).toBe(true);
+  await expect.poll(() => page.getByRole("table", { name: "已安装插件", exact: true }).locator("[data-row-actions]").evaluateAll((actions) => actions.every((item) => item.scrollWidth <= item.clientWidth))).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await detailOnlyRow.getByRole("button", { name: "详情", exact: true }).click();
   await expect(page).toHaveURL(/\/plugins\/?\?plugin=tokenhub\.admin\.core-provider$/);

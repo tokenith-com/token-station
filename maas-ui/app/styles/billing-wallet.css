@@ -8,11 +8,6 @@
   min-inline-size: 0;
 }
 .reconciliation-content p { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
-.reconciliation-list-toolbar[data-ui="filter-bar"] {
-  display: grid;
-  grid-template-columns: minmax(0, 11rem) minmax(0, 20rem) minmax(0, 11rem);
-}
-.reconciliation-list-toolbar > :is(.ui-select, input) { min-inline-size: 0; inline-size: 100%; }
 .customer-reconciliation [data-ui="form-section"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .customer-reconciliation [data-ui="form-section"] > :is(label, .reconciliation-customer-picker) { display: grid; row-gap: var(--space-2); align-items: start; }
 .reconciliation-customer-project { color: var(--ink-3); font-size: var(--text-xs); }
@@ -22,9 +17,7 @@
 .reconciliation-customer-picker { display: grid; gap: var(--space-2); min-width: 0; font-size: var(--text-sm); }
 .reconciliation-customer-picker > label { display: block; font-weight: 500; }
 .customer-picker-control { position: relative; }
-.customer-picker-control input[data-ui="input"] { inline-size: 100%; padding-inline-end: 32px; }
-.customer-picker-control::after { content: ""; position: absolute; inset-inline-end: 14px; inset-block-start: 11px; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); pointer-events: none; }
-.reconciliation-customer-picker[data-open=true] > .customer-picker-control::after { inset-block-start: 14px; transform: rotate(225deg); }
+.reconciliation-customer-picker[data-open=true] .customer-picker-control svg { transform: rotate(180deg); }
 .reconciliation-customer-options { position: absolute; inset: var(--control-h-md) 0 auto; z-index: var(--z-dropdown); max-height: 240px; overflow-y: auto; margin-top: 4px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent); }
 .reconciliation-customer-options [role=option] { padding: 9px 10px; border-radius: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .reconciliation-customer-options [role=option].is-active { background: var(--surface-2); }
@@ -39,7 +32,6 @@
 @media (max-width: 900px) { .customer-reconciliation [data-ui="form-section"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .customer-reconciliation [data-ui="form-section"] { grid-template-columns: minmax(0, 1fr); }
-  .reconciliation-list-toolbar[data-ui="filter-bar"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 
 /* Billing statements */
@@ -133,11 +125,6 @@ dialog[data-ui="modal"].statement-drawer { inline-size: min(1200px, 94vw); }
   display: inline-flex;
   flex-wrap: nowrap;
   vertical-align: middle;
-}
-
-.billing-row-actions button[data-ui="button"] {
-  inline-size: var(--control-h-sm);
-  padding: 0;
 }
 
 .modal-body.billing-connector-form {
@@ -1202,7 +1189,6 @@ dialog[data-ui="modal"].statement-drawer { inline-size: min(1200px, 94vw); }
   font-size: var(--text-xs);
 }
 .billing-project-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.billing-project-chip button[data-ui="button"] { flex: none; min-inline-size: 24px; padding: 0; }
 .billing-project-dropdown {
   margin-block-start: var(--space-1);
   background: var(--surface);
@@ -1234,10 +1220,6 @@ dialog[data-ui="modal"].statement-drawer { inline-size: min(1200px, 94vw); }
 .statement-metrics dt, .statement-metrics small { display: block; color: var(--ink-3); font-size: var(--text-xs); }
 .statement-metrics dd { margin: var(--space-1) 0 0; font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 520px) {
-  .billing-list-toolbar[data-ui="filter-bar"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-  .billing-list-toolbar > :is(.ui-select, input) { min-inline-size: 0; inline-size: 100%; }
-}
 @media (prefers-reduced-motion: reduce) { .billing-switch > span, .billing-switch > span::after { transition: none; } }
 
 .billing-action-summary { display: grid; gap: 16px; margin: 0 0 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); font-size: 13px; }

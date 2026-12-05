@@ -357,7 +357,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
         </DataSection>
       )}
 
-      <Modal open={Boolean(selectedRequestID)} placement="end" className="request-detail-drawer" title={tx("请求详情")} onClose={() => setSelectedRequestID("")}>
+      <Modal open={Boolean(selectedRequestID)} width="wide" dismissOnBackdrop className="request-detail-modal" title={tx("请求详情")} onClose={() => setSelectedRequestID("")}>
         {selectedRequestID && <RequestDetailPanel
           data={data}
           requestID={selectedRequestID}

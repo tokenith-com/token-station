@@ -3,7 +3,6 @@ import { useCustomerTerminology } from "../i18n/customer-copy";
 import { useRef, useState } from "react";
 import type { ApiContext } from "../core/types";
 import { adminFetch } from "../resources/payloads";
-import { useModalFocus } from "../shared/modal-focus";
 import { loadWalletLedger, pendingWalletKey, readPendingCredit, walletMoney, walletPath, yuanFromMicros, yuanToMicros, type WalletCopy, type WalletCredit, type WalletEntry } from "./wallet-contract";
 
 export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balance, balanceError, onRetryBalance, copy, onClose, onSaved }: {
@@ -22,7 +21,6 @@ export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balan
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState(restored.failed ? tx("无法安全保存待确认操作，请恢复会话存储后重试") : restored.payload ? tx("结果尚未确认。请使用原请求重试，切勿重复入账。") : "");
-  const focus = useModalFocus<HTMLFormElement>(() => { if (!inFlight.current) onClose(); });
   const micros = yuanToMicros(amount);
   const balanceReady = !balanceError && balance !== undefined && Number.isSafeInteger(balance) && balance >= 0;
   const projected = micros !== undefined && balanceReady && Number.isSafeInteger(balance! + micros) ? balance! + micros : undefined;
@@ -78,7 +76,7 @@ export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balan
       setError(tx(sent || pending ? "结果尚未确认。请使用原请求重试，切勿重复入账。" : payload ? "入账失败，请检查信息后重试" : "无法安全保存待确认操作，请恢复会话存储后重试"));
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <div className="modal-backdrop"><ModalFrame as="form" {...focus} className="modal" aria-labelledby="wallet-credit-title" onSubmit={event => { event.preventDefault(); void submit(); }}>
+  return <div className="modal-backdrop"><ModalFrame as="form" onDismiss={() => { if (!inFlight.current) onClose(); }} className="modal" aria-labelledby="wallet-credit-title" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <div className="modal-header"><h2 id="wallet-credit-title">{ui("团队入账")}</h2><Button variant="secondary" type="button" disabled={busy} onClick={onClose}>{tx("关闭")}</Button></div>
     <div className="modal-body wallet-credit-body">
       <p className="wallet-full-row">{tx("仅记录线下收款或授信入账，不提供在线支付。")}</p>

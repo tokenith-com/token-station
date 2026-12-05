@@ -202,7 +202,7 @@ export function ProviderOAuthNoticeModal({
   if (!open) return null;
   return (
     <div className="modal-backdrop provider-oauth-notice-backdrop" role="presentation">
-      <ModalFrame aria-labelledby="provider-oauth-notice-title" className="confirm-modal provider-oauth-notice-modal">
+      <ModalFrame onDismiss={actionBusy ? undefined : onClose} aria-labelledby="provider-oauth-notice-title" className="confirm-modal provider-oauth-notice-modal">
         <div className="provider-oauth-notice-heading modal-fixed">
           <div className="provider-oauth-notice-icon" aria-hidden="true"><AlertCircle size={20} /></div>
           <div>
@@ -257,7 +257,7 @@ export function ProviderOAuthCallbackModal({
   if (!open) return null;
   return (
     <div className="modal-backdrop provider-oauth-callback-backdrop" role="presentation">
-      <ModalFrame aria-labelledby="provider-oauth-callback-title" className="confirm-modal provider-oauth-callback-modal">
+      <ModalFrame onDismiss={onClose} aria-labelledby="provider-oauth-callback-title" className="confirm-modal provider-oauth-callback-modal">
         <div className="provider-oauth-callback-heading modal-fixed">
           <div className="provider-oauth-callback-icon" aria-hidden="true"><KeyRound size={18} /></div>
           <div>

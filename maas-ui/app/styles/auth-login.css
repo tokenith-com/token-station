@@ -2039,30 +2039,6 @@ textarea:focus-visible {
   color: var(--ink-2);
 }
 
-.tc-login .tc-login-submit[data-ui="button"] {
-  width: 100%;
-  height: var(--control-h-md);
-  border: 0;
-  border-radius: var(--radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: linear-gradient(var(--login-cta-shade), var(--login-cta-shade)), var(--login-brand-gradient);
-  color: var(--on-solid);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--shadow-color) 25%, transparent);
-  cursor: pointer;
-  transition: all 200ms ease;
-}
-
-.tc-login .tc-login-submit[data-ui="button"]:hover:enabled {
-  background: var(--login-brand-gradient-hover);
-  filter: none;
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--shadow-color) 30%, transparent);
-}
-
 .tc-login-submit:active:not(:disabled) {
   transform: scale(0.98);
 }

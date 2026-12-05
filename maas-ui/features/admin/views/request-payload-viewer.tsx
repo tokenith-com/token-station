@@ -54,7 +54,7 @@ export function RequestPayloadViewer({ payload }: { payload: RequestPayloadLog |
   function select(next: "request" | "response") { setTab(next); setQuery(""); setCopy(null); }
   if (!payload) return <div className="compact-empty">{tx("这条历史记录没有保存 request / response 快照")}</div>;
   return <section className="request-diagnostics" aria-label={tx("请求与响应")}>
-    <FilterBar>
+    <FilterBar inset>
       <Select aria-label={tx("报文类型")} value={tab} onChange={event => select(event.target.value === "response" ? "response" : "request")}>
         <option value="request">{tx("请求参数")}</option>
         <option value="response">{tx("响应内容")}</option>

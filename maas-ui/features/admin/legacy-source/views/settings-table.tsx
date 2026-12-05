@@ -1,17 +1,13 @@
-import { EmptyState, Alert, DataTableFrame, EmptyTableRow, Button, FormSection, Select, ModalFrame, Workspace } from "@/components/ui";
+import { EmptyState, Alert, DataTableFrame, Button, FormSection, Select, ModalFrame, Workspace } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
 import { X, Gauge, Inbox, Search } from "lucide-react";
-import Link from "next/link";
 import { type FormEvent, useState } from "react";
-import { type AdminResource, type AdminUser, type ApiContext, type APIKey, type AppData, type ModalState, type Model, type ModelRoute, type ResourceAction, type ResourceConfig, type ViewKey } from "../core/types";
-import { readPath, rowID } from "../domain/entities";
+import { type AdminResource, type AdminUser, type ApiContext, type AppData, type ModalState, type Model, type ModelRoute, type ResourceConfig, type ViewKey } from "../core/types";
 import { formatNumber } from "../domain/formatting";
-import { countWithLabel, displayText, translatedCell, tx } from "../i18n/runtime";
+import { countWithLabel, displayText, tx } from "../i18n/runtime";
 import { defaultFormValues, testProviderEgress } from "../resources/payloads";
-import { apiKeyStatusAction, APIKeyDownloadMenu, APIKeyStatusSwitch } from "../resources/project-key-config";
 import { groupGatewaySettingFields, systemSettingConfig } from "../resources/settings-config";
-import { useModalFocus } from "../shared/modal-focus";
-import { ConfirmDialog, FieldInput, StatusPill } from "../shared/ui";
+import { ConfirmDialog, FieldInput } from "../shared/ui";
 import { identityProviderInitialFormValues, identityProviderTemplatesFromData } from "../shared/auth";
 import { IdentityProviderEditModal } from "./modals";
 import { ModelCreateModal } from "./model-create-modal";
@@ -47,22 +43,6 @@ export function SettingsView({
   );
 }
 
-export function APIKeyFlowHint({ data }: { data: AppData }) {
-  const ui = useCustomerTerminology();
-  return (
-    <div className="workflow-hint">
-      <div>
-        <strong>{tx("Key 归属逻辑")}</strong>
-        <span>{ui("内部应用配置项目下发放的 Key；额度、模型白名单、用量和成本都会归属到该项目。")}</span>
-      </div>
-      <div className="workflow-hint-stats">
-        <span>{countWithLabel(data.projects.length, "个项目")}</span>
-        <span>{countWithLabel(data.keys.length, "个 Key")}</span>
-      </div>
-    </div>
-  );
-}
-
 export function RouteStrategyHint({ data }: { data: AppData }) {
   const activeRoutes = data.routes.filter((route) => route.status === "active").length;
   return (
@@ -79,121 +59,7 @@ export function RouteStrategyHint({ data }: { data: AppData }) {
   );
 }
 
-export function EntityTable<T>({
-  config,
-  data,
-  apiBaseURL,
-  items,
-  footer,
-  empty,
-  loading = false,
-  query = "",
-  onEdit,
-  onDelete,
-  onAction,
-  onRowClick,
-  rowOpenLabel,
-  selectedRowID,
-  currentUser = null,
-}: {
-  config: ResourceConfig<T>;
-  data: AppData;
-  apiBaseURL?: string;
-  items: T[];
-  footer?: React.ReactNode;
-  empty?: React.ReactNode;
-  loading?: boolean;
-  query?: string;
-  onEdit: (item: T) => void;
-  onDelete: (item: T) => void;
-  onAction: (action: ResourceAction<T>, item: T) => void;
-  onRowClick?: (item: T) => void;
-  rowOpenLabel?: string;
-  selectedRowID?: string;
-  currentUser?: AdminUser | null;
-}) {
-  const ui = useCustomerTerminology();
-  if (loading && items.length === 0) {
-    return <TableSkeleton columns={Math.max(3, config.columns.length + 1)} rows={5} />;
-  }
-  return (
-    <DataTableFrame label={ui(config.title)} footer={footer}>
-      <table>
-        <thead>
-          <tr>
-            {config.columns.map((column) => (
-              <th key={column.key} scope="col">{ui(column.label)}</th>
-            ))}
-            <th scope="col">{tx("操作")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.length === 0 && <EmptyTableRow columns={config.columns.length + 1}>{empty ?? <ResourceEmptyState config={config} query={query} />}</EmptyTableRow>}
-          {items.map((item) => {
-            const canUpdate = config.canUpdate?.(item, currentUser, data) ?? true;
-            return (
-              <tr
-                className={`${onRowClick ? "clickable-row" : ""} ${selectedRowID === rowID(item) ? "selected-row" : ""}`}
-                key={rowID(item)}
-                onClick={onRowClick ? () => onRowClick(item) : undefined}
-              >
-                {config.columns.map((column) => (
-                  <td key={column.key}>
-                    {config.view === "api-keys" && column.key === "status" ? (
-                      canUpdate ? (
-                        <APIKeyStatusSwitch
-                          item={item as APIKey}
-                          onToggle={(nextStatus) => onAction(apiKeyStatusAction(nextStatus) as unknown as ResourceAction<T>, item)}
-                        />
-                      ) : (
-                        <StatusPill status={(item as APIKey).status} />
-                      )
-                    ) : column.render ? (
-                      translatedCell(column.render(item, data))
-                    ) : (
-                      displayCellValue(readPath(item, column.key))
-                    )}
-                  </td>
-                ))}
-                <td>
-                  <div className="row-actions" onClick={(event) => event.stopPropagation()}>
-                    {config.view === "api-keys" && apiBaseURL ? <APIKeyDownloadMenu baseURL={apiBaseURL} data={data} item={item as APIKey} /> : null}
-                    {onRowClick && rowOpenLabel ? (
-                      <Button variant="ghost" size="sm" className="text-button" onClick={() => onRowClick(item)} type="button">
-                        {ui(rowOpenLabel)}
-                      </Button>
-                    ) : null}
-                    {(config.actions ?? [])
-                      .filter((action) => action.visible?.(item, currentUser, data) ?? true)
-                      .map((action) => action.href ? (
-                        <Link className="text-button row-action-link" href={action.href(item)} key={action.label} title={ui(action.title ?? action.label)}>
-                          {ui(action.label)}
-                        </Link>
-                      ) : (
-                        <Button variant="ghost" size="sm" className="text-button" disabled={loading} key={action.label} onClick={() => onAction(action, item)} title={ui(action.title ?? action.label)} type="button">
-                          {ui(action.label)}
-                        </Button>
-                      ))}
-                    {config.update && canUpdate ? (
-                      <Button variant="ghost" size="sm" className="text-button" onClick={() => onEdit(item)} type="button">
-                        {tx("编辑")}
-                      </Button>
-                    ) : null}
-                    {config.remove && (config.canRemove?.(item, currentUser, data) ?? true) ? (
-                      <Button variant="ghost" size="sm" className="text-button danger" onClick={() => onDelete(item)} type="button" title={tx("删除")}>
-                        {tx("删除")}
-                      </Button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </DataTableFrame>
-  );
-}
+export { EntityTable } from "../../views/settings-table";
 
 export function displayCellValue(value: unknown) {
   if (typeof value === "string") return displayText(value);
@@ -315,7 +181,6 @@ export function EditModal<T>({
     if (routeDirty) setConfirmClose(true);
     else onClose();
   }
-  const focus = useModalFocus<HTMLFormElement>(close);
   const [proxyTestProviderID, setProxyTestProviderID] = useState(data.providers.find((provider) => provider.status === "active")?.id ?? data.providers[0]?.id ?? "");
   const [proxyTestState, setProxyTestState] = useState<{ status: "idle" | "testing" | "success" | "error"; message?: string }>({ status: "idle" });
 
@@ -403,7 +268,7 @@ export function EditModal<T>({
   return (
     <>
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal" onSubmit={submit} aria-label={ui(state.config.title)} {...focus}>
+      <ModalFrame as="form" onDismiss={close} className="modal" onSubmit={submit} aria-label={ui(state.config.title)}>
         <div className="modal-header">
           <div>
             <h2>{ui(state.config.title)}</h2>

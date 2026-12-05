@@ -1058,7 +1058,7 @@ export function ProviderUpsertModal({
   return (
     <ModalErrorProvider onClose={onClose}>
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className={mode === "create" ? "modal provider-modal provider-wizard-modal" : "modal provider-modal"} ref={modalRef} onSubmit={submit} aria-labelledby="provider-editor-title">
+      <ModalFrame as="form" className={mode === "create" ? "modal provider-modal provider-wizard-modal" : "modal provider-modal"} onDismiss={onClose} ref={modalRef} onSubmit={submit} aria-labelledby="provider-editor-title">
         <div className="modal-header">
           <div>
             <h2 id="provider-editor-title">{tx(mode === "create" ? createStep === 0 ? "选择供应商" : "添加供应商" : "编辑供应商")}</h2>
@@ -1470,7 +1470,7 @@ export function ProviderUpsertModal({
             ) : null}
           </section>
         </div>
-        {localError ? <Alert>{localError}</Alert> : null}
+        {localError ? <Alert className="provider-editor-feedback">{localError}</Alert> : null}
         <div className="modal-actions">
           <Button variant="secondary" onClick={onClose} type="button">{tx("取消")}</Button>
           {mode === "create" && createStep > 0 ? (
@@ -1490,7 +1490,7 @@ export function ProviderUpsertModal({
       {accountConfirmation ? (
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
           <ModalFrame
-            aria-labelledby="provider-account-confirmation-title"
+            onDismiss={accountConfirmationBusy ? undefined : closeAccountConfirmation} aria-labelledby="provider-account-confirmation-title"
             className="confirm-modal provider-account-confirmation-modal"
           >
             <header className="modal-header">

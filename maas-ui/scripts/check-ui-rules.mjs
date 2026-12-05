@@ -19,10 +19,14 @@ const paginationClass = /(?:^|[\s_-])(?:pagination|paging|pager|page-(?:size|but
 const tableWrapClass = /(?<![\w-])(?:[\w-]+-)?table-wrap(?![\w-])/;
 const paginationComponent = /^(?:[A-Z]\w*)?(?:Pagination|Paging|Pager)\w*$/;
 const sharedLayoutMarker = /^(?:form-action-row|list-heading|metric-card|metric-grid|settings-panel|summary-grid|summary-panel|workspace|workspace-panel)$/;
-const sharedControlMarker = /^(?:action-bar|alert|button|data-table|empty-state|filter-bar|form-section|input|input-shell|modal|modal-footer|pagination|segment|segmented-tabs|select|status-badge|tab|tabs|textarea|unstyled-button)$/;
+const sharedControlMarker = /^(?:action-bar|alert|button|data-list|data-table|empty-state|filter-bar|form-section|input|input-shell|modal|modal-footer|pagination|segment|segmented-tabs|select|status-badge|tab|tabs|textarea|unstyled-button)$/;
 const sharedLayoutClass = /(?<![\w-])ui-(?:metric|panel|settings|workspace)-[\w-]+/;
 const sharedLayoutSelector = /\[\s*data-ui\s*=\s*["']?(?:form-action-row|list-heading|metric-card|metric-grid|settings-panel|summary-grid|summary-panel|workspace|workspace-panel)["']?\s*\]/;
 const workspaceTabsSelector = /\[\s*data-variant\s*=\s*["']?workspace["']?\s*\]/;
+const managedStructure = /\[\s*data-ui\s*=\s*["']?(?:data-list|filter-bar|modal-footer)["']?\s*\]|\[\s*data-(?:column\s*=\s*["']?actions["']?|row-actions|row-action)(?:\s*\]|\s*[~^$*|]?=)|\.(?:list-card-toolbar|ui-data-list-heading|ui-table-scroll)(?![\w-])/i;
+const managedControl = /\[\s*data-ui\s*=\s*["']?(?:button|input|select|checkbox|textarea)["']?\s*\]/i;
+const controlPresentation = /^(?:(?:min-|max-)?(?:height|block-size)|padding(?:-.+)?|font(?:-.+)?|line-height|letter-spacing|text-align|align-items|justify-content|gap|(?:row|column)-gap|border(?:-.+)?|background(?:-.+)?|color)$/;
+const managedAttributes = new Set(["data-row-actions", "data-row-action"]);
 const outerLayout = /^(?:margin(?:-[a-z]+)*|(?:min-|max-)?(?:width|inline-size)|align-self|justify-self|order|grid-area)$/;
 const designToken = /^--(?:space-[1-6]|text-(?:xs|sm|md|lg|metric)|control-h-(?:sm|md|lg)|radius-(?:sm|md|lg|pill)|content-font-unit|surface(?:-[\w-]+)?|ink(?:-[1-4])?|border(?:-[\w-]+)?|accent(?:-[\w-]+)?|placeholder)$/;
 const chartIndigo = /\bvar\(\s*--chart-indigo(?:-text)?(?=\s*[,)]|\s*$)/g;
@@ -157,7 +161,7 @@ function hasNativeInputType(attributes) {
   return false;
 }
 
-function inspectBusiness(path, source) {
+function inspectBusiness(path, source, report) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const allowedPagination = standardPaginationAliases(file);
   const tableFrames = tableFrameAliases(file);
@@ -176,10 +180,24 @@ function inspectBusiness(path, source) {
         if (name === "table" && !hasTableFrame(node, tableFrames, file)) count("raw-table");
       }
       const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
+      const reportMarkup = () => {
+        const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
+        report?.(`private-ui-list-structure: ${path}:${line + 1} uses a reserved list attribute`);
+        count("private-ui-list-structure");
+      };
       const className = attributes.find(attribute => attribute.name.getText(file) === "className");
       const role = attributes.find(attribute => attribute.name.getText(file) === "role");
       const marker = attributes.find(attribute => attribute.name.getText(file) === "data-ui");
       const variant = attributes.find(attribute => attribute.name.getText(file) === "data-variant");
+      const column = attributes.find(attribute => attribute.name.getText(file) === "data-column");
+      if (attributes.some(attribute => managedAttributes.has(attribute.name.getText(file))) ||
+          containsLiteral(column?.initializer, /^actions$/)) {
+        reportMarkup();
+      }
+      if (/^(?:DataList|RowActionButton|RowActionLink)$/.test(name) &&
+          attributes.some(attribute => /^(?:className|style)$/.test(attribute.name.getText(file)))) {
+        reportMarkup();
+      }
       if (containsLiteral(marker?.initializer, sharedLayoutMarker) || containsLiteral(className?.initializer, sharedLayoutClass) ||
           containsLiteral(variant?.initializer, /^workspace$/)) {
         count("private-ui-layout-markup");
@@ -248,7 +266,26 @@ function overridesSharedLayout(declaration) {
   return false;
 }
 
-function inspectCss(path, source) {
+function overridesManagedUi(declaration) {
+  const property = declaration.prop.toLowerCase();
+  for (let rule = declaration.parent; rule; rule = rule.parent) {
+    if (rule.type !== "rule") continue;
+    for (const selector of rule.selectors) {
+      const positive = selector.replace(/:(?:not|has)\([^()]*\)/g, "");
+      const target = postcss.list.split(positive, [" ", "\n", "\t", ">", "+", "~"]).at(-1) ?? "";
+      if (managedStructure.test(target)) {
+        const outerList = /\[\s*data-ui\s*=\s*["']?data-list["']?\s*\]/i.test(target);
+        if (!outerList || !outerLayout.test(property)) return true;
+      }
+      if (managedControl.test(target) && controlPresentation.test(property)) return true;
+      if (managedStructure.test(positive) && /^(?:table|th|td|tr|button|input|select)(?:$|[:.[])/i.test(target) &&
+          (controlPresentation.test(property) || /^(?:display|grid(?:-.+)?|vertical-align)$/.test(property))) return true;
+    }
+  }
+  return false;
+}
+
+function inspectCss(path, source, report) {
   const counts = {};
   const count = (rule, amount = 1) => {
     if (amount) counts[rule] = (counts[rule] ?? 0) + amount;
@@ -260,6 +297,10 @@ function inspectCss(path, source) {
   css.walkDecls(declaration => {
     if (path !== tokenStyles) count("hardcoded-color", countColors(declaration.value));
     if (path !== tokenStyles && designToken.test(declaration.prop)) count("local-design-token");
+    if (!path.startsWith(sharedUiRoot) && overridesManagedUi(declaration)) {
+      report?.(`private-ui-list-style: ${path}:${declaration.source.start.line} ${declaration.parent.selector} changes ${declaration.prop}`);
+      count("private-ui-list-style");
+    }
     if (!path.startsWith(sharedUiRoot) && (declaration.prop === "--workspace-inset" || overridesSharedLayout(declaration))) {
       count("private-ui-layout-style");
     }
@@ -281,14 +322,14 @@ function inspectCss(path, source) {
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-export async function scanUiRules(directory) {
+export async function scanUiRules(directory, report) {
   const files = (await Promise.all(sourceRoots.map(path => filesIn(directory, path)))).flat().sort();
   const cssFiles = files.filter(path => stylesheet.test(path) && path !== globalStyles && !path.startsWith(sharedUiRoot));
   const stylesheets = files.filter(path => path.endsWith(".css"));
   const sources = files.filter(path => sourceFile.test(path) && !path.startsWith(sharedUiRoot) && !/\.(?:test|spec)\./.test(path));
   const scanned = await Promise.all([...stylesheets, ...sources].sort().map(async path => {
     const source = await readFile(join(directory, path), "utf8");
-    const counts = path.endsWith(".css") ? inspectCss(path, source) : inspectBusiness(path, source);
+    const counts = path.endsWith(".css") ? inspectCss(path, source, report) : inspectBusiness(path, source, report);
     return [path, counts];
   }));
   return { cssFiles, violations: Object.fromEntries(scanned.filter(([, counts]) => Object.keys(counts).length)) };
@@ -322,9 +363,10 @@ export function compareUiRules(baseline, current) {
 async function run() {
   const baselinePath = join(root, "ui-rules-baseline.json");
   const update = process.argv.includes("--update-baseline");
-  const current = await scanUiRules(root);
+  const managedUiDetails = [];
+  const current = await scanUiRules(root, detail => managedUiDetails.push(detail));
   const baseline = JSON.parse(await readFile(baselinePath, "utf8"));
-  const rules = ["raw-select", "custom-pagination", "inline-layout-style", "raw-z-index", "important-override", "hardcoded-color", "chart-indigo-outside-series", "raw-button", "raw-input", "raw-table", "pill-button-or-tinted-input-css", "raw-alert", "raw-form-section", "custom-table-wrap", "private-ui-control-markup", "private-refresh-action", "private-ui-layout-markup", "private-ui-layout-style", "local-design-token"];
+  const rules = ["raw-select", "custom-pagination", "inline-layout-style", "raw-z-index", "important-override", "hardcoded-color", "chart-indigo-outside-series", "raw-button", "raw-input", "raw-table", "pill-button-or-tinted-input-css", "raw-alert", "raw-form-section", "custom-table-wrap", "private-ui-control-markup", "private-refresh-action", "private-ui-layout-markup", "private-ui-layout-style", "local-design-token", "private-ui-list-structure", "private-ui-list-style"];
   const totals = rules.map(rule => rule + " " + Object.values(current.violations)
     .reduce((total, counts) => total + (counts[rule] ?? 0), 0));
   const { regressions, reductions } = compareUiRules(baseline, current);
@@ -334,7 +376,7 @@ async function run() {
     regressions.push(...compareUiRules(previous, baseline).regressions.map(message => "baseline increased: " + message));
   }
   if (regressions.length) {
-    console.error("UI rules failed. Fix these regressions before updating the baseline:\n" + regressions.join("\n"));
+    console.error("UI rules failed. Fix these regressions before updating the baseline:\n" + [...regressions, ...managedUiDetails.sort()].join("\n"));
     process.exitCode = 1;
     return;
   }

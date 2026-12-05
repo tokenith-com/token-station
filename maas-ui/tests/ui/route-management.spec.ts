@@ -1,4 +1,4 @@
-import { expectCompactFilterGaps, expectFilterRow } from "./shared-layout";
+import { expectCompactFilterGaps, expectFilterRow, expectRowAction } from "./shared-layout";
 import type { Model, ModelRoute, ModelRoutePolicy, Provider, ProviderModel } from "../../features/admin/core/types";
 import { test, expect, capture } from "./harness";
 import { model, project, shellResponses, installModelDirectoryReads } from "./fixtures/shell";
@@ -26,7 +26,9 @@ test("route-management nested-editor-focus-and-save-failure", async ({ page, api
     return { status: 500, json: { error: { message: "Synthetic route save failed" } } };
   });
   await page.goto("/routes");
-  await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
+  const configure = page.getByRole("button", { name: `配置路由：${model.name}`, exact: true });
+  await expectRowAction(configure);
+  await configure.click();
   const parent = page.getByRole("dialog", { name: "配置模型路由", exact: true });
   const edit = parent.getByRole("button", { name: "编辑", exact: true });
   await edit.focus();
@@ -63,6 +65,18 @@ test("route-management nested-editor-focus-and-save-failure", async ({ page, api
   await page.keyboard.press("Escape");
   await expect(create).toHaveCount(0);
   await expect(add).toBeFocused();
+  await parent.getByRole("combobox", { name: "模型路由策略" }).selectOption("balanced");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bounds = (await parent.boundingBox())!;
+    for (const name of ["权重", "质量", "成本"]) {
+      const input = parent.getByRole("spinbutton", { name, exact: true });
+      const [field, label] = await Promise.all([input.boundingBox(), input.locator("xpath=preceding-sibling::span").boundingBox()]);
+      expect(field!.x).toBeGreaterThan(label!.x + label!.width);
+      expect(Math.abs(field!.y + field!.height / 2 - label!.y - label!.height / 2)).toBeLessThanOrEqual(1);
+      expect(field!.x + field!.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    }
+  }
 });
 
 test("route-management filters and pages, then reloads a successfully edited route", async ({ page, api }) => {

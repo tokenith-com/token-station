@@ -1,4 +1,4 @@
-import { ActionBar, Alert, Button, RefreshButton, DataTable, EmptyState, FilterBar, Input, InputShell, Select } from "@/components/ui";
+import { ActionBar, Alert, Button, RefreshButton, DataList, EmptyState, FilterBar, Input, InputShell, RowActionButton, Select } from "@/components/ui";
 import { Download, ExternalLink, PackageOpen, Search, Settings2, Upload } from "lucide-react";
 import { startTransition, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type ApiContext, type AppData, type PluginDescriptor } from "../core/types";
@@ -444,8 +444,9 @@ export function PluginsView({
   return (
     <div className="plugins-view">
       {activeTab === "installed" ? (
-        <section className="list-card plugin-installed-section" aria-label={tx("已安装插件")} data-plugin-manager-section="registry">
-          <FilterBar className="plugin-filter-bar list-card-toolbar">
+        <DataList
+          label={tx("已安装插件")}
+          filters={<>
             {moduleSelect}
             <Select
               size="md"
@@ -480,90 +481,85 @@ export function PluginsView({
               />
             </InputShell>
             {managerToolbarActions}
-          </FilterBar>
-          {hiddenPackageResults.map(([pluginID, draft]) => (
+          </>}
+          notice={hiddenPackageResults.map(([pluginID, draft]) => (
             <div className="stacked-cell plugin-update-notice" key={pluginID}>
               <strong>{localizedPluginName(effectivePlugins.find((plugin) => plugin.id === pluginID), locale) || pluginID}</strong>
               {draft.error ? <Alert compact>{draft.error}</Alert> : null}
               {draft.result ? <Alert variant="success" compact>{draft.result}</Alert> : null}
             </div>
           ))}
-          <DataTable
-            label={tx("已安装插件")}
-            rows={paginatedPlugins}
-            rowKey={plugin => plugin.id}
-            empty={<EmptyState compact icon={<PackageOpen size={20} />} title={tx(pluginQuery.trim() ? "没有匹配的插件" : "暂无插件")} />}
-            pagination={filteredPlugins.length ? {
-              pagination: { ...installedPagination, setPageSize: undefined },
-              totalItems: filteredPlugins.length,
-              alwaysVisible: true,
-            } : undefined}
-            columns={[
-              {
-                key: "name", header: tx("插件名称与描述"), cell: plugin => <>
-                  <InstalledPluginTitle plugin={plugin} />
-                  {pluginUpdateDraft(plugin).error && <Alert compact>{pluginUpdateDraft(plugin).error}</Alert>}
-                  {pluginUpdateDraft(plugin).result && <Alert compact variant="success">{pluginUpdateDraft(plugin).result}</Alert>}
-                  {pluginDeleteDraft(plugin).error && <Alert compact>{pluginDeleteDraft(plugin).error}</Alert>}
-                  {pluginDeleteDraft(plugin).result && <Alert compact variant="success">{pluginDeleteDraft(plugin).result}</Alert>}
-                </>,
-              },
-              {
-                key: "source", header: tx("来源与版本"), cell: plugin => <div className="stacked-cell">
-                  <span>{isSystemPlugin(plugin) ? tx("系统内置") : pluginSourceLabel(plugin.source)}</span>
-                  {plugin.version && plugin.version !== "built-in" && <small>{plugin.version}</small>}
-                </div>,
-              },
-              {
-                key: "state", header: tx("状态"), cell: plugin => <InstalledPluginState
-                  plugin={plugin} lifecycle={installedLifecycle(plugin)} draft={pluginStateDraft(plugin)} rollback={pluginRollbackDraft(plugin)}
-                />,
-              },
-              {
-                key: "actions", header: tx("操作"), align: "end", cell: plugin => {
-                  const lifecycle = installedLifecycle(plugin);
-                  return <ActionBar className="plugin-installed-actions" size="sm">
-                    {onSelectPlugin ? (
-                      <>
-                        <Button variant="secondary" size="sm" onClick={() => onSelectPlugin(plugin.id)} type="button">
-                          <PackageOpen size={14} aria-hidden="true" />
-                          <span>{tx("详情")}</span>
-                        </Button>
-                        {plugin.has_settings ? (
-                          <Button variant="secondary" size="sm" onClick={() => onSelectPlugin(plugin.id, "settings")} type="button">
-                            <Settings2 size={14} aria-hidden="true" />
-                            <span>{tx("设置")}</span>
-                          </Button>
-                        ) : null}
-                      </>
-                    ) : null}
-                    <PluginLifecycleActions
-                      draft={pluginStateDraft(plugin)}
-                      lifecycle={lifecycle}
-                      onRollback={rollbackPlugin}
-                      onUpdate={updatePluginState}
-                      plugin={plugin}
-                      rollbackDraft={pluginRollbackDraft(plugin)}
-                    />
-                    {lifecycle.actions.update.available && (
-                      <Button variant="secondary" size="sm" disabled={pluginUpdateDraft(plugin).busy} onClick={() => updatePlugin(plugin)} type="button">
-                        <Download size={14} aria-hidden="true" />
-                        <span>{tx(pluginUpdateDraft(plugin).busy ? "更新中" : "更新")}</span>
-                      </Button>
-                    )}
-                    {lifecycle.actions.uninstall.available ? (
-                      <PluginDeleteControl
-                        plugin={plugin}
-                        draft={pluginDeleteDraft(plugin)}
-                        onDelete={deletePlugin}
-                      />
-                    ) : null}
-                  </ActionBar>;
-                },
-              },
-            ]}
-          />
-        </section>
+          rows={paginatedPlugins}
+          rowKey={plugin => plugin.id}
+          empty={<EmptyState compact icon={<PackageOpen size={20} />} title={tx(pluginQuery.trim() ? "没有匹配的插件" : "暂无插件")} />}
+          pagination={filteredPlugins.length ? {
+            pagination: { ...installedPagination, setPageSize: undefined },
+            totalItems: filteredPlugins.length,
+            alwaysVisible: true,
+          } : undefined}
+          columns={[
+            {
+              key: "name", header: tx("插件名称与描述"), cell: plugin => <>
+                <InstalledPluginTitle plugin={plugin} />
+                {pluginUpdateDraft(plugin).error && <Alert compact>{pluginUpdateDraft(plugin).error}</Alert>}
+                {pluginUpdateDraft(plugin).result && <Alert compact variant="success">{pluginUpdateDraft(plugin).result}</Alert>}
+                {pluginDeleteDraft(plugin).error && <Alert compact>{pluginDeleteDraft(plugin).error}</Alert>}
+                {pluginDeleteDraft(plugin).result && <Alert compact variant="success">{pluginDeleteDraft(plugin).result}</Alert>}
+              </>,
+            },
+            {
+              key: "source", header: tx("来源与版本"), cell: plugin => <div className="stacked-cell">
+                <span>{isSystemPlugin(plugin) ? tx("系统内置") : pluginSourceLabel(plugin.source)}</span>
+                {plugin.version && plugin.version !== "built-in" && <small>{plugin.version}</small>}
+              </div>,
+            },
+            {
+              key: "state", header: tx("状态"), cell: plugin => <InstalledPluginState
+                plugin={plugin} lifecycle={installedLifecycle(plugin)} draft={pluginStateDraft(plugin)} rollback={pluginRollbackDraft(plugin)}
+              />,
+            },
+          ]}
+          rowActions={plugin => {
+            const lifecycle = installedLifecycle(plugin);
+            return <>
+              {onSelectPlugin ? (
+                <>
+                  <RowActionButton onClick={() => onSelectPlugin(plugin.id)} type="button">
+                    <PackageOpen size={14} aria-hidden="true" />
+                    <span>{tx("详情")}</span>
+                  </RowActionButton>
+                  {plugin.has_settings ? (
+                    <RowActionButton onClick={() => onSelectPlugin(plugin.id, "settings")} type="button">
+                      <Settings2 size={14} aria-hidden="true" />
+                      <span>{tx("设置")}</span>
+                    </RowActionButton>
+                  ) : null}
+                </>
+              ) : null}
+              <PluginLifecycleActions
+                draft={pluginStateDraft(plugin)}
+                lifecycle={lifecycle}
+                onRollback={rollbackPlugin}
+                onUpdate={updatePluginState}
+                plugin={plugin}
+                rollbackDraft={pluginRollbackDraft(plugin)}
+              />
+              {lifecycle.actions.update.available && (
+                <RowActionButton disabled={pluginUpdateDraft(plugin).busy} onClick={() => updatePlugin(plugin)} type="button">
+                  <Download size={14} aria-hidden="true" />
+                  <span>{tx(pluginUpdateDraft(plugin).busy ? "更新中" : "更新")}</span>
+                </RowActionButton>
+              )}
+              {lifecycle.actions.uninstall.available ? (
+                <PluginDeleteControl
+                  plugin={plugin}
+                  draft={pluginDeleteDraft(plugin)}
+                  onDelete={deletePlugin}
+                />
+              ) : null}
+            </>;
+          }}
+        />
       ) : null}
 
 

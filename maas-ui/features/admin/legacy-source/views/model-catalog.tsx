@@ -1,4 +1,4 @@
-import { EmptyState, FilterBar, InputShell, Select, Input, Button, RefreshButton } from "@/components/ui";
+import { EmptyState, InputShell, Select, Input, Button, RefreshButton } from "@/components/ui";
 // Shared catalog filters, route management, and model brand icons.
 // The model directory is rendered by model-directory.tsx.
 import { Boxes, Plus, Search } from "lucide-react";
@@ -134,24 +134,23 @@ export function RouteStrategyView({
 
   return (
     <DataSection list label={config.eyebrow}>
-      <div className="route-management list-card">
-          <FilterBar className="list-card-toolbar">
-            <Select aria-label={tx("路由显示范围")} value={scope} onChange={(event) => setScope(event.target.value as "configured" | "all")}>
-              <option value="configured">{`${tx("已配置")} (${configuredCount})`}</option>
-              <option value="all">{`${tx("全部模型")} (${directoryModelCount})`}</option>
-            </Select>
-            <Select className="route-category-filter" aria-label={tx("模型分类")} value={category} onChange={(event) => setCategory(event.target.value)}>
-              {categories.map((item) => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
-            </Select>
-            <InputShell>
-              <Search size={16} aria-hidden="true" />
-              <Input size="md" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索模型或 Provider")} />
-            </InputShell>
-            {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
-          </FilterBar>
-
-          <RouteSummaryTable models={filtered} empty={empty} data={data} loading={loading} onConfigure={(model) => { onClearError?.(); setSelectedModelName(model.name); }} />
-      </div>
+      <RouteSummaryTable models={filtered} empty={empty} data={data} loading={loading}
+        onConfigure={(model) => { onClearError?.(); setSelectedModelName(model.name); }}
+        filters={<>
+        <Select aria-label={tx("路由显示范围")} value={scope} onChange={(event) => setScope(event.target.value as "configured" | "all")}>
+          <option value="configured">{`${tx("已配置")} (${configuredCount})`}</option>
+          <option value="all">{`${tx("全部模型")} (${directoryModelCount})`}</option>
+        </Select>
+        <Select className="route-category-filter" aria-label={tx("模型分类")} value={category} onChange={(event) => setCategory(event.target.value)}>
+          {categories.map((item) => <option key={item.key} value={item.key}>{tx(item.label)}</option>)}
+        </Select>
+        <InputShell>
+          <Search size={16} aria-hidden="true" />
+          <Input size="md" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索模型或 Provider")} />
+        </InputShell>
+        {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+        </>}
+      />
       {selectedModel ? (
         <RouteConfigurationDialog
           key={selectedModel.name}

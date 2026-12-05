@@ -39,7 +39,7 @@ for (const mobile of [false, true]) test(`customer-reconciliation: ${mobile ? "m
   const picker = page.getByRole("combobox", { name: "客户", exact: true });
   await expect(picker).toHaveValue(customer.name);
   const reconciliation = page.locator(".customer-reconciliation");
-  const panels = reconciliation.locator('[data-ui="summary-panel"]');
+  const panels = reconciliation.locator('[data-ui="summary-panel"], [data-ui="data-list"]');
   const jobs = panels.filter({ has: page.getByRole("heading", { name: "预览任务", exact: true }) });
   const fields = reconciliation.locator("form [data-ui='form-section']");
   const periodMode = fields.getByLabel("账期方式");
@@ -57,19 +57,21 @@ for (const mobile of [false, true]) test(`customer-reconciliation: ${mobile ? "m
     await periodMode.selectOption(mode);
     expect(await inspectSelectGeometry(reconciliation)).toEqual([]);
     if (!mobile) {
-      const row = await fields.locator("input, select").evaluateAll(controls =>
-        controls.slice(0, 3).map(control => ({ top: control.getBoundingClientRect().top, height: control.getBoundingClientRect().height })),
-      );
+      const positions = [];
       for (const control of (await fields.locator("input, select").all()).slice(0, 3)) {
-        await expectTokenCss(control, "height", "--control-h-md");
+        const shell = control.locator('xpath=ancestor::*[@data-ui="input-shell"][1]');
+        const surface = await shell.count() ? shell : control;
+        await expectTokenCss(surface, "height", "--control-h-md");
+        positions.push((await surface.boundingBox())!.y);
       }
-      expect(Math.max(...row.map(control => control.top)) - Math.min(...row.map(control => control.top))).toBeLessThanOrEqual(1);
+      expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(1);
     }
   }
   const pickerFrame = page.locator(".reconciliation-customer-picker");
   await expect(pickerFrame).toHaveAttribute("data-open", "false");
-  expect(await pickerFrame.evaluate(node => getComputedStyle(node.querySelector(".customer-picker-control")!, "::after").pointerEvents)).toBe("none");
-  expect(await pickerFrame.evaluate(node => getComputedStyle(node.querySelector(".customer-picker-control")!, "::after").borderRightWidth)).not.toBe("0px");
+  const pickerArrow = pickerFrame.locator('[data-ui="input-shell"] > svg');
+  await expect(pickerArrow).toBeVisible();
+  await expect(pickerArrow).toHaveCSS("pointer-events", "none");
   await capture(page, info, page.locator(".customer-reconciliation"), `customer-picker-arrow-${mobile ? "mobile" : "desktop"}`, "客户字段显示下拉箭头", "viewport");
   await picker.click();
   await expect(pickerFrame).toHaveAttribute("data-open", "true");
@@ -117,7 +119,7 @@ for (const mobile of [false, true]) test(`customer-reconciliation: ${mobile ? "m
   await expect(pagination.getByRole("button", { name: "上一页", exact: true })).toBeDisabled();
   await page.reload();
   await expect(jobs.getByRole("columnheader", { name: "账期区间" })).toBeVisible();
-  const toolbar = reconciliation.locator(".reconciliation-list-toolbar");
+  const toolbar = jobs.locator('[data-ui="filter-bar"]');
   const view = toolbar.getByRole("combobox", { name: "对账中心", exact: true });
   const status = toolbar.getByRole("combobox", { name: "任务状态" });
   const search = toolbar.getByRole("searchbox", { name: "搜索预览任务" });
@@ -157,9 +159,11 @@ for (const mobile of [false, true]) test(`customer-reconciliation: ${mobile ? "m
   await page.locator(".reconciliation-export").scrollIntoViewIfNeeded();
   await capture(page, info, page.locator(".customer-reconciliation"), `reconciliation-export-spacing-${mobile ? "mobile" : "desktop"}`, "调用明细间距与导出控件底部对齐", "viewport");
   await page.getByRole("button", { name: "导出对账包", exact: true }).click();
-  await expect(view).toHaveValue("history");
-  await expectFilterRow(view, toolbar.getByRole("searchbox", { name: "搜索导出记录" }), !mobile);
-  const refresh = toolbar.getByRole("button", { name: "刷新", exact: true });
+  const historyToolbar = reconciliation.locator('[data-ui="data-list"]').filter({ has: page.getByRole("table", { name: "导出记录" }) }).locator('[data-ui="filter-bar"]');
+  const historyView = historyToolbar.getByRole("combobox", { name: "对账中心", exact: true });
+  await expect(historyView).toHaveValue("history");
+  await expectFilterRow(historyView, historyToolbar.getByRole("searchbox", { name: "搜索导出记录" }), !mobile);
+  const refresh = historyToolbar.getByRole("button", { name: "刷新", exact: true });
   await expectRefreshButton(refresh);
   await expect(page.getByRole("button", { name: "下载", exact: true })).toBeVisible();
   const historyReads = () => api.calls.filter(call => call.method === "GET" && call.path === `${base}/jobs`).length;

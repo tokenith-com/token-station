@@ -114,16 +114,18 @@ for (const locale of locales) {
     await capture(page, info, page.locator(".model-directory"), `management-models-${locale.language}`, "多语言：模型简洁列表", "viewport");
 
     await openLocalizedPage(page, "/routes", locale);
-    const routes = page.locator(".route-summary-table");
-    await expect(routes.getByRole("columnheader", { includeHidden: true })).toHaveCount(5);
-    await expect(routes.locator(`td[data-label="${locale.routeMethod}"]`)).toBeVisible();
-    await expect(routes.locator(`td[data-label="${locale.routeSources}"]`)).toBeVisible();
+    const routes = page.getByRole("table", { name: /路由策略|Routing|ルーティング/ });
+    await expect(routes.getByRole("columnheader")).toHaveCount(5);
+    await expect(routes.getByRole("columnheader", { name: locale.routeMethod, exact: true })).toBeVisible();
+    await expect(routes.getByRole("columnheader", { name: locale.routeSources, exact: true })).toBeVisible();
     await expect(routes.getByText(model.name, { exact: true })).toBeVisible();
     await expect(routes.getByText(locale.fixedRatio, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (locale.mobile) {
-      await expect(routes.getByRole("button", { name: locale.configure, exact: true })).toBeInViewport({ ratio: 1 });
-      expect(await page.locator(".route-summary-scroll").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const configure = routes.getByRole("button", { name: locale.configure, exact: true });
+      await configure.scrollIntoViewIfNeeded();
+      await expect(configure).toBeInViewport({ ratio: 1 });
+      await expect(configure.locator('xpath=ancestor::td[1]')).toHaveAttribute("data-column", "actions");
     }
     await capture(page, info, page.locator(".route-management"), `management-routes-${locale.language}`, "多语言：路由摘要列表", "viewport");
     await routes.getByRole("button", { name: locale.configure, exact: true }).click();

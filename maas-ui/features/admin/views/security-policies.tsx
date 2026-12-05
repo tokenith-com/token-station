@@ -288,7 +288,7 @@ function GuardrailPolicyEditor({ api, data, draft, saving, onChange, onClose, on
 
   return (
     <div className="guardrail-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <ModalFrame as="aside" aria-labelledby="guardrail-editor-title" className={testOpen ? "guardrail-editor modal-frame testing" : "guardrail-editor modal-frame"}>
+      <ModalFrame as="aside" onDismiss={saving ? undefined : onClose} aria-labelledby="guardrail-editor-title" className={testOpen ? "guardrail-editor modal-frame testing" : "guardrail-editor modal-frame"}>
         <header className="guardrail-editor-header modal-fixed">
           <div><h2 id="guardrail-editor-title">{draft.id ? draft.name : tx("新增策略")}</h2><span>{tx("保存后立即应用，不需要发布或审批。")}</span></div>
           <Button variant="ghost" aria-label={tx("关闭")} disabled={saving} onClick={onClose} type="button" title={tx("关闭")}><X size={16} /></Button>

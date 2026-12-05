@@ -104,7 +104,7 @@ test("detects raw control markup and prohibited CSS on the targeted element", as
     await writeFile(path, source);
   }));
   assert.deepEqual((await scanUiRules(root)).violations, {
-    "app/styles/deep/dialog.css": { "pill-button-or-tinted-input-css": 7 },
+    "app/styles/deep/dialog.css": { "pill-button-or-tinted-input-css": 7, "private-ui-list-style": 1 },
     "features/admin/extra/internal.tsx": { "raw-button": 1, "raw-input": 1 },
     "features/admin/legacy-source/shared/demo.tsx": { "raw-input": 1 },
     "features/admin/legacy-source/shell/nested/demo.tsx": { "raw-button": 1 },
@@ -209,4 +209,43 @@ test("requires each rule and CSS path to stay within the baseline", () => {
       "raw-select: removed.tsx (1 → 0)",
     ],
   });
+});
+
+
+test("blocks page-owned list internals and reports the exact source locations", async t => {
+  const root = await mkdtemp(join(tmpdir(), "ui-list-ownership-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const css = "app/styles/base-shell.css";
+  const view = "features/admin/views/list.tsx";
+  const files = {
+    [css]: [
+      '.feature [data-ui="button"] { height: 48px; }',
+      '.feature [data-ui=filter-bar] { gap: 24px; }',
+      '.feature td[data-column="actions"] { padding-inline: 32px; text-align: start; }',
+      '.feature [data-ui="data-list"] { margin-block-start: var(--space-4); }',
+      '.feature .list-card-toolbar { align-items: start; }',
+      '.feature [data-ui=filter-bar]:not(.stack) > .hint { font-size: var(--text-xs); }',
+      '.feature .hint { font-size: var(--text-xs); }',
+    ].join("\n"),
+    [view]: '<><DataList className="private-list" /><RowActionButton className="tall" /><div data-row-actions="" /><div data-column="actions" /></>',
+    "components/ui/ui.css": '[data-ui="filter-bar"] { gap: var(--space-2); }',
+  };
+  for (const [path, source] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), source);
+  }
+  const locations = [];
+  const result = await scanUiRules(root, location => locations.push(location));
+  assert.deepEqual(result.violations, {
+    [css]: { "private-ui-list-style": 5 },
+    [view]: { "private-ui-list-structure": 4 },
+  });
+  for (const line of [1, 2, 3, 5]) {
+    assert.ok(locations.some(location => location.includes(`${css}:${line} `)));
+  }
+  const { regressions } = compareUiRules({ cssFiles: [css], violations: {} }, result);
+  assert.deepEqual(regressions, [
+    `private-ui-list-style: ${css} (0 → 5)`,
+    `private-ui-list-structure: ${view} (0 → 4)`,
+  ]);
 });

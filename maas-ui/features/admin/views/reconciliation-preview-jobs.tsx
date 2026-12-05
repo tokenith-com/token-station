@@ -1,5 +1,5 @@
-import { ActionBar, Alert, Button, DataTable, EmptyState, StatusBadge, SummaryPanel, type StatusBadgeProps } from "@/components/ui";
-import { useEffect, useState } from "react";
+import { ActionBar, Alert, Button, DataList, EmptyState, RowActionButton, StatusBadge, type StatusBadgeProps } from "@/components/ui";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ApiContext } from "../core/types";
 import { shiftStatementDate } from "../domain/billing-statements";
 import { activeReport, reportStatus, type ReportCustomer, type ReportJob, type ReportQuery, type ReportSnapshot } from "../domain/customer-reconciliation";
@@ -8,7 +8,7 @@ import { languageLocale, tx } from "../i18n/runtime";
 import { usePagination } from "../shared/pagination";
 import { reportRequest } from "./customer-reconciliation-api";
 
-export function ReconciliationPreviewJobs({ api, jobs, customers, current, pending, busy, status, search, onRestore, onCancel, onRetry }: {
+export function ReconciliationPreviewJobs({ api, jobs, customers, current, pending, busy, status, search, filters, onRestore, onCancel, onRetry }: {
   api: ApiContext;
   jobs: ReportJob[];
   customers: ReportCustomer[];
@@ -17,6 +17,7 @@ export function ReconciliationPreviewJobs({ api, jobs, customers, current, pendi
   busy: boolean;
   status: string;
   search: string;
+  filters: ReactNode;
   onRestore: (job: ReportJob) => Promise<void>;
   onCancel: (job: ReportJob) => Promise<void>;
   onRetry: (job: ReportJob) => Promise<void>;
@@ -33,8 +34,11 @@ export function ReconciliationPreviewJobs({ api, jobs, customers, current, pendi
     : ["failed", "cancelled"].includes(pending.status)
       ? <Button disabled={busy} onClick={() => void onRetry(pending)}>{tx("重试")}</Button>
       : null);
-  return <SummaryPanel heading={tx("预览任务")}>
-    {pending && <Alert
+  return <DataList
+    heading={tx("预览任务")}
+    label={tx("预览任务")}
+    filters={filters}
+    notice={pending && <Alert
       compact
       variant={pending.status === "failed" ? "warning" : "info"}
       title={reportStatus(pending.status)}
@@ -42,27 +46,23 @@ export function ReconciliationPreviewJobs({ api, jobs, customers, current, pendi
     >
       <code>{pending.id}</code>
     </Alert>}
-    <DataTable
-      tableLayout="auto"
-      label={tx("预览任务")}
-      rowKey={job => job.id}
-      rows={filtered.slice(pagination.startIndex, pagination.endIndex)}
-      empty={<EmptyState compact announce title={tx(jobs.length ? "没有匹配的任务" : "暂无预览任务")} />}
-      pagination={filtered.length ? { pagination, totalItems: filtered.length, alwaysVisible: true, navigation: "steps" } : undefined}
-      columns={[
-        { key: "customer", header: tx("客户"), cell: job => customerNames.get(job.team_id) ?? job.team_id },
-        { key: "period", header: tx("账期区间"), cell: job => <JobPeriod
-          api={api} job={job} current={current?.job.id === job.id ? current.query : undefined}
-        /> },
-        { key: "created", header: tx("创建时间"), cell: job => <time dateTime={job.created_at}>{formatTime(job.created_at)}</time> },
-        { key: "status", header: tx("状态"), cell: job => <ReconciliationJobStatus status={job.status} /> },
-        { key: "actions", header: tx("操作"), cell: job => <ActionBar size="sm">
-          {job.status !== "expired" ? <Button disabled={busy} onClick={() => void onRestore(job)}>{tx("恢复预览")}</Button> : null}
-          {activeReport(job) && job.id !== pending?.id ? <Button disabled={busy} onClick={() => void onCancel(job)}>{tx("取消任务")}</Button> : null}
-        </ActionBar> },
-      ]}
-    />
-  </SummaryPanel>;
+    rowKey={job => job.id}
+    rows={filtered.slice(pagination.startIndex, pagination.endIndex)}
+    empty={<EmptyState compact announce title={tx(jobs.length ? "没有匹配的任务" : "暂无预览任务")} />}
+    pagination={filtered.length ? { pagination, totalItems: filtered.length, alwaysVisible: true, navigation: "steps" } : undefined}
+    columns={[
+      { key: "customer", header: tx("客户"), cell: job => customerNames.get(job.team_id) ?? job.team_id },
+      { key: "period", header: tx("账期区间"), cell: job => <JobPeriod
+        api={api} job={job} current={current?.job.id === job.id ? current.query : undefined}
+      /> },
+      { key: "created", header: tx("创建时间"), cell: job => <time dateTime={job.created_at}>{formatTime(job.created_at)}</time> },
+      { key: "status", header: tx("状态"), cell: job => <ReconciliationJobStatus status={job.status} /> },
+    ]}
+    rowActions={job => <>
+      {job.status !== "expired" && <RowActionButton disabled={busy} onClick={() => void onRestore(job)}>{tx("恢复预览")}</RowActionButton>}
+      {activeReport(job) && job.id !== pending?.id && <RowActionButton disabled={busy} onClick={() => void onCancel(job)}>{tx("取消任务")}</RowActionButton>}
+    </>}
+  />;
 }
 
 const jobTones = new Map<string, StatusBadgeProps["tone"]>([

@@ -10,7 +10,6 @@ import { tx } from "../i18n/runtime";
 import { defaultFormValues } from "../resources/payloads";
 import { apiKeyConfig } from "../resources/project-key-config";
 import { identityProviderTemplateByKey, identityProviderTemplateHelp, identityProviderTemplatesFromData, inferIdentityProviderTemplateKey, loginIdentityProviderIconConfig, updateIdentityProviderFormValue } from "../shared/auth";
-import { useModalFocus } from "../shared/modal-focus";
 import { FieldInput } from "../shared/ui";
 import { DetailField } from "../../views/audit";
 
@@ -252,7 +251,7 @@ export function IdentityProviderEditModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal identity-provider-modal" aria-label={tx("身份源")} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} className="modal identity-provider-modal" aria-label={tx("身份源")} onSubmit={submit}>
         <div className="modal-header">
           <div>
             <h2>{tx(state.item ? "编辑身份源" : "新增身份源")}</h2>
@@ -346,7 +345,6 @@ export function APIKeyWizardModal({
   onCreate: (values: Record<string, string>) => void;
 }) {
   const ui = useCustomerTerminology();
-  const focus = useModalFocus<HTMLFormElement>(loading ? undefined : onClose);
   const config = useMemo(() => apiKeyConfig(), []);
   const [step, setStep] = useState(0);
   const [modelScope, setModelScope] = useState<"all" | "selected">(initialValues?.allowed_models ? "selected" : "all");
@@ -440,7 +438,7 @@ export function APIKeyWizardModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal api-key-wizard-modal" aria-label={tx("创建内部调用 Key")} onSubmit={submit} {...focus}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} className="modal api-key-wizard-modal" aria-label={tx("创建内部调用 Key")} onSubmit={submit}>
         <header className="modal-header">
           <h2>{tx("创建内部调用 Key")}</h2>
           <Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button" disabled={loading} title={tx("关闭")}><X size={16} /></Button>
@@ -641,7 +639,7 @@ export function UserImportModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <ModalFrame as="form" className="modal user-import-modal" aria-label={tx("导入用户")} onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={onClose} className="modal user-import-modal" aria-label={tx("导入用户")} onSubmit={submit}>
         <div className="modal-header">
           <div>
             <h2>{tx("导入用户")}</h2>

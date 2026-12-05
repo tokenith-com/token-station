@@ -162,6 +162,10 @@
   padding-block-start: var(--space-4);
 }
 
+.provider-editor-feedback {
+  margin: var(--space-3) var(--space-5);
+}
+
 .provider-credential-panel {
   margin-bottom: 12px;
   border-top: 1px solid var(--border);
@@ -888,7 +892,9 @@
 /* Provider custom headers */
 
 .provider-custom-headers {
-  margin-top: 14px;
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
   border-top: 1px solid var(--border);
   padding-block-start: var(--space-4);
 }
@@ -912,6 +918,7 @@
 .provider-custom-headers > small,
 .provider-custom-headers-empty {
   display: block;
+  margin: 0;
   color: var(--ink-3);
   font-size: var(--text-xs);
   font-weight: 400;

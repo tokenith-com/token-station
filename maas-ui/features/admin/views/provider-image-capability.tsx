@@ -127,7 +127,7 @@ export function ProviderImageCapability({
       </label>
       {dialogOpen ? createPortal(
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
-          <ModalFrame aria-labelledby="provider-image-capability-title" className="confirm-modal provider-image-capability-modal">
+          <ModalFrame onDismiss={busy === "enable" ? undefined : () => setDialogOpen(false)} aria-labelledby="provider-image-capability-title" className="confirm-modal provider-image-capability-modal">
             <div className="provider-image-capability-modal-title modal-fixed">
               <ImageIcon aria-hidden="true" size={20} />
               <div>

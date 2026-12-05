@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DataTableFrame, EmptyState, EmptyTableRow, ActionBar, FilterBar, Button, RefreshButton, Input, InputShell, Pagination } from "@/components/ui";
+import { DataList, EmptyState, ActionBar, Button, RefreshButton, Input, InputShell, RowActionButton } from "@/components/ui";
 import { Plus, Search } from "lucide-react";
 import type { APIKey } from "../core/types";
 import { tx } from "../i18n/runtime";
@@ -28,78 +28,47 @@ export function PersonalAPIKeysView({
   const pagination = usePagination(filteredKeys.length, query, 10);
   const visibleKeys = filteredKeys.slice(pagination.startIndex, pagination.endIndex);
 
-  return (
-    <section className="platform-accounts-view personal-api-keys-view list-card" aria-label={tx("API Key 管理")}>
-      <FilterBar className="personal-api-keys-toolbar list-card-toolbar">
-        <InputShell className="search-box">
-          <Search size={15} aria-hidden="true" />
-          <Input aria-label={tx("搜索 API Key")} placeholder={tx("搜索 API Key")} value={query}
-            onChange={(event) => setQuery(event.target.value)} />
-        </InputShell>
-        <ActionBar>
-          {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
-          <Button variant="primary" disabled={loading} onClick={onCreate} type="button">
-            <Plus size={14} />
-            {tx("新建 API Key")}
-          </Button>
-        </ActionBar>
-      </FilterBar>
-
-      <DataTableFrame label="API Key" footer={
-        <Pagination
-          alwaysVisible
-          navigation="first-pages"
-          pageSizeLabel={tx("每页条数")}
-          pageSizeTemplate={tx("{count}/页")}
-          pageSizes={[10, 20, 50]}
-          pagination={pagination}
-          summaryTemplate={tx("共 {total} 条数据")}
-          totalItems={filteredKeys.length}
-        />
-      }>
-        <table className="platform-account-table personal-api-key-table">
-          <thead>
-            <tr>
-              <th>{tx("名称")}</th>
-              <th>{tx("Key 值")}</th>
-              <th>{tx("状态")}</th>
-              <th>{tx("创建时间")}</th>
-              <th>{tx("操作")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleKeys.length > 0 ? (
-              visibleKeys.map(key => {
-                const active = normalizedStatus(key.status) === "active";
-                return (
-                  <tr key={key.id}>
-                    <td>{key.name || "-"}</td>
-                    <td>
-                      <APIKeyValue apiKey={key} />
-                    </td>
-                    <td>
-                      <span className={`platform-account-status ${active ? "is-active" : "is-disabled"}`}>{tx(active ? "生效中" : "已禁用")}</span>
-                    </td>
-                    <td>{formatAccountTime(key.created_at)}</td>
-                    <td>
-                      <ActionBar className="platform-account-actions" size="sm">
-                        <Button variant="secondary" size="sm" disabled={loading} onClick={() => onToggleStatus(key)} type="button">
-                          {tx(active ? "禁用" : "启用")}
-                        </Button>
-                        <Button variant="ghost" size="sm" className="text-button danger" disabled={loading} onClick={() => onDelete(key)} type="button">
-                          {tx("删除")}
-                        </Button>
-                      </ActionBar>
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              <EmptyTableRow columns={5}><EmptyState compact title={loading ? tx("加载中") : normalizedQuery ? tx("未找到匹配的 API Key") : tx("暂无 API Key")} /></EmptyTableRow>
-            )}
-          </tbody>
-        </table>
-      </DataTableFrame>
-    </section>
-  );
+  return <DataList
+    label={tx("API Key 管理")}
+    layoutClassName="personal-api-keys-view"
+    filters={<>
+      <InputShell>
+        <Search size={15} aria-hidden="true" />
+        <Input aria-label={tx("搜索 API Key")} placeholder={tx("搜索 API Key")} type="search"
+          value={query} onChange={event => setQuery(event.target.value)} />
+      </InputShell>
+      <ActionBar>
+        {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+        <Button variant="primary" disabled={loading} onClick={onCreate}><Plus size={14} />{tx("新建 API Key")}</Button>
+      </ActionBar>
+    </>}
+    rows={visibleKeys}
+    rowKey={key => key.id}
+    empty={<EmptyState compact title={tx(loading ? "加载中" : normalizedQuery ? "未找到匹配的 API Key" : "暂无 API Key")} />}
+    pagination={{
+      alwaysVisible: true,
+      navigation: "first-pages",
+      pageSizeLabel: tx("每页条数"),
+      pageSizeTemplate: tx("{count}/页"),
+      pageSizes: [10, 20, 50],
+      pagination,
+      summaryTemplate: tx("共 {total} 条数据"),
+      totalItems: filteredKeys.length,
+    }}
+    columns={[
+      { key: "name", header: tx("名称"), cell: key => key.name || "-" },
+      { key: "value", header: tx("Key 值"), cell: key => <APIKeyValue apiKey={key} /> },
+      { key: "status", header: tx("状态"), cell: key => {
+        const active = normalizedStatus(key.status) === "active";
+        return <span className={`platform-account-status ${active ? "is-active" : "is-disabled"}`}>{tx(active ? "生效中" : "已禁用")}</span>;
+      } },
+      { key: "created", header: tx("创建时间"), cell: key => formatAccountTime(key.created_at) },
+    ]}
+    rowActions={key => <>
+      <RowActionButton disabled={loading} onClick={() => onToggleStatus(key)}>
+        {tx(normalizedStatus(key.status) === "active" ? "禁用" : "启用")}
+      </RowActionButton>
+      <RowActionButton destructive disabled={loading} onClick={() => onDelete(key)}>{tx("删除")}</RowActionButton>
+    </>}
+  />;
 }

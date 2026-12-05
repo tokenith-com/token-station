@@ -22,7 +22,7 @@ import { providerAccountQuotaIsLimited, providerAccountQuotaPrimaryWindow, provi
 import { ProviderManagementTable } from "./provider-management-table";
 import { latencyDisplay, requestLogFailed } from "./overview";
 import { PaginationControls, type PaginationState } from "../shared/pagination";
-import { APIKeyFlowHint, EntityTable, ResourceEmptyState, resultCountLabel, RouteStrategyHint, TableSkeleton } from "./settings-table";
+import { EntityTable, ResourceEmptyState, resultCountLabel, RouteStrategyHint, TableSkeleton } from "./settings-table";
 
 export function CrudView<T>({
   config,
@@ -101,9 +101,66 @@ export function CrudView<T>({
   const keyEmpty = showOnboarding && config.view === "api-keys" && data.keys.length === 0;
   const providerEmpty = showOnboarding && config.view === "providers" && visibleProviders.length === 0;
   const tableFooter = <PaginationControls pagination={pagination} totalItems={totalItems} alwaysVisible />;
+  const filters = <>
+    {config.view === "providers" && (
+      <Select aria-label={tx("供应商管理")} value={providerView} onChange={event => setProviderView(event.target.value as "manage" | "monitoring")}>
+        <option value="manage">{tx("供应商列表")}</option>
+        <option value="monitoring">{tx("可用性监控")}</option>
+      </Select>
+    )}
+    {config.view === "providers" || config.view === "models" ? (
+      <ModelCategorySelect
+        data={data}
+        view={config.view}
+        active={categoryFilter}
+        onChange={onCategoryFilter}
+      />
+    ) : null}
+    {config.view === "notification-channels" ? (
+      <NotificationChannelSelect
+        data={data}
+        active={categoryFilter}
+        onChange={onCategoryFilter}
+      />
+    ) : null}
+    <InputShell>
+      <Search size={16} aria-hidden="true" />
+      <Input aria-label={tx("搜索名称、ID、状态")} size="md" type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={tx("搜索名称、ID、状态")} />
+    </InputShell>
+    {config.view === "providers" ? (
+      <Select
+        size="md"
+        aria-label={tx("全部状态")}
+        value={providerStatusFilter}
+        onChange={(event) => setProviderStatusFilter(event.target.value as "all" | "active" | "disabled")}
+      >
+        <option value="all">{tx("全部状态")}</option>
+        <option value="active">{tx("已启用")}</option>
+        <option value="disabled">{tx("已停用")}</option>
+      </Select>
+    ) : null}
+    <ActionBar>
+      <span className="table-result-count">{resultCountLabel(totalItems, query)}</span>
+      {config.create ? (
+        <Button variant="primary" disabled={loading} onClick={onCreate} type="button">
+          <Plus size={17} />
+          {isPersonalKeyView
+            ? tx("创建 Key")
+            : config.view === "notification-channels"
+              ? `${tx("配置")} ${notificationChannelLabel(categoryFilter)}`
+              : ui(config.createLabel ?? "新增")}
+        </Button>
+      ) : null}
+      {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+      {(config.toolbarActions ?? []).map((action) => (
+        <Button variant="secondary" key={action.label} onClick={() => onToolbarAction(action)} title={ui(action.title ?? action.label)} type="button">
+          {ui(action.label)}
+        </Button>
+      ))}
+    </ActionBar>
+  </>;
   return (
     <DataSection list label={config.view === "notification-channels" ? config.eyebrow : undefined}>
-      {config.view === "api-keys" && !isPersonalKeyView ? <APIKeyFlowHint data={data} /> : null}
       {config.view === "routes" ? <RouteStrategyHint data={data} /> : null}
       {isProjectView ? <ProjectTeamFlowHint /> : null}
       {config.view === "providers" ? (
@@ -125,66 +182,9 @@ export function CrudView<T>({
         </section>
       ) : null}
       <div className={detailPanelOpen ? "resource-detail-layout with-panel" : "resource-detail-layout"}>
-        <div className="resource-table-pane list-card">
-          <FilterBar className="list-card-toolbar">
-            {config.view === "providers" && (
-              <Select aria-label={tx("供应商管理")} value={providerView} onChange={event => setProviderView(event.target.value as "manage" | "monitoring")}>
-                <option value="manage">{tx("供应商列表")}</option>
-                <option value="monitoring">{tx("可用性监控")}</option>
-              </Select>
-            )}
-            {config.view === "providers" || config.view === "models" ? (
-              <ModelCategorySelect
-                data={data}
-                view={config.view}
-                active={categoryFilter}
-                onChange={onCategoryFilter}
-              />
-            ) : null}
-            {config.view === "notification-channels" ? (
-              <NotificationChannelSelect
-                data={data}
-                active={categoryFilter}
-                onChange={onCategoryFilter}
-              />
-            ) : null}
-            <InputShell>
-              <Search size={16} aria-hidden="true" />
-              <Input aria-label={tx("搜索名称、ID、状态")} size="md" type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={tx("搜索名称、ID、状态")} />
-            </InputShell>
-            {config.view === "providers" ? (
-              <Select
-                size="md"
-                aria-label={tx("全部状态")}
-                value={providerStatusFilter}
-                onChange={(event) => setProviderStatusFilter(event.target.value as "all" | "active" | "disabled")}
-              >
-                <option value="all">{tx("全部状态")}</option>
-                <option value="active">{tx("已启用")}</option>
-                <option value="disabled">{tx("已停用")}</option>
-              </Select>
-            ) : null}
-            <ActionBar>
-              <span className="table-result-count">{resultCountLabel(totalItems, query)}</span>
-              {config.create ? (
-                <Button variant="primary" disabled={loading} onClick={onCreate} type="button">
-                  <Plus size={17} />
-                  {isPersonalKeyView
-                    ? tx("创建 Key")
-                    : config.view === "notification-channels"
-                      ? `${tx("配置")} ${notificationChannelLabel(categoryFilter)}`
-                      : ui(config.createLabel ?? "新增")}
-                </Button>
-              ) : null}
-              {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
-              {(config.toolbarActions ?? []).map((action) => (
-                <Button variant="secondary" key={action.label} onClick={() => onToolbarAction(action)} title={ui(action.title ?? action.label)} type="button">
-                  {ui(action.label)}
-                </Button>
-              ))}
-            </ActionBar>
-          </FilterBar>
-          {config.view === "providers" ? (
+        {config.view === "providers" ? (
+          <div className="resource-table-pane list-card">
+            <FilterBar className="list-card-toolbar">{filters}</FilterBar>
             <ProviderChannelTable
               view={providerView}
               api={api}
@@ -210,32 +210,33 @@ export function CrudView<T>({
               onDelete={(provider) => onDelete(provider as T)}
               onEdit={(provider) => onEdit(provider as T)}
             />
-          ) : (
-            <EntityTable
-              config={tableConfig}
-              data={data}
-              apiBaseURL={api?.baseURL}
-              items={items}
-              footer={tableFooter}
-              empty={keyEmpty ? <APIKeyEmptyState /> : undefined}
-              loading={loading}
-              query={query}
-              currentUser={currentUser}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onAction={onAction}
-              onRowClick={
-                isTeamView
-                  ? (item) => setSelectedTeamID((item as AdminResource).id)
-                  : isProjectView
-                    ? (item) => onProjectOpen?.(item as Project)
-                    : undefined
-              }
-              rowOpenLabel={isProjectView ? "查看与配置" : undefined}
-              selectedRowID={isTeamView ? selectedTeam?.id : undefined}
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <EntityTable
+            config={tableConfig}
+            data={data}
+            apiBaseURL={api?.baseURL}
+            items={items}
+            pagination={{ pagination, totalItems, alwaysVisible: true }}
+            filters={filters}
+            empty={keyEmpty ? <APIKeyEmptyState /> : undefined}
+            loading={loading}
+            query={query}
+            currentUser={currentUser}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onAction={onAction}
+            onRowClick={
+              isTeamView
+                ? (item) => setSelectedTeamID((item as AdminResource).id)
+                : isProjectView
+                  ? (item) => onProjectOpen?.(item as Project)
+                  : undefined
+            }
+            rowOpenLabel={isProjectView ? "查看与配置" : undefined}
+            selectedRowID={isTeamView ? selectedTeam?.id : undefined}
+          />
+        )}
         {isTeamView && selectedTeam ? (
           <TeamMembersPanel data={data} team={selectedTeam} onClose={() => setSelectedTeamID("")} />
         ) : null}
