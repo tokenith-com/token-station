@@ -19,6 +19,32 @@ func (s *Server) providerAudioSupport(provider Provider, endpointDeclarations ..
 	return false
 }
 
+// Video publication requires both a native implementation and an advertised protocol.
+func (s *Server) providerVideoSupport(provider Provider, declarations ...string) bool {
+	descriptor, found := s.adapterRegistry.Describe(provider.Type)
+	_, implemented := resolveTypedAdapter[providerMedia](s.adapterRegistry, provider.Type)
+	return found && implemented && adapterSupports(descriptor, AdapterCapabilityMedia) &&
+		adapterDescriptorRouteProtocolSet(descriptor)["videos/generations"] && audioEndpointDeclared("videos/generations", declarations...)
+}
+
+func (s *Server) validateVideoPublication(model Model, route ModelRoute, provider Provider) error {
+	if !s.providerVideoSupport(provider, model.Metadata["endpoints"]) {
+		return NewHTTPError(400, "model_operation_unsupported", "Provider cannot execute this model operation; retain it in the catalog without publishing a route")
+	}
+	for _, upstream := range s.store.ListProviderModels() {
+		if upstream.ProviderID != provider.ID || upstream.UpstreamModel != route.ProviderModel {
+			continue
+		}
+		modality := canonicalProviderModality(upstream.Modality)
+		if (upstream.Source != "existing-route" && modality != "" && modality != "video") ||
+			!s.providerVideoSupport(provider, model.Metadata["endpoints"], upstream.Metadata["endpoints"]) {
+			return NewHTTPError(400, "model_operation_mismatch", "Upstream and public model operations differ")
+		}
+		break
+	}
+	return nil
+}
+
 // Empty declarations preserve custom and legacy models. Explicit declarations
 // must share the same endpoint rather than each matching a different operation.
 func audioEndpointDeclared(endpoint string, declarations ...string) bool {
