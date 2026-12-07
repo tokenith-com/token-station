@@ -37,7 +37,9 @@ func (s *Server) providerRetrievalSupport(provider Provider, modality string) bo
 		return adapterSupports(descriptor, AdapterCapabilityRerank) && (!usesCompatibleRetrievalProtocol(provider.Type) || validRerankProtocol(providerRerankProtocol(provider)))
 	case "audio":
 		return s.providerAudioSupport(provider, "")
-	case "video", "ocr":
+	case "video":
+		return s.providerVideoSupport(provider)
+	case "ocr":
 		return false
 	default:
 		return true

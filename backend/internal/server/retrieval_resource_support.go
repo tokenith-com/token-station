@@ -40,6 +40,9 @@ func (s *Server) providerInventoryRetrievalSupport(provider Provider, model Prov
 	if !retrievalTextInputSupported(model) {
 		return false
 	}
+	if model.Modality == "video" {
+		return s.providerVideoSupport(provider, model.Metadata["endpoints"])
+	}
 	if model.Modality == "audio" {
 		return s.providerAudioSupport(provider, model.Metadata["endpoints"])
 	}
@@ -59,6 +62,9 @@ func (s *Server) providerInventoryRetrievalSupport(provider Provider, model Prov
 }
 
 func (s *Server) validateRetrievalProviderPrice(model Model, route ModelRoute, provider Provider) error {
+	if model.Modality == "video" {
+		return s.validateVideoPublication(model, route, provider)
+	}
 	if !s.providerRetrievalSupport(provider, model.Modality) || model.Modality == "audio" && !s.providerAudioSupport(provider, model.Metadata["endpoints"]) {
 		return NewHTTPError(400, "model_operation_unsupported", "Provider cannot execute this model operation; retain it in the catalog without publishing a route")
 	}
