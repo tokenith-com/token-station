@@ -466,8 +466,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       const queue = (enabled: boolean, name: string, path: string) => {
         if (enabled) requests.push({ name, request: batch.read(path) });
       };
-
-      queue(plan.overview, "overview", "/api/admin/overview");
+      const metadataOnly = ["team_leader", "user", "consumer"].includes(appRole(currentUser.role)) && ["usage", "audit", "billing"].includes(view);
+      queue(plan.overview, "overview", metadataOnly ? "/api/admin/overview?metadata_only=true" : "/api/admin/overview");
       queue(plan.models, "models", "/api/admin/models");
       queue(plan.providers, "providers", "/api/admin/providers");
       queue(plan.providerResources, "provider-resources", "/api/admin/provider-resources");

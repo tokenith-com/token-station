@@ -143,7 +143,7 @@ export function gatewayJapaneseDocs(stats: GatewayDocBundle): GatewayDocBundle {
               title: "リクエストパラメーター",
               columns: ["フィールド", "型", "必須", "説明"],
               rows: [
-                ["Authorization", "header", "はい", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "はい", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["model", "string", "はい", "標準モデル名"],
                 ["messages", "array", "はい", "system/user/assistant のメッセージ配列"],
                 ["stream", "boolean", "いいえ", "true の場合は SSE ストリーミングレスポンスを返します"],

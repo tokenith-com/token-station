@@ -92,7 +92,7 @@ export function gatewayRussianLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "Обязательные заголовки",
               columns: ["Заголовок", "Обязательный", "Значение"],
               rows: [
-                ["Authorization", "Да", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "Да", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "POST-запросы", "application/json"],
               ],
             },
@@ -121,7 +121,7 @@ export function gatewayRussianLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "Заголовки запроса",
               columns: ["Поле", "Тип", "Обязательное", "Описание"],
               rows: [
-                ["Authorization", "header", "Да", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Да", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "Да", "application/json"],
               ],
             },
@@ -154,7 +154,7 @@ export function gatewayRussianLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               columns: ["Поле", "Тип", "Обязательное", "Описание"],
               rows: [
                 ["model", "path", "Да", `Идентификатор модели из /v1/models, например ${stats.sampleModel}.`],
-                ["Authorization", "header", "Да", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Да", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "Да", "application/json"],
               ],
             },

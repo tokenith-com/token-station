@@ -292,8 +292,8 @@ function ExternalModelsGrid({ data, models, readOnly, onOpenDetails }: {
               ) : null}
             </dl>
 
-            <div className="model-directory-card-price">
-              <span>{tx("对外统一价")}</span>
+            <div className={`model-directory-card-price${model.modality === "rerank" ? " is-rerank" : ""}`}>
+              <span className="model-directory-card-price-label">{tx("对外统一价")}</span>
               <ModelDirectoryPrice model={model} />
             </div>
 

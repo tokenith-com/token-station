@@ -78,7 +78,7 @@ export function gatewayChineseLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "必填请求头",
               columns: ["Header", "必填", "值"],
               rows: [
-                ["Authorization", "是", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "是", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "POST 请求", "application/json"],
               ],
             },
@@ -107,7 +107,7 @@ export function gatewayChineseLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "请求头",
               columns: ["字段", "类型", "必填", "说明"],
               rows: [
-                ["Authorization", "header", "是", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "是", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "是", "application/json"],
               ],
             },
@@ -140,7 +140,7 @@ export function gatewayChineseLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               columns: ["字段", "类型", "必填", "说明"],
               rows: [
                 ["model", "path", "是", `来自 /v1/models 的模型 ID，例如 ${stats.sampleModel}。`],
-                ["Authorization", "header", "是", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "是", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "是", "application/json"],
               ],
             },

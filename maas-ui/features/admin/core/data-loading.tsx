@@ -132,7 +132,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       }
       break;
     case "billing":
-      plan.breakdown = true;
+      plan.breakdown = appRole(user.role) !== "consumer";
       plan.users = appRole(user.role) === "team_leader";
 		if (appRole(user.role) === "admin") {
 			plan.overview = true;

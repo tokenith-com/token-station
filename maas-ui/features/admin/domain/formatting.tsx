@@ -415,6 +415,11 @@ export function compactNumber(value: number) {
   return formatNumber(value || 0);
 }
 
+export function formatModelUSD(value: number) {
+  if (!Number.isFinite(value) || value < 0) return "—";
+  return new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(value);
+}
+
 export function formatMoney(value: number) {
   const amount = Number.isFinite(value) ? value : 0;
   const magnitude = Math.abs(amount);

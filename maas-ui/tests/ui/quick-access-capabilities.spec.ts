@@ -30,7 +30,7 @@ for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? 
     const code = page.locator(".quick-access pre");
     await expect(code).toContainText(`/v1/${operations[type as keyof typeof operations][0]}`);
     await page.getByRole("combobox", { name: "代码语言" }).selectOption("python");
-    await expect(code).toContainText("TOKENHUB_API_KEY");
+    await expect(code).toContainText("TOKENSTATION_API_KEY");
     if (type !== "chat") await expect(page.getByRole("combobox", { name: "使用方式" }).getByRole("option", { name: "AI 工具接入", exact: true })).toHaveCount(0);
     if (type === "audio") {
       await page.getByRole("combobox", { name: "API 类型" }).selectOption({ label: "音频转写" });

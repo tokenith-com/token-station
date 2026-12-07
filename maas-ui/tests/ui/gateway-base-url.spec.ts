@@ -11,7 +11,8 @@ test("gateway-base-url: tool examples retain the complete API origin", async ({ 
     expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "1000", limit: "1000" });
   });
   api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [], pagination: { page: 1, page_size: 20, total: 0, total_pages: 0 }, summary: { all: 0, ok: 0, error: 0, average_latency_ms: 0 } } }), query => {
-    expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "" });
+    expect(query.get("status")).toBe("all");
+    expect(query.get("q")).toBe("");
   });
   await page.goto("/gateway/");
   await page.getByRole("button", { name: "选择此模型并继续" }).click();

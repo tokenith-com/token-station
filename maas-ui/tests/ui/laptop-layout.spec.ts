@@ -29,6 +29,7 @@ async function installLayoutFixtures(page: Page, role: AppRole, signedIn = true)
   responses.set("GET /api/admin/users", { data: [{ ...user, role, team_id: "layout-team" }] });
   responses.set("GET /api/admin/api-keys", { data: [{ id: "layout-key", project_id: project.id, owner_user_id: user.id, name: "Laptop application key", key_prefix: "sk-layout", key_suffix: "1234", allowed_models: [model.name], status: "active" }] });
   responses.set("GET /api/admin/api-keys/layout-key/usage", {
+    range: { from: "2026-11-02T00:00:00Z", to: "2026-11-02T08:00:00Z" },
     key: { id: "layout-key", project_id: project.id, owner_user_id: user.id, name: "Laptop application key", status: "active" },
     summary: { ...summary, error_count: 0, average_latency_ms: 123 },
     quota: {
@@ -98,7 +99,7 @@ for (const size of [{ width: 1366, height: 598 }, { width: 1920, height: 1080 }]
     await expect(page).toHaveURL(/usage_key=layout-key/);
     await page.getByRole("button", { name: "返回 Key 管理", exact: true }).click();
     await expect(page).not.toHaveURL(/usage_key/);
-    await expect(page.getByText("Laptop application key", { exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Laptop application key", exact: true })).toBeVisible();
 
     // Project access is retained even though the team navigation entry is hidden.
     await page.goto("/projects/");

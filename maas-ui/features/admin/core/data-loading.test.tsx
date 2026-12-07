@@ -53,6 +53,12 @@ it.each(["admin", "team_leader", "user", "guest"])("leaves period-specific usage
   expect(plan.timeseries).toBe(false);
 });
 
+it("leaves consumer cost details to the bounded usage report", () => {
+  const plan = loadPlanForView(user("consumer"), "billing");
+  expect(plan.overview).toBe(false);
+  expect(plan.breakdown).toBe(false);
+});
+
 it("does not load the user directory for the request log", () => {
   // The account name is resolved server-side; the directory needs the identity
   // permission that members and consumers do not hold.

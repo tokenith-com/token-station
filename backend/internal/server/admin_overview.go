@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"strconv"
 )
 
 type OverviewModelCounts struct {
@@ -19,6 +20,15 @@ func (s *GormStore) QueryOverviewModelCounts(ctx context.Context, global bool) (
 }
 
 func (s *Server) serveAdminOverview(w http.ResponseWriter, r *http.Request, user AdminUser) {
+	metadataOnly := false
+	if value := r.URL.Query().Get("metadata_only"); value != "" {
+		var err error
+		metadataOnly, err = strconv.ParseBool(value)
+		if err != nil {
+			writeError(w, r, NewHTTPError(http.StatusBadRequest, "invalid_request", "metadata_only must be a boolean"))
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), maximumUsageQueryDuration)
 	defer cancel()
 	scoped := s.usageQueryServer(ctx)
@@ -66,7 +76,11 @@ func (s *Server) serveAdminOverview(w http.ResponseWriter, r *http.Request, user
 			}
 		}
 	}
-	summary, status := s.overviewSummaryForUser(ctx, user)
+	summary := usageSummaryPayload(UsageSummary{})
+	status := OverviewSummaryStatus{State: "metadata_only"}
+	if !metadataOnly {
+		summary, status = s.overviewSummaryForUser(ctx, user)
+	}
 	if summary == nil {
 		summary = map[string]any{}
 	}

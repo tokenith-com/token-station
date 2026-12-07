@@ -89,7 +89,7 @@ test("api-key-access existing key shows protocol setup without rotating", async 
   await row.getByRole("button", { name: "使用", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "使用 API Key" });
   await expect(dialog.getByRole("textbox", { name: "接入地址（Base URL）", exact: true })).toHaveValue("http://tokenhub-ui.invalid/v1");
-  await expect(dialog.getByRole("textbox", { name: "API Key 占位符", exact: true })).toHaveValue("YOUR_TOKENHUB_API_KEY");
+  await expect(dialog.getByRole("textbox", { name: "API Key 占位符", exact: true })).toHaveValue("YOUR_TOKENSTATION_API_KEY");
   await capture(page, testInfo, dialog, "key-existing-setup", "已有 Key：地址与占位符");
   await dialog.getByLabel("接入协议").selectOption("anthropic");
   await expect(dialog.getByRole("textbox", { name: "接入地址（Base URL）", exact: true })).toHaveValue("http://tokenhub-ui.invalid");
@@ -127,7 +127,7 @@ test("api-key-access creation opens setup and closing clears the full key", asyn
   await dialog.getByRole("button", { name: "我已保存，关闭" }).click();
   await page.getByRole("row").filter({ hasText: "UI Created Key" }).getByRole("button", { name: "使用", exact: true }).click();
   await expect(dialog.getByRole("textbox", { name: "完整 Key", exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole("textbox", { name: "API Key 占位符", exact: true })).toHaveValue("YOUR_TOKENHUB_API_KEY");
+  await expect(dialog.getByRole("textbox", { name: "API Key 占位符", exact: true })).toHaveValue("YOUR_TOKENSTATION_API_KEY");
   expect(api.calls.filter(call => call.path === "/api/admin/api-keys/key_ui_created/secret")).toHaveLength(0);
   expect(await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }))).not.toContain(newSecret);
 });

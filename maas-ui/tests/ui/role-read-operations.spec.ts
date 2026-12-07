@@ -69,6 +69,9 @@ for (const operator of allOperators) {
       }
       if (operator.role === "consumer") api.respond("GET", "/api/admin/wallet", { balance_micros: 0, available_micros: 0 });
       await page.goto("/usage/");
+      const range = page.getByRole("combobox", { name: "用量时间范围" });
+      await expect(range).toHaveValue(operator.role === "admin" ? "all" : "today");
+      await range.selectOption("all");
       const visible = usageDimensions.filter(([key]) => key === "models" || key === "api_keys" ||
         (operator.role === "team_leader" ? key === "members" : operator.role === "admin" && key !== "members"));
       const section = (title: string) => page.getByRole("region", { name: title, exact: true });
@@ -169,10 +172,10 @@ test.describe("consumer costs", () => {
     }
     await page.goto("/billing/");
     const costs = page.getByRole("region", { name: "费用明细", exact: true });
-    await expect(costs.getByText("ui-30d-model-with-a-long-enterprise-deployment-name", { exact: true })).toBeVisible();
+    await expect(costs.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toBeVisible();
     await costs.getByRole("combobox", { name: "费用时间范围" }).selectOption("7d");
     await expect(costs.getByText("ui-7d-model-with-a-long-enterprise-deployment-name", { exact: true })).toBeVisible();
-    await expect(costs.getByText("ui-30d-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
+    await expect(costs.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
     await expect(costs.locator(".cost-kpis")).toContainText("8.50");
   });
 });

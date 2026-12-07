@@ -530,6 +530,7 @@ export const jaTranslations: Record<string, string> = {
     "对象 ID": "対象 ID",
     "来源 IP": "送信元 IP",
     "成功": "成功",
+    "偏慢": "やや遅い",
     "失败": "失敗",
     "成功率": "成功率",
     "失败请求": "失敗リクエスト",

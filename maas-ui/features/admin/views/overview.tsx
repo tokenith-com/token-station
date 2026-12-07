@@ -77,10 +77,6 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
   const stats = roleUsageMonitorStats(data);
   const modelCostRows = usageDashboardCostRows(data.breakdown.models ?? [], (row) => modelDisplayName(data, row.id)).slice(0, 5);
   const apiKeyRows = usageDashboardAPIKeyRows(data, user).slice(0, 5);
-  const failures = data.logs
-    .filter((log) => requestLogFailed(log))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))
-    .slice(0, 5);
 
   return (
     <Workspace as="section" className="role-overview">
@@ -112,24 +108,23 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
 
           <SummaryPanel
             heading={tx("请求健康时间线")}
-            description={tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}
+            description={tx("按时间顺序展示最近 100 条请求：深绿成功、浅绿偏慢、红色失败，灰色表示无请求")}
             actions={<strong className={stats.requests === 0 ? "health-rate empty" : stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{formatPercentOrDash(stats.successRate, stats.requests, 1)}</strong>}
           >
             <UsageHealthTimeline logs={data.logs} />
           </SummaryPanel>
 
+        </SummaryGrid>
+
+        <SummaryGrid>
+          <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
+          <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
           <SummaryPanel
             heading={tx("Token 结构")}
             description={tx("输入和输出 Token 占比")}
           >
             <TokenMixPanel input={stats.inputTokens} output={stats.outputTokens} total={stats.totalTokens} />
           </SummaryPanel>
-        </SummaryGrid>
-
-        <SummaryGrid>
-          <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
-          <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
-          <RecentFailurePanel logs={failures} data={data} />
         </SummaryGrid>
       </WorkspacePanel>
     </Workspace>
@@ -149,10 +144,8 @@ export function RoleUsageMonitorDashboard({
   const stats = roleUsageMonitorStats(data);
   const modelCostRows = usageDashboardCostRows(data.breakdown.models ?? [], (row) => modelDisplayName(data, row.id)).slice(0, 5);
   const apiKeyRows = usageDashboardAPIKeyRows(data, user).slice(0, 5);
-  const failures = data.logs
-    .filter((log) => requestLogFailed(log))
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))
-    .slice(0, 5);
+  const showFailures = role === "consumer";
+  const failures = showFailures ? failureLogs(data) : [];
   const generatedAt = new Intl.DateTimeFormat(languageLocale(), {
     month: "2-digit",
     day: "2-digit",
@@ -203,7 +196,7 @@ export function RoleUsageMonitorDashboard({
 
         <SummaryPanel
           heading={tx("请求健康时间线")}
-          description={tx("按时间顺序展示最近 100 条请求：绿色成功、黄色告警、红色失败，灰色表示无请求")}
+          description={tx("按时间顺序展示最近 100 条请求：深绿成功、浅绿偏慢、红色失败，灰色表示无请求")}
           actions={<strong className={stats.requests === 0 ? "health-rate empty" : stats.successRate >= 95 ? "health-rate ok" : "health-rate warn"}>{formatPercentOrDash(stats.successRate, stats.requests, 1)}</strong>}
         >
           <UsageHealthTimeline logs={data.logs} />
@@ -220,7 +213,7 @@ export function RoleUsageMonitorDashboard({
       <SummaryGrid>
         <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
         <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
-        <RecentFailurePanel logs={failures} data={data} />
+        {showFailures ? <RecentFailurePanel logs={failures} data={data} /> : null}
       </SummaryGrid>
     </section>
   );
@@ -294,8 +287,9 @@ export function UsageHealthTimeline({ logs }: { logs: RequestLog[] }) {
     <div className="usage-health-timeline">
       <div className="usage-health-bars">
         {buckets.map((bucket, index) => {
+          const succeeded = usageHealthBucketSuccess(bucket);
           const tip = bucket.total
-            ? `${bucket.label}\n${tx("请求")} ${bucket.total} · ${tx("成功率")} ${((bucket.success / bucket.total) * 100).toFixed(1)}%`
+            ? `${bucket.label}\n${tx("请求")} ${bucket.total} · ${tx("成功率")} ${((succeeded / bucket.total) * 100).toFixed(1)}%\n${tx("成功")} ${succeeded} · ${tx("偏慢")} ${bucket.warning} · ${tx("失败")} ${bucket.failure}`
             : `${bucket.label}\n${tx("无请求")}`;
           return (
             <div className="usage-health-bar" key={`health-bar-${index}`} title={tip}>
@@ -318,7 +312,7 @@ export function UsageHealthTimeline({ logs }: { logs: RequestLog[] }) {
       <div className="usage-health-legend">
         <span><i className="none" />{tx("无请求")}</span>
         <span><i className="success" />{tx("成功")}</span>
-        <span><i className="warning" />{tx("告警")}</span>
+        <span><i className="warning" />{tx("偏慢")}</span>
         <span><i className="failure" />{tx("失败")}</span>
       </div>
     </div>
@@ -383,6 +377,13 @@ export function UsageCostRankPanel({ title, empty, rows }: { title: string; empt
       </div>
     </SummaryPanel>
   );
+}
+
+function failureLogs(data: AppData) {
+  return data.logs
+    .filter((log) => requestLogFailed(log))
+    .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    .slice(0, 5);
 }
 
 export function RecentFailurePanel({ logs, data }: { logs: RequestLog[]; data: AppData }) {
@@ -992,6 +993,13 @@ export function modelDisplayName(data: AppData, modelID: string) {
 
 export function requestLogFailed(log: RequestLog) {
   return log.status_code >= 400 || Boolean(log.error_code);
+}
+
+// Success matches the backend KPI (status < 400). A slow but completed request is
+// a warning in the timeline, not a failure, so it must still count toward the
+// success rate shown in the tooltip.
+export function usageHealthBucketSuccess(bucket: { total: number; failure: number }) {
+  return Math.max(0, bucket.total - bucket.failure);
 }
 
 export function latencyDisplay(value: number) {

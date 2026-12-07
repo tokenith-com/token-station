@@ -9,6 +9,46 @@ import (
 	"time"
 )
 
+func TestAdminRequestLogsTodayUsesDashboardDay(t *testing.T) {
+	store := newTestMemoryStore(t)
+	server := newManagedTestServer(t, store)
+	store.CreateResource("settings", AdminResource{ID: gatewaySettingsID, Status: StatusActive, Fields: map[string]any{dashboardTimezoneField: "Asia/Shanghai"}})
+	before := time.Now().UTC()
+	request, _ := http.NewRequest(http.MethodGet, "/api/admin/audit/requests?range=today", nil)
+	query, err := server.requestLogQueryForUser(AdminUser{Role: "admin"}, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	location, _ := time.LoadLocation("Asia/Shanghai")
+	want := usageReportDayStart(query.Until.In(location), location).UTC()
+	if !query.Since.Equal(want) || query.Until.Before(before) || query.Until.After(time.Now().UTC()) || !query.Global {
+		t.Fatalf("unexpected today request scope: %+v", query)
+	}
+	if err := store.db.Create(&[]RequestLog{
+		{ID: "today-boundary-previous", RequestID: "today-boundary-previous", StatusCode: http.StatusOK, CreatedAt: want.Add(-time.Second)},
+		{ID: "today-boundary-current", RequestID: "today-boundary-current", StatusCode: http.StatusOK, CreatedAt: want},
+		{ID: "today-boundary-future", RequestID: "today-boundary-future", StatusCode: http.StatusOK, CreatedAt: before.Add(24 * time.Hour)},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	response := doJSON(t, server.Handler(), http.MethodGet, "/api/admin/audit/requests?range=today", nil, "")
+	var result RequestLogPage
+	if response.Code != http.StatusOK || json.Unmarshal([]byte(response.Body), &result) != nil || len(result.Data) != 1 || result.Data[0].ID != "today-boundary-current" {
+		t.Fatalf("today endpoint included another day: %d %s", response.Code, response.Body)
+	}
+	for _, suffix := range []string{"range=all", "range=today&since=2026-01-01T00:00:00Z", "range=today&until=2026-01-02T00:00:00Z", "range=today&since="} {
+		request, _ := http.NewRequest(http.MethodGet, "/api/admin/audit/requests?"+suffix, nil)
+		if _, err := server.requestLogQueryForUser(AdminUser{Role: "admin"}, request); err == nil || AsHTTPError(err).Status != http.StatusBadRequest {
+			t.Fatalf("expected bad request for %s, got %v", suffix, err)
+		}
+	}
+	request, _ = http.NewRequest(http.MethodGet, "/api/admin/audit/requests", nil)
+	query, err = server.requestLogQueryForUser(AdminUser{Role: "admin"}, request)
+	if err != nil || !query.Since.IsZero() || !query.Until.IsZero() {
+		t.Fatalf("default request range changed: %+v %v", query, err)
+	}
+}
+
 func TestAdminRequestLogsDefaultsToTwentyItems(t *testing.T) {
 	store := newTestMemoryStore(t)
 	createdAt := time.Date(2026, time.August, 5, 10, 0, 0, 0, time.UTC)

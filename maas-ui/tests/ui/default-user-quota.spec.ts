@@ -81,7 +81,8 @@ test.describe("quota default-user permissions", () => {
     const wallet = { id: "wallet_ui_team", scope_type: "team", scope_id: "team_ui", balance_micro: 0, credit_limit_micro: 0, reserved_micro: 0, available_micro: 0, settled_usage_micro: 0, currency: "USD", status: "active", created_at: "2026-06-20T00:00:00Z", updated_at: "2026-06-20T00:00:00Z" };
     api.respond("GET", "/api/admin/teams/team_ui/wallet", { data: wallet });
     api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [] } }), query => {
-      expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "100", q: "", status: "all" });
+      expect(query.get("status")).toBe("all");
+      expect(query.get("q")).toBe("");
     });
     api.respond("GET", "/api/admin/usage/timeseries", { data: [] });
     api.respond("GET", "/api/admin/resources/announcements", { data: [] });

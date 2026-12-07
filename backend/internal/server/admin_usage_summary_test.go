@@ -295,6 +295,29 @@ func TestUsageSummarySQLiteQueryUsesScopeIndexes(t *testing.T) {
 	}
 }
 
+func TestAdminOverviewMetadataOnlySkipsHistoricalSummary(t *testing.T) {
+	store := newTestMemoryStore(t)
+	project := store.CreateProject(Project{ID: "metadata-project", Name: "Synthetic metadata project", Status: StatusActive})
+	app := newManagedTestServer(t, failingUsageSummaryStore{Store: store}).Handler()
+	response := doJSON(t, app, http.MethodGet, "/api/admin/overview?metadata_only=true", nil, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("metadata-only overview queried usage: %d %s", response.Code, response.Body)
+	}
+	if !strings.Contains(response.Body, project.ID) || !containsJSONField(response.Body, "request_count", float64(0)) {
+		t.Fatalf("metadata-only overview lost metadata or zero summary: %s", response.Body)
+	}
+	for _, query := range []string{"", "?metadata_only=false"} {
+		response := doJSON(t, app, http.MethodGet, "/api/admin/overview"+query, nil, "")
+		if response.Code != http.StatusOK || !strings.Contains(response.Body, `"state":"error"`) {
+			t.Fatalf("ordinary overview skipped summary: %d %s", response.Code, response.Body)
+		}
+	}
+	invalid := doJSON(t, app, http.MethodGet, "/api/admin/overview?metadata_only=invalid", nil, "")
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid metadata flag: %d %s", invalid.Code, invalid.Body)
+	}
+}
+
 func TestUsageSummaryHandlersReportQueryFailure(t *testing.T) {
 	store := newTestMemoryStore(t)
 	app := newManagedTestServer(t, failingUsageSummaryStore{Store: store}).Handler()

@@ -546,7 +546,7 @@ function UsageStep({ api, keyHint, model }: { api: ApiContext; keyHint: string; 
 }
 
 function maskedKey(key?: APIKey) {
-  if (!key) return "YOUR_TOKENHUB_API_KEY";
+  if (!key) return "YOUR_TOKENSTATION_API_KEY";
   return `${key.key_prefix}...${key.key_suffix}`;
 }
 
@@ -592,14 +592,14 @@ function apiExamples(baseURL: string, model: string, style: APIStyle): Record<Co
   const anthropicHostURL = baseURL.replace(/\/v1\/?$/, "");
   return {
     curl: `curl -X POST '${baseURL}/${endpoint}' \\
-  -H "Authorization: Bearer $TOKENHUB_API_KEY" \\
+  -H "Authorization: Bearer $TOKENSTATION_API_KEY" \\
 ${style === "messages" ? "  -H 'anthropic-version: 2023-06-01' \\\n" : ""}  -H 'Content-Type: application/json' \\
   -d '${body}'`,
     python: style === "messages" ? `import os
 from anthropic import Anthropic
 
 client = Anthropic(
-    api_key=os.environ["TOKENHUB_API_KEY"],
+    api_key=os.environ["TOKENSTATION_API_KEY"],
     base_url="${anthropicHostURL}",
 )
 
@@ -608,7 +608,7 @@ print(response)` : `import os
 from openai import OpenAI
 
 client = OpenAI(
-    api_key=os.environ["TOKENHUB_API_KEY"],
+    api_key=os.environ["TOKENSTATION_API_KEY"],
     base_url="${baseURL}",
 )
 
@@ -617,7 +617,7 @@ print(response)`,
     node: style === "messages" ? `import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic({
-  apiKey: process.env.TOKENHUB_API_KEY,
+  apiKey: process.env.TOKENSTATION_API_KEY,
   baseURL: "${anthropicHostURL}",
 });
 
@@ -625,7 +625,7 @@ const response = await ${nodeCall};
 console.log(response);` : `import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.TOKENHUB_API_KEY,
+  apiKey: process.env.TOKENSTATION_API_KEY,
   baseURL: "${baseURL}",
 });
 
@@ -639,14 +639,14 @@ function toolExamples(baseURL: string, model: string, style: ToolStyle): Record<
     const anthropicHostURL = baseURL.replace(/\/v1\/?$/, "");
     return {
       curl: `export ANTHROPIC_BASE_URL="${anthropicHostURL}"
-export ANTHROPIC_AUTH_TOKEN="$TOKENHUB_API_KEY"
+export ANTHROPIC_AUTH_TOKEN="$TOKENSTATION_API_KEY"
 export ANTHROPIC_MODEL="${model}"
 
 claude`,
       node: `{
   "env": {
     "ANTHROPIC_BASE_URL": "${anthropicHostURL}",
-    "ANTHROPIC_AUTH_TOKEN": "${"${TOKENHUB_API_KEY}"}",
+    "ANTHROPIC_AUTH_TOKEN": "${"${TOKENSTATION_API_KEY}"}",
     "ANTHROPIC_MODEL": "${model}"
   }
 }`,
@@ -654,14 +654,14 @@ claude`,
     };
   }
   return {
-    curl: `export OPENAI_API_KEY="$TOKENHUB_API_KEY"
+    curl: `export OPENAI_API_KEY="$TOKENSTATION_API_KEY"
 export OPENAI_BASE_URL="${baseURL}"
 export OPENAI_MODEL="${model}"
 
 # Start an OpenAI-compatible AI tool in this shell.`,
     node: `{
   "env": {
-    "OPENAI_API_KEY": "${"${TOKENHUB_API_KEY}"}",
+    "OPENAI_API_KEY": "${"${TOKENSTATION_API_KEY}"}",
     "OPENAI_BASE_URL": "${baseURL}",
     "OPENAI_MODEL": "${model}"
   }

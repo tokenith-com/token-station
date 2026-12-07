@@ -188,6 +188,8 @@ const ranges = [
 ] as const;
 
 for (const viewport of ["desktop", "mobile"] as const) {
+  test.describe(`global-usage range filtering ${viewport}`, () => {
+  test.use({ sessionUser: { ...user, role: "admin" } });
   test(`global-usage range filtering ${viewport}`, async ({ page, api }, info) => {
     if (viewport === "mobile") await page.setViewportSize({ width: 390, height: 844 });
     installUsageFixtures(api);
@@ -236,27 +238,50 @@ for (const viewport of ["desktop", "mobile"] as const) {
     expect(usageCalls(api).at(-1)?.query.get("range")).toBe("all");
     expect(api.calls.filter(call => /\/usage\/(daily|breakdown|timeseries)$/.test(call.path))).toEqual([]);
   });
+  });
 }
 
-test("global-usage loading and late response preserve the selected range", async ({ page, api }, info) => {
-  let release!: (response: MockResponse) => void;
-  const delayed = new Promise<MockResponse>(resolve => { release = resolve; });
-  installUsageFixtures(api, range => range === "all" ? delayed : { json: usageReport(range) });
-  try {
+test.describe("global-usage member defaults", () => {
+  test.use({ sessionUser: { ...user, role: "user" } });
+
+  test("global-usage loading and late response preserve the selected range", async ({ page, api }, info) => {
+    let release!: (response: MockResponse) => void;
+    const delayed = new Promise<MockResponse>(resolve => { release = resolve; });
+    // A member's default range is today; hold that first report so the loading
+    // state stays visible while another range is selected.
+    installUsageFixtures(api, range => range === "today" ? delayed : { json: usageReport(range) });
+    try {
+      await page.goto("/usage");
+      const usage = page.locator(".global-usage");
+      await expect(usage.getByRole("status")).toContainText("正在加载用量");
+      await expect(usage.getByRole("region", { name: "用量概览", exact: true })).toHaveCount(0);
+      await capture(page, info, usage, "global-usage-loading", "全局用量：请求完成前显示加载状态", "viewport");
+      await usageRange(usage).selectOption("7d");
+      await expect(usage.getByRole("group", { name: "请求数", exact: true })).toContainText("17");
+      release({ json: usageReport("today") });
+      await expect(usageRange(usage)).toHaveValue("7d");
+      await expect(usage.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
+      await expect(usage.getByRole("group", { name: "本人估算金额", exact: true })).toContainText("$8.50");
+    } finally {
+      release({ json: usageReport("today") });
+    }
+  });
+
+  test("global-usage refreshes the selected period every thirty seconds", async ({ page, api }) => {
+    installUsageFixtures(api);
+    await page.clock.install({ time: new Date(fixedTime) });
+    await page.clock.pauseAt(new Date(new Date(fixedTime).getTime() + 1000));
     await page.goto("/usage");
     const usage = page.locator(".global-usage");
-    await expect(usage.getByRole("status")).toContainText("正在加载用量");
-    await expect(usage.getByRole("region", { name: "用量概览", exact: true })).toHaveCount(0);
-    await capture(page, info, usage, "global-usage-loading", "全局用量：请求完成前显示加载状态", "viewport");
+    await expect(usageRange(usage)).toHaveValue("today");
+    await expect(usage.getByRole("region", { name: "用量概览", exact: true })).toBeVisible();
     await usageRange(usage).selectOption("7d");
     await expect(usage.getByRole("group", { name: "请求数", exact: true })).toContainText("17");
-    release({ json: usageReport("all") });
-    await expect(usageRange(usage)).toHaveValue("7d");
-    await expect(usage.getByText("ui-today-model-with-a-long-enterprise-deployment-name", { exact: true })).toHaveCount(0);
-    await expect(usage.getByRole("group", { name: "估算成本", exact: true })).toContainText("$8.50");
-  } finally {
-    release({ json: usageReport("all") });
-  }
+    const count = usageCalls(api).length;
+    await page.clock.fastForward(30000);
+    await expect.poll(() => usageCalls(api).length).toBe(count + 1);
+    expect(usageCalls(api).at(-1)?.query.get("range")).toBe("7d");
+  });
 });
 
 test("global-usage failed range hides stale totals and can retry", async ({ page, api }, info) => {

@@ -24,8 +24,22 @@ export function GlobalUsageView({ api, data, user, renderReport }: {
   user: AdminUser;
   renderReport?: (data: AppData, label: string) => ReactNode;
 }) {
+  // Members open on today's usage (loaded in one request); administrators keep
+  // the historical "all" default. The range key remounts the report owner, so a
+  // role switch starts from that role's default instead of the previous range.
+  const roleDefaultRange: UsageRange = appRole(user.role) === "admin" ? "all" : "today";
+  return <GlobalUsageReport key={roleDefaultRange} api={api} data={data} user={user} renderReport={renderReport} defaultRange={roleDefaultRange} />;
+}
+
+function GlobalUsageReport({ api, data, user, renderReport, defaultRange }: {
+  api: ApiContext;
+  data: AppData;
+  user: AdminUser;
+  renderReport?: (data: AppData, label: string) => ReactNode;
+  defaultRange: UsageRange;
+}) {
   const ui = useCustomerTerminology();
-  const [range, setRange] = useState<UsageRange>("all");
+  const [range, setRange] = useState<UsageRange>(defaultRange);
   const { report, error, refreshing, refresh } = useUsageReport(api, range);
 
   const scopedData = report ? { ...data, summary: report.summary, breakdown: report.breakdown, timeseries: report.timeseries } : undefined;

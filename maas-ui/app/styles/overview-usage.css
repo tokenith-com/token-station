@@ -579,8 +579,8 @@
 
 .usage-health-cell.warning,
 .usage-health-legend .warning {
-  border-color: color-mix(in srgb, var(--warn) 28%, var(--border));
-  background: var(--warn);
+  border-color: color-mix(in srgb, var(--pos-slow) 40%, var(--border));
+  background: var(--pos-slow);
 }
 
 .usage-health-cell.failure,
@@ -639,7 +639,7 @@
 
 .usage-health-bar-fill .warning,
 .usage-health-legend .warning {
-  background: var(--warn);
+  background: var(--pos-slow);
 }
 
 .usage-health-bar-fill .failure,

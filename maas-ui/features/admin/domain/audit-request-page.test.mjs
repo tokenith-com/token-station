@@ -50,5 +50,7 @@ test("audit request time ranges use an inclusive UTC window", () => {
     since: "2026-08-15T01:00:00.000Z",
     until: "2026-08-16T01:00:00.000Z",
   });
+  assert.deepEqual(auditRequestTimeRangeParameters("today", now), { range: "today" });
+  assert.equal(auditRequestPagePath({ page: 1, pageSize: 20, status: "all", query: "", ...auditRequestTimeRangeParameters("today", now) }), "/api/admin/audit/requests?page=1&page_size=20&status=all&q=&range=today");
   assert.deepEqual(auditRequestTimeRangeParameters("all", now), { since: "", until: "" });
 });

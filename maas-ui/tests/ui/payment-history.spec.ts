@@ -48,7 +48,7 @@ function checkout(api: MockAPI) {
 
 function costDetails(api: MockAPI) {
   api.respond("GET", "/api/admin/wallet", { balance_micros: 1000000, available_micros: 1000000 });
-  api.define("GET", "/api/admin/usage/report", () => ({ json: usageReport("30d") }), query => expect(Object.fromEntries(query)).toEqual({ range: "30d" }));
+  api.define("GET", "/api/admin/usage/report", () => ({ json: usageReport("today") }), query => expect(Object.fromEntries(query)).toEqual({ range: "today" }));
 }
 
 for (const count of [0, 3]) {

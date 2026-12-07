@@ -79,7 +79,7 @@ export function gatewayAnthropicCountTokensCurl(stats: GatewayDocStats) {
 export function gatewayClaudeCodeExample(stats: GatewayDocStats) {
   const anthropicBaseURL = stats.baseURL.replace(/\/v1\/?$/, "");
   return `export ANTHROPIC_BASE_URL="${anthropicBaseURL}"
-export ANTHROPIC_AUTH_TOKEN="YOUR_TOKENHUB_API_KEY"
+export ANTHROPIC_AUTH_TOKEN="YOUR_TOKENSTATION_API_KEY"
 export ANTHROPIC_MODEL="${stats.sampleModel}"
 
 claude`;
@@ -111,7 +111,7 @@ export function gatewayOpenAISDKExample(stats: GatewayDocStats) {
   return `import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.TOKENHUB_API_KEY,
+  apiKey: process.env.TOKENSTATION_API_KEY,
   baseURL: "${stats.baseURL}",
 });
 
@@ -129,7 +129,7 @@ export function gatewayPythonSDKExample(stats: GatewayDocStats) {
   return `from openai import OpenAI
 
 client = OpenAI(
-    api_key="YOUR_TOKENHUB_API_KEY",
+    api_key="YOUR_TOKENSTATION_API_KEY",
     base_url="${stats.baseURL}",
 )
 
@@ -207,7 +207,7 @@ export function gatewayEnglishLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "Required headers",
               columns: ["Header", "Required", "Value"],
               rows: [
-                ["Authorization", "Yes", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "Yes", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "POST requests", "application/json"],
               ],
             },
@@ -236,7 +236,7 @@ export function gatewayEnglishLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               title: "Request headers",
               columns: ["Field", "Type", "Required", "Description"],
               rows: [
-                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "Yes", "application/json"],
               ],
             },
@@ -269,7 +269,7 @@ export function gatewayEnglishLLMUsageDocs(stats: GatewayDocStats, role: AppRole
               columns: ["Field", "Type", "Required", "Description"],
               rows: [
                 ["model", "path", "Yes", `Model ID from /v1/models, for example ${stats.sampleModel}.`],
-                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENHUB_API_KEY"],
+                ["Authorization", "header", "Yes", "Bearer YOUR_TOKENSTATION_API_KEY"],
                 ["Content-Type", "header", "Yes", "application/json"],
               ],
             },

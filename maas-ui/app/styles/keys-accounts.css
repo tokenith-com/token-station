@@ -2213,6 +2213,7 @@
 /* Personal api keys */
 
 .personal-api-key-value {
+  position: relative;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(72px, 1fr) auto auto;
@@ -2247,14 +2248,42 @@
   color: var(--status-info-text);
 }
 
+/* While the bubble is visible, hide the masked value it replaces; the reveal
+   and copy buttons stay in place. */
+.personal-api-key-value.has-notice > span:first-child {
+  opacity: 0;
+}
+
+/* Feedback floats inside the cell so copying or an error never reflows the row
+   or gets clipped by the table's horizontal scroll container. */
 .personal-api-key-copy-notice {
-  grid-column: 1 / -1;
-  min-width: 0;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 2;
+  box-sizing: border-box;
+  max-width: calc(100% - 64px);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--shadow-color) 12%, transparent);
   font-style: normal;
-  font-size: calc(12 * var(--content-font-unit, 1px));
-  line-height: 1.5;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  font-size: calc(11 * var(--content-font-unit, 1px));
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%) scale(0.96);
+  transform-origin: left center;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.personal-api-key-copy-notice.is-ok,
+.personal-api-key-copy-notice.is-error {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
 }
 
 .personal-api-key-copy-notice.is-ok {
@@ -2263,7 +2292,11 @@
 
 .personal-api-key-copy-notice.is-error {
   color: var(--status-danger-text);
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
+
 
 /* Role management */
 

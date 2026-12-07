@@ -63,6 +63,7 @@
   --accent-weak-2: color-mix(in srgb, var(--accent) 5%, transparent);
   --accent-ink: #ffffff;
   --pos: #0a7356;
+  --pos-slow: #7cc9ad;
   --pos-weak: color-mix(in srgb, var(--pos) 12%, transparent);
   --warn: #935811;
   --warn-weak: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -169,6 +170,7 @@
   --accent-ink: #090d16;
   --accent-fill: #0284c7;
   --pos: #2fd8a8;
+  --pos-slow: #1d7d66;
   --pos-weak: color-mix(in srgb, var(--pos) 16%, transparent);
   --warn: #e5a84b;
   --warn-weak: color-mix(in srgb, var(--warn) 18%, transparent);
