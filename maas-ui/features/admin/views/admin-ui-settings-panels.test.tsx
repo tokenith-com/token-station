@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { emptyData } from "../domain/catalog";
-import { AdminUISettingsPanels, settingsPanelFieldValue, settingsPanelFields } from "./admin-ui-settings-panels";
+import { AdminUISettingsPanels, adminUISettingsPanels, settingsPanelFieldValue, settingsPanelFields } from "./admin-ui-settings-panels";
 
 describe("AdminUISettingsPanels", () => {
   it("renders settings panel contributions and runs registered actions", async () => {
@@ -20,7 +20,7 @@ describe("AdminUISettingsPanels", () => {
     data.pluginUI = [
       {
         plugin_id: "tokenhub.admin.plugin-ecosystem",
-        id: "runtime",
+        id: "runtime-action",
         slot: "settings.panel",
         title: "Plugin Runtime",
         action: "runtime.inspect",
@@ -36,6 +36,13 @@ describe("AdminUISettingsPanels", () => {
         id: "overview",
         slot: "dashboard.card",
         title: "Plugin Ecosystem",
+      },
+      {
+        plugin_id: "tokenhub.admin.plugin-ecosystem",
+        id: "runtime",
+        slot: "settings.panel",
+        title: "Built-in runtime metrics",
+        schema: { fields: [{ name: "version", type: "text", value: "v1" }] },
       },
     ];
     data.pluginActions = [{
@@ -53,19 +60,20 @@ describe("AdminUISettingsPanels", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<AdminUISettingsPanels api={{ baseURL: "http://localhost:8080", adminToken: "admin-token" }} data={data} />);
+    render(<AdminUISettingsPanels api={{ baseURL: "http://localhost:8080", adminToken: "admin-token" }} data={data} panels={adminUISettingsPanels(data.pluginUI)} />);
 
     expect(screen.getByText("插件运行时")).toBeInTheDocument();
     expect(screen.getByText("管理界面结构版本")).toBeInTheDocument();
     expect(screen.getByText("已注册插件")).toBeInTheDocument();
     expect(screen.queryByText("插件生态")).not.toBeInTheDocument();
+    expect(screen.queryByText("Built-in runtime metrics")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /执行插件面板/ }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/backend/api/admin/plugins/tokenhub.admin.plugin-ecosystem/actions/runtime.inspect");
-    expect(JSON.parse(String(init.body))).toEqual({ source: "settings.panel", contribution_id: "runtime" });
+    expect(JSON.parse(String(init.body))).toEqual({ source: "settings.panel", contribution_id: "runtime-action" });
     await waitFor(() => expect(screen.getByText(/\[redacted\]/)).toBeInTheDocument());
     expect(screen.queryByText("secret-key")).not.toBeInTheDocument();
   });

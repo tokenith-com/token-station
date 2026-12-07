@@ -1,12 +1,8 @@
 import { useCustomerTerminology } from "../../i18n/customer-copy";
-import { ChevronDown, Download } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { type AdminResource, type APIKey, type AppData, type FieldConfig, type Project, type ResourceAction, type ResourceConfig } from "../core/types";
-import { projectKeyDownloadFilename, projectKeyDownloadTemplates } from "../core/project-key-download-templates";
 import { apiKeyCanManage } from "../domain/api-key-management-authz";
 import { apiKeyOwnerSelectOptions, apiKeyOwnerUserID, costCenterLabel, costCenterSelectOptions, ownerUserLabel, projectMemberCanIssueLabel, projectMemberProjectSelectOptions, projectMemberRoleLabel, projectMemberRoleOptions, projectName, projectOwnerLabel, projectSelectOptions, projectTeamLabel, stringifyForm, stringifyValue, teamLabel, teamSelectOptions, truthyValue, userSelectOptions } from "../domain/entities";
-import { countWithUnit, formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
+import { countWithUnit, formatTranslationTemplate, tx } from "../i18n/runtime";
 import { openAPIKeyAccess } from "../shared/api-key-access";
 import { APIKeyValue } from "../../shared/api-key-value";
 import { adminDelete, adminFetch, adminMutate, keyPatchPayload, projectQuotaSummary, readAdminError, updateAPIKeyStatus } from "./payloads";
@@ -273,164 +269,12 @@ export function apiKeyConfig(): ResourceConfig<APIKey> {
   };
 }
 
-export function ModelAccessList({ label, models, selected, onChange }: {
-  label: string;
-  models: string[];
-  selected: string[];
-  onChange: (models: string[]) => void;
-}) {
-  const ui = useCustomerTerminology();
-  const [query, setQuery] = useState("");
-  const options = Array.from(new Set(models));
-  const visible = options.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()));
-  return (
-    <div className="field project-model-access-list">
-      <strong>{ui(label)}</strong>
-      <input className="project-model-access-search" aria-label={tx("按模型名称搜索")} placeholder={tx("按模型名称搜索")} value={query} onChange={(event) => setQuery(event.target.value)} type="search" />
-      <div className="project-model-access-toolbar">
-        <span role="status">{formatTranslationTemplate(tx("已选 {count} 个模型"), { count: new Intl.NumberFormat(languageLocale()).format(selected.length) })}</span>
-        <div>
-          <button className="text-button" type="button" disabled={visible.length === 0} onClick={() => onChange(Array.from(new Set([...selected, ...visible])))}>{tx("全选当前搜索结果")}</button>
-          <button className="text-button" type="button" disabled={selected.length === 0} onClick={() => onChange([])}>{tx("清空")}</button>
-        </div>
-      </div>
-      <div className="project-model-access-options">
-        {visible.length === 0 ? <div className="empty">{tx(options.length === 0 ? "暂无可选模型" : "没有匹配的模型")}</div> : visible.map((name) => {
-          const checked = selected.includes(name);
-          return (
-            <label className={checked ? "project-model-access-option selected" : "project-model-access-option"} key={name}>
-              <input type="checkbox" checked={checked} onChange={() => onChange(checked ? selected.filter((item) => item !== name) : [...selected, name])} />
-              <span><strong>{name}</strong></span>
-            </label>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+export { APIKeyDownloadMenu, APIKeyStatusSwitch, ModelAccessList } from "../../resources/project-key-config";
 
 function modelAccessSummary(mode: string | undefined, allowed: string[] | undefined) {
   const normalized = mode || ((allowed ?? []).length > 0 ? "restricted" : "inherit");
   if (normalized === "inherit") return tx("继承上级范围");
   return (allowed ?? []).join(", ") || tx("禁止全部模型");
-}
-
-export function APIKeyStatusSwitch({
-  item,
-  onToggle,
-}: {
-  item: APIKey;
-  onToggle: (status: "active" | "disabled") => void;
-}) {
-  if (item.status !== "active" && item.status !== "disabled") {
-    return <StatusPill status={item.status} />;
-  }
-  const enabled = item.status === "active";
-  const nextStatus = enabled ? "disabled" : "active";
-  return (
-    <button
-      aria-checked={enabled}
-      className={enabled ? "status-switch active" : "status-switch"}
-      onClick={(event) => {
-        event.stopPropagation();
-        onToggle(nextStatus);
-      }}
-      role="switch"
-      title={enabled ? tx("点击停用 API Key") : tx("点击启用 API Key")}
-      type="button"
-    >
-      <span className="status-switch-track">
-        <span className="status-switch-thumb" />
-      </span>
-      <strong>{enabled ? tx("启用") : tx("停用")}</strong>
-    </button>
-  );
-}
-
-export function APIKeyDownloadMenu({ item, data, baseURL }: { item: APIKey; data: AppData; baseURL: string }) {
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const optionsRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeMenu = () => setOpen(false);
-    const close = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!menuRef.current?.contains(target) && !optionsRef.current?.contains(target)) closeMenu();
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
-    };
-  }, [open]);
-
-  function toggleMenu() {
-    if (!open && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      const menuHeight = 112;
-      const openBelow = window.innerHeight - rect.bottom >= menuHeight + 12;
-      setPosition({
-        left: Math.max(8, rect.right - 248),
-        top: openBelow ? rect.bottom + 6 : Math.max(8, rect.top - menuHeight - 6),
-      });
-    }
-    setOpen((current) => !current);
-  }
-
-  function downloadTemplate(template: (typeof projectKeyDownloadTemplates)[number]) {
-    downloadTextTemplate(template.render(item, data, baseURL), projectKeyDownloadFilename(item.name, template), "text/plain;charset=utf-8");
-    setOpen(false);
-  }
-
-  return (
-    <div className="api-key-download-menu" ref={menuRef}>
-      <button
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="text-button api-key-download-trigger"
-        onClick={toggleMenu}
-        ref={triggerRef}
-        title={tx("下载 Key 配置模板")}
-        type="button"
-      >
-        <Download size={13} />
-        <span>{tx("下载")}</span>
-        <ChevronDown size={12} />
-      </button>
-      {open ? createPortal(
-        <div className="api-key-download-options" ref={optionsRef} role="menu" style={position}>
-          {projectKeyDownloadTemplates.map((template) => (
-            <button key={template.id} onClick={() => downloadTemplate(template)} role="menuitem" type="button">
-              <strong>{tx(template.menuLabel)}</strong>
-              <span>{tx(template.menuSubtitle)}</span>
-            </button>
-          ))}
-        </div>,
-        document.body,
-      ) : null}
-    </div>
-  );
-}
-
-function downloadTextTemplate(content: string, filename: string, type: string) {
-  const url = window.URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.URL.revokeObjectURL(url);
 }
 
 export function apiKeyStatusAction(status: "active" | "disabled"): ResourceAction<APIKey> {

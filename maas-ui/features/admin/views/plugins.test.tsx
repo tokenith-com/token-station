@@ -46,15 +46,11 @@ describe("PluginsView", () => {
     render(<PluginsView api={api} data={data} />);
 
     expect(screen.queryByText("扩展类型")).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "全部插件" })).toHaveTextContent("4");
-    expect(screen.getByRole("tab", { name: "Provider 集成" })).toHaveTextContent("1");
-    expect(screen.getByRole("tab", { name: "请求链路" })).toHaveTextContent("1");
-    expect(screen.getByRole("tab", { name: "UI 模板" })).toHaveTextContent("1");
-    expect(screen.getByRole("tab", { name: "自动化" })).toHaveTextContent("1");
+    expect(screen.getByLabelText("插件类型")).toHaveValue("all");
     expect(screen.queryByText("Provider 插件清单")).not.toBeInTheDocument();
     expect(screen.queryByText("链路注入插件清单")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Provider 集成" }));
+    fireEvent.change(screen.getByLabelText("插件类型"), { target: { value: "provider" } });
     expect(screen.getByText("Kimi Provider")).toBeInTheDocument();
     expect(screen.queryByText("Privacy Filter")).not.toBeInTheDocument();
   });
@@ -74,15 +70,43 @@ describe("PluginsView", () => {
 
     render(<PluginsView api={api} data={data} />);
 
-    const row = screen.getByText("Kimi Provider").closest(".plugin-installed-row");
+    const row = screen.getByText("Kimi Provider").closest("tr");
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("Provider 集成")).toBeInTheDocument();
     expect(within(row as HTMLElement).getByText("内置")).toBeInTheDocument();
     expect(within(row as HTMLElement).getByText("1.2.3")).toBeInTheDocument();
-    expect(within(row as HTMLElement).getByText("Connect TokenStation to Kimi.")).toBeInTheDocument();
+    expect(within(row as HTMLElement).getByText("接入 Kimi 上游模型服务。")).toBeInTheDocument();
     expect(row).not.toHaveTextContent("tokenhub.provider.kimi");
     expect(row).not.toHaveTextContent("Apache-2.0");
     expect(row).not.toHaveTextContent("0123456789abcdef");
+  });
+
+  it("keeps system plugins protected and groups unconfigured adapters separately", () => {
+    const data = emptyData();
+    data.plugins = [
+      plugin("tokenhub.admin.core-provider", "Core Provider Settings", "ui_template", ["admin_ui"], ["presentation"]),
+      plugin("tokenhub.admin.plugin-ecosystem", "Plugin Ecosystem Dashboard", "ui_template", ["admin_ui"], ["presentation"]),
+      plugin("fixture.adapter", "Unconfigured Provider", "provider_integration", ["provider"], [], {
+        status: "enabled", configured: false, setup_required: true,
+      }),
+    ];
+    render(<PluginsView api={api} data={data} onSelectPlugin={vi.fn()} />);
+    expect(screen.queryByText("Unconfigured Provider")).not.toBeInTheDocument();
+    const core = screen.getByText("Core Provider Settings").closest("tr")!;
+    const ecosystem = screen.getByText("Plugin Ecosystem Dashboard").closest("tr")!;
+    expect(within(core).getByText("系统内置")).toBeVisible();
+    expect(within(core).getByText("系统核心组件不可禁用")).toBeVisible();
+    expect(within(core).getByText("提供 Provider 高级配置与资源级系统提示词转换。")).toBeVisible();
+    expect(within(ecosystem).getByText("提供插件生态概览、插件运行指标与路由扩展信息。")).toBeVisible();
+    expect(within(core).queryByRole("button", { name: "禁用" })).not.toBeInTheDocument();
+    expect(within(core.querySelector("[data-row-actions]") as HTMLElement).getByRole("button", { name: "详情" })).toBeVisible();
+    expect(within(core.querySelector("td") as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "adapters" } });
+    const adapter = screen.getByText("Unconfigured Provider").closest("tr")!;
+    expect(within(adapter).getByText("未配置")).toBeVisible();
+    expect(within(adapter).queryByText("已启用")).not.toBeInTheDocument();
+    expect(screen.queryByText("Core Provider Settings")).not.toBeInTheDocument();
   });
 
   it("shows settings only for plugins that declare settings", () => {
@@ -109,13 +133,13 @@ describe("PluginsView", () => {
 
     render(<PluginsView api={api} data={data} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "已禁用" }));
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "disabled" } });
     expect(screen.getByText("Disabled Example")).toBeInTheDocument();
     expect(screen.queryByText("Enabled Example")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "全部插件" }));
+    fireEvent.change(screen.getByLabelText("插件状态筛选"), { target: { value: "all" } });
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索插件" }), { target: { value: "missing" } });
-    expect(screen.getByText("暂无插件").closest(".plugin-installed-empty")).toBeInTheDocument();
+    expect(screen.getByText("没有匹配的插件").closest(".ui-empty-state")).toBeInTheDocument();
   });
 
   it("paginates the unified list and resets when a category changes", () => {
@@ -134,7 +158,7 @@ describe("PluginsView", () => {
     expect(screen.queryByText("Provider 21")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTitle("下一页"));
     expect(screen.getByText("Provider 21")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Provider 集成" }));
+    fireEvent.change(screen.getByLabelText("插件类型"), { target: { value: "provider" } });
     expect(screen.getByText("Provider 01")).toBeInTheDocument();
   });
 
@@ -147,8 +171,8 @@ describe("PluginsView", () => {
     const onReload = vi.fn().mockResolvedValue(undefined);
     render(<PluginsView onReload={onReload} api={api} data={emptyData()} />);
     fireEvent.click(screen.getByRole("button", { name: "安装本地插件" }));
-    fireEvent.change(screen.getByLabelText("下载 URL"), { target: { value: "https://plugins.example/plugin.zip" } });
-    fireEvent.change(screen.getByLabelText("SHA-256 校验"), { target: { value: "a".repeat(64) } });
+    fireEvent.change(screen.getByLabelText(/^下载 URL\*?$/), { target: { value: "https://plugins.example/plugin.zip" } });
+    fireEvent.change(screen.getByLabelText(/^SHA-256 校验\*?$/), { target: { value: "a".repeat(64) } });
     fireEvent.click(screen.getByRole("button", { name: "安装插件" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -206,7 +230,7 @@ describe("PluginsView", () => {
 
     const onReload = vi.fn().mockResolvedValue(undefined);
     render(<PluginsView onReload={onReload} api={api} data={data} />);
-    fireEvent.click(screen.getByRole("button", { name: "卸载" }));
+    fireEvent.click(screen.getByRole("button", { name: "删除" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -231,7 +255,7 @@ describe("PluginsView", () => {
 
     render(<PluginsView api={api} activeTab="install" data={data} />);
 
-    expect(screen.getByRole("tab", { name: "浏览插件" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "插件管理模块" })).toHaveValue("install");
     expect(screen.getByText("Requesty")).toBeInTheDocument();
     expect(screen.getByText("未安装")).toBeInTheDocument();
   });

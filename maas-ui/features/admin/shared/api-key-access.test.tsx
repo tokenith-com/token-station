@@ -78,6 +78,8 @@ describe("API key setup", () => {
     render(<Host />);
     expect(screen.getByLabelText("完整 Key")).toHaveValue(secret);
     expect(screen.getByRole("button", { name: "3s 后可关闭" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByLabelText("完整 Key")).toHaveValue(secret);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "复制 Key" })));
     expect(copy).toHaveBeenCalledWith(secret);
     for (let i = 0; i < 3; i++) act(() => vi.advanceTimersByTime(1000));
@@ -87,8 +89,6 @@ describe("API key setup", () => {
     expect(screen.getByLabelText("API Key 占位符")).toHaveValue(apiKeyPlaceholder);
     expect(screen.queryByDisplayValue(secret)).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -130,6 +130,6 @@ describe("API key setup", () => {
 
   it.each(["disabled", "revoked", "expired"])("warns when a saved key is %s", status => {
     render(<APIKeyAccessModal baseURL="https://gateway.example.test" apiKey={{ ...savedKey, status: status === "expired" ? "active" : status, expires_at: status === "expired" ? "2000-01-01T00:00:00Z" : undefined }} onClose={() => undefined} />);
-    expect(screen.getByRole("status")).toHaveTextContent("不能用于发起请求");
+    expect(screen.getByRole("alert")).toHaveTextContent("不能用于发起请求");
   });
 });

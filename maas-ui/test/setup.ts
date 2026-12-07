@@ -8,6 +8,20 @@ Object.defineProperty(HTMLElement.prototype, "scrollTo", {
   value: vi.fn(),
 });
 
+// JSDOM has the dialog element but does not implement its modal lifecycle.
+if (!HTMLDialogElement.prototype.showModal) {
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value(this: HTMLDialogElement) { this.setAttribute("open", ""); },
+  });
+}
+if (!HTMLDialogElement.prototype.close) {
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true,
+    value(this: HTMLDialogElement) { this.removeAttribute("open"); },
+  });
+}
+
 beforeEach(() => {
   setActiveLanguage("zh-CN");
 });

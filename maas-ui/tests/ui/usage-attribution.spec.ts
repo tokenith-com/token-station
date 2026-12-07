@@ -1,5 +1,5 @@
 import type { Summary, UsageBreakdown, UsageBreakdownRow } from "../../features/admin/core/types";
-import { test, expect, capture, section } from "./harness";
+import { test, expect, capture } from "./harness";
 import { fixedTime, project } from "./fixtures/shell";
 import { installUsageFixtures } from "./fixtures/global-usage";
 
@@ -20,7 +20,7 @@ for (const catalogAvailable of [true, false]) {
     } }));
 
     await page.goto("/usage");
-    const attribution = section(page, "客户项目归因");
+    const attribution = page.getByRole("region", { name: "客户项目归因", exact: true });
     const expectedName = catalogAvailable ? project.name : project.id;
     const cost = "$0.25";
     await expect(attribution.getByRole("row", { name: `${expectedName} 2 150 20 ${cost}`, exact: true })).toBeVisible();

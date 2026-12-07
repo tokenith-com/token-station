@@ -1,8 +1,8 @@
-import { Power, PowerOff, RotateCcw, Trash2 } from "lucide-react";
+import { RowActionButton } from "@/components/ui";
+import { Power, PowerOff, RotateCcw } from "lucide-react";
 import { type PluginDescriptor } from "../core/types";
-import { pluginManagerDisplayState, type PluginManagerDisplayState } from "../domain/plugin-manager";
-import { formatTranslationTemplate, tx } from "../i18n/runtime";
-import { StatusPill } from "../shared/ui";
+import { type PluginManagerDisplayState } from "../domain/plugin-manager";
+import { tx } from "../i18n/runtime";
 
 export type PluginStateDraft = {
   status?: string;
@@ -46,12 +46,11 @@ export function pluginWithLifecycleDraft(plugin: PluginDescriptor, draft: Plugin
   };
 }
 
-export function PluginLifecycleControl({
+export function PluginLifecycleActions({
   plugin,
   lifecycle,
   draft,
   rollbackDraft,
-  allowBuiltInUpdates = false,
   onRollback,
   onUpdate,
 }: {
@@ -59,33 +58,25 @@ export function PluginLifecycleControl({
   lifecycle: PluginManagerDisplayState;
   draft: PluginStateDraft;
   rollbackDraft: PluginRollbackDraft;
-  allowBuiltInUpdates?: boolean;
   onRollback: (plugin: PluginDescriptor) => void;
   onUpdate: (plugin: PluginDescriptor, status: string) => void;
 }) {
-  const effectiveLifecycle = draft.status ? pluginManagerDisplayState({ plugin: pluginWithLifecycleDraft(plugin, draft) }) : lifecycle;
-  const nextStatus = effectiveLifecycle.nextStatus;
-  const canUpdate = Boolean(nextStatus) && (allowBuiltInUpdates || plugin.source !== "built_in");
+  const nextStatus = lifecycle.nextStatus;
   return (
-    <div className="stacked-cell" data-plugin-manager-control="lifecycle">
-      <StatusPill status={effectiveLifecycle.pillStatus} label={tx(effectiveLifecycle.labelKey)} />
-      {effectiveLifecycle.rollbackTarget ? <span>{formatTranslationTemplate(tx("回滚目标：{target}"), { target: tx(effectiveLifecycle.rollbackTargetLabelKey) })}</span> : null}
-      {effectiveLifecycle.rollbackAvailable && effectiveLifecycle.rollbackVersion ? <span>{formatTranslationTemplate(tx("回滚版本：{version}"), { version: effectiveLifecycle.rollbackVersion })}</span> : null}
-      {canUpdate ? (
-        <button
-          className="secondary-button compact-button"
+    <>
+      {nextStatus ? (
+        <RowActionButton
           disabled={Boolean(draft.busy)}
-          onClick={() => onUpdate(plugin, nextStatus!)}
+          onClick={() => onUpdate(plugin, nextStatus)}
           title={tx(nextStatus === "enabled" ? "启用插件" : "禁用插件")}
           type="button"
         >
           {nextStatus === "enabled" ? <Power size={14} /> : <PowerOff size={14} />}
           <span>{tx(draft.busy ? "更新中" : nextStatus === "enabled" ? "启用" : "禁用")}</span>
-        </button>
+        </RowActionButton>
       ) : null}
-      {effectiveLifecycle.actions.rollback.available ? (
-        <button
-          className="secondary-button compact-button"
+      {lifecycle.actions.rollback.available ? (
+        <RowActionButton
           disabled={rollbackDraft.busy}
           onClick={() => onRollback(plugin)}
           title={tx("回滚插件")}
@@ -93,48 +84,29 @@ export function PluginLifecycleControl({
         >
           <RotateCcw size={14} />
           <span>{tx(rollbackDraft.busy ? "回滚中" : "回滚")}</span>
-        </button>
+        </RowActionButton>
       ) : null}
-      {draft.restartRequired || effectiveLifecycle.restartRequired ? <span>{tx("需重启 TokenStation 服务")}</span> : null}
-      {draft.error ? <span className="provider-quota-error">{draft.error}</span> : null}
-      {rollbackDraft.error ? <span className="provider-quota-error">{rollbackDraft.error}</span> : null}
-      {rollbackDraft.result ? <span>{rollbackDraft.result}</span> : null}
-    </div>
+    </>
   );
 }
 
 export function PluginDeleteControl({
   plugin,
-  lifecycle,
   draft,
   onDelete,
 }: {
   plugin: PluginDescriptor;
-  lifecycle: PluginManagerDisplayState;
   draft: PluginDeleteDraft;
   onDelete: (plugin: PluginDescriptor) => void;
 }) {
-  if (!lifecycle.actions.uninstall.available) {
-    return (
-      <div className="stacked-cell" data-plugin-manager-control="delete">
-        <span className="muted">-</span>
-      </div>
-    );
-  }
   return (
-    <div className="stacked-cell" data-plugin-manager-control="delete">
-      <button
-        className="danger-button compact-button"
+    <RowActionButton destructive
         disabled={draft.busy}
         onClick={() => onDelete(plugin)}
         title={tx("卸载插件")}
         type="button"
       >
-        <Trash2 size={13} />
-        <span>{tx(draft.busy ? "卸载中" : "卸载")}</span>
-      </button>
-      {draft.error ? <span className="provider-quota-error">{draft.error}</span> : null}
-      {draft.result ? <span>{draft.result}</span> : null}
-    </div>
+        <span>{tx(draft.busy ? "卸载中" : "删除")}</span>
+    </RowActionButton>
   );
 }

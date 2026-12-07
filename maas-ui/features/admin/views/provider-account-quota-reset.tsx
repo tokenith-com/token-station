@@ -1,6 +1,8 @@
+import { Alert, FormSection, Button, ModalFrame } from "@/components/ui";
 import { RotateCcw } from "lucide-react";
 import { useModalError } from "../shared/modal-error";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ApiContext, PluginActionDescriptor, ProviderResource } from "../core/types";
 import { formatResetExpiryCountdown, languageLocale, tx } from "../i18n/runtime";
 import { adminFetch, isAuthExpiredError, readAdminError } from "../resources/payloads";
@@ -218,8 +220,7 @@ export function ProviderAccountQuotaReset({
         <QuotaMetric label="最近可用次数过期时间" value={expiresAbsolute} />
       </div>
       {availableCredits.length > 0 ? (
-        <fieldset className="provider-reset-credit-picker" disabled={detailsBusy || quotaBusy || resetBusy || Boolean(confirmation)}>
-          <legend>{tx("选择要使用的重置次数")}</legend>
+        <FormSection className="provider-reset-credit-picker" disabled={detailsBusy || quotaBusy || resetBusy || Boolean(confirmation)} heading={tx("选择要使用的重置次数")}>
           <div className="provider-reset-credit-options">
             {availableCredits.map((credit, index) => (
               <label className={`provider-reset-credit-option${selectedCreditID === credit.id ? " selected" : ""}`} key={credit.id}>
@@ -237,58 +238,60 @@ export function ProviderAccountQuotaReset({
               </label>
             ))}
           </div>
-        </fieldset>
+        </FormSection>
       ) : null}
       <div className="provider-quota-card-actions">
-        <button className="secondary-button" disabled={!canReset} onClick={requestReset} type="button">
+        <Button variant="secondary" disabled={!canReset} onClick={requestReset} type="button">
           <RotateCcw size={14} />
           {tx("重置套餐")}
-        </button>
+        </Button>
       </div>
-      {detailsError ? <p className="provider-quota-error" role="alert">{detailsError}</p> : null}
-      {detailsNeedRefresh ? <p className="provider-quota-error" role="alert">{tx("可用重置次数明细暂不可用、已过期或不一致，请点击“刷新用量与重置次数”重新查询。")}</p> : null}
-      {!confirmation && resetError ? <p className="provider-quota-error" role="alert">{resetError}</p> : null}
-      {resetNotice ? <p className="provider-credential-note" role="status">{resetNotice}</p> : null}
-      {confirmation ? (
+      {detailsError ? <Alert compact>{detailsError}</Alert> : null}
+      {detailsNeedRefresh ? <Alert compact>{tx("可用重置次数明细暂不可用、已过期或不一致，请点击“刷新用量与重置次数”重新查询。")}</Alert> : null}
+      {!confirmation && resetError ? <Alert compact>{resetError}</Alert> : null}
+      {resetNotice ? <Alert variant="success">{resetNotice}</Alert> : null}
+      {confirmation ? createPortal(
         <div className="modal-backdrop provider-account-confirmation-backdrop" role="presentation">
           {resetBusy ? (
-            <div aria-labelledby="provider-quota-reset-progress-title" aria-modal="true" className="confirm-modal provider-account-reset-progress-modal" role="dialog">
-              <RotateCcw aria-hidden="true" className="provider-account-reset-spinner" size={64} />
-              <div>
-                <p className="eyebrow">{tx("账号额度安全操作")}</p>
-                <h2 id="provider-quota-reset-progress-title">{tx("正在重置账号套餐")}</h2>
-                <p>{tx("正在提交重置并刷新用量与重置次数，请勿关闭页面或重复操作。")}</p>
+            <ModalFrame onDismiss={undefined} aria-labelledby="provider-quota-reset-progress-title" className="confirm-modal provider-account-reset-progress-modal">
+              <div className="modal-scroll-body">
+                <RotateCcw aria-hidden="true" className="provider-account-reset-spinner" size={64} />
+                <div>
+                  <h2 id="provider-quota-reset-progress-title">{tx("正在重置账号套餐")}</h2>
+                  <p>{tx("正在提交重置并刷新用量与重置次数，请勿关闭页面或重复操作。")}</p>
+                </div>
               </div>
-            </div>
+            </ModalFrame>
           ) : (
-            <div aria-labelledby="provider-quota-reset-confirmation-title" aria-modal="true" className="confirm-modal provider-account-confirmation-modal" role="dialog">
-              <div>
-                <p className="eyebrow">{tx("账号额度安全操作")}</p>
+            <ModalFrame onDismiss={closeConfirmation} aria-labelledby="provider-quota-reset-confirmation-title" className="confirm-modal provider-account-confirmation-modal">
+              <header className="modal-header">
                 <h2 id="provider-quota-reset-confirmation-title">{tx("确认重置用量窗口")}</h2>
+              </header>
+              <div className="modal-scroll-body">
+                <div className="provider-account-confirmation-target">
+                  <span>{resource.name} · {resource.id}</span>
+                  <strong>{providerResourceAccountLabel(resource)}</strong>
+                </div>
+                <div className="provider-quota-grid">
+                  <QuotaMetric label="当前剩余重置次数" value={String(confirmation.availableCount)} />
+                  <QuotaMetric label="选中次数过期" value={formatResetCreditExpiry(confirmation.expiresAt, now)} />
+                  <QuotaMetric label="选中次数过期时间" value={formatResetCreditDate(confirmation.expiresAt)} />
+                </div>
+                <p>{tx("确认后将消耗 1 次重置次数，并立即重置当前用量窗口；不会更改账号套餐类型。")}</p>
+                <Alert variant="warning" compact>{tx("已使用的重置次数无法恢复。")}</Alert>
+                {confirmation.attempted ? <Alert variant="warning" compact>{tx("该操作已经提交。为避免重复消耗，请保留本弹窗并使用同一次操作重试，直到获得确定结果。")}</Alert> : null}
+                {!confirmation.attempted && confirmationExpired ? <Alert variant="warning" compact>{tx("选中的重置次数已经过期，请取消并刷新额度。")}</Alert> : null}
+                {resetError ? <Alert compact>{resetError}</Alert> : null}
               </div>
-              <div className="provider-account-confirmation-target">
-                <span>{resource.name} · {resource.id}</span>
-                <strong>{providerResourceAccountLabel(resource)}</strong>
-              </div>
-              <div className="provider-quota-grid">
-                <QuotaMetric label="当前剩余重置次数" value={String(confirmation.availableCount)} />
-                <QuotaMetric label="选中次数过期" value={formatResetCreditExpiry(confirmation.expiresAt, now)} />
-                <QuotaMetric label="选中次数过期时间" value={formatResetCreditDate(confirmation.expiresAt)} />
-              </div>
-              <p>{tx("确认后将消耗 1 次重置次数，并立即重置当前用量窗口；不会更改账号套餐类型。")}</p>
-              <p className="provider-quota-error">{tx("已使用的重置次数无法恢复。")}</p>
-              {confirmation.attempted ? <p className="provider-quota-error">{tx("该操作已经提交。为避免重复消耗，请保留本弹窗并使用同一次操作重试，直到获得确定结果。")}</p> : null}
-              {!confirmation.attempted && confirmationExpired ? <p className="provider-quota-error">{tx("选中的重置次数已经过期，请取消并刷新额度。")}</p> : null}
-              {resetError ? <p className="provider-quota-error" role="alert">{resetError}</p> : null}
               <div className="modal-actions">
-                <button className="secondary-button" disabled={confirmation.attempted} onClick={closeConfirmation} type="button">{tx("取消")}</button>
-                <button className="danger-confirm" disabled={!confirmationCanSubmit} onClick={() => void confirmReset()} type="button">
+                <Button variant="secondary" disabled={confirmation.attempted} onClick={closeConfirmation} type="button">{tx("取消")}</Button>
+                <Button variant="danger" disabled={!confirmationCanSubmit} onClick={() => void confirmReset()} type="button">
                   {tx("确认重置")}
-                </button>
+                </Button>
               </div>
-            </div>
+            </ModalFrame>
           )}
-        </div>
+        </div>, document.body,
       ) : null}
     </div>
   );

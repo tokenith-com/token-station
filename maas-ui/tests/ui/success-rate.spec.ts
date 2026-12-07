@@ -30,7 +30,7 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/overview/");
     await expect(page.locator(".app-shell")).toHaveAttribute("data-theme", theme);
-    const panel = page.locator(".usage-monitor-panel.health");
+    const panel = page.locator('[data-ui="summary-panel"]').filter({ has: page.getByRole("heading", { name: "请求健康时间线", exact: true }) });
     await expect(panel.getByText("偏慢", { exact: true })).toBeVisible();
     // The slow slice must be green, not amber.
     const slowColor = await panel.locator(".usage-health-legend .warning").evaluate(element => getComputedStyle(element).backgroundColor);

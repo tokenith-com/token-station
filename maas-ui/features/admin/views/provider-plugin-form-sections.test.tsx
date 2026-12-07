@@ -68,7 +68,7 @@ describe("ProviderPluginFormSections", () => {
 
     expect(screen.getByText("Plugin Account")).toBeInTheDocument();
     expect(screen.queryByText("Other Account")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Tenant ID")).toHaveValue("tenant-existing");
+    expect(screen.getByLabelText(/^Tenant ID\*?$/)).toHaveValue("tenant-existing");
     expect(screen.getByText("开启").closest("button")).toHaveAttribute("aria-checked", "true");
 
     await waitFor(() => {
@@ -76,8 +76,8 @@ describe("ProviderPluginFormSections", () => {
       expect(updateSpy).toHaveBeenCalledWith(enabledKey, "true");
     });
 
-    await user.clear(screen.getByLabelText("Tenant ID"));
-    await user.type(screen.getByLabelText("Tenant ID"), "tenant-updated");
+    await user.clear(screen.getByLabelText(/^Tenant ID\*?$/));
+    await user.type(screen.getByLabelText(/^Tenant ID\*?$/), "tenant-updated");
     expect(updateSpy).toHaveBeenLastCalledWith(tenantKey, "tenant-updated");
   });
 

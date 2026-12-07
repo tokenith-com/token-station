@@ -1,5 +1,5 @@
 import { localizeBuiltinContribution } from "../i18n/builtin-admin-ui";
-import { PlugZap } from "lucide-react";
+import { MetricCard, MetricGrid, SummaryGrid, SummaryPanel } from "@/components/ui";
 import { type AdminUIContribution, type AppData } from "../core/types";
 import { dashboardCardRegistry } from "../domain/admin-ui-dashboard";
 import { formatAdminUIValue } from "../domain/admin-ui-registry";
@@ -23,33 +23,26 @@ export function AdminUIDashboardCards({ data }: { data: AppData }) {
   if (cards.length === 0) return null;
 
   return (
-    <section className="overview-plugin-cards" data-dashboard-composition={cards[0]?.composition?.id} data-dashboard-layout={cards[0]?.composition?.layout}>
+    <SummaryGrid layout="cards" data-dashboard-composition={cards[0]?.composition?.id} data-dashboard-layout={cards[0]?.composition?.layout}>
       {cards.map(({ contribution, fields, key, slot }) => (
-        <article
-          className="overview-panel admin-ui-dashboard-card"
+        <SummaryPanel
+          as="article"
+          wide={slot?.size === "wide"}
+          alignStart={slot?.region === "side"}
+          heading={contribution.title || contribution.id}
+          description={contribution.plugin_id}
           data-dashboard-region={slot?.region}
           data-dashboard-size={slot?.size}
           key={key}
         >
-          <div className="admin-ui-dashboard-card-head">
-            <span><PlugZap size={16} /></span>
-            <div>
-              <h2>{contribution.title || contribution.id}</h2>
-              <p>{contribution.plugin_id}</p>
-            </div>
-          </div>
-          <div className="admin-ui-dashboard-metrics">
-            {fields.map((field) => (
-              <div className="admin-ui-dashboard-metric" key={field.name}>
-                <span>{field.label}</span>
-                <strong>{dashboardMetricValue(data, field)}</strong>
-                {field.help ? <small>{field.help}</small> : null}
-              </div>
+          <MetricGrid compact>
+            {fields.map(field => (
+              <MetricCard key={field.name} label={field.label} value={dashboardMetricValue(data, field)} detail={field.help} />
             ))}
-          </div>
-        </article>
+          </MetricGrid>
+        </SummaryPanel>
       ))}
-    </section>
+    </SummaryGrid>
   );
 }
 

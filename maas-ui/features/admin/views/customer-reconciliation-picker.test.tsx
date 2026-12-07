@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CustomerReconciliationPicker } from "./customer-reconciliation-picker";
+import { CustomerPicker } from "./customer-reconciliation-picker";
 
 const customers = [
   { id: "alpha", name: "Alpha Customer", project_id: "a", project_name: "Alpha Project" },
@@ -9,7 +9,7 @@ const customers = [
 describe("reconciliation customer picker", () => {
   it("filters inline and selects a matching customer without a second search field", () => {
     const onChange = vi.fn();
-    render(<CustomerReconciliationPicker customers={customers} value="alpha" disabled={false} onChange={onChange} />);
+    render(<CustomerPicker customers={customers} value="alpha" disabled={false} onChange={onChange} />);
     const input = screen.getByRole("combobox", { name: "客户" });
     expect(input).toHaveValue("Alpha Customer");
     fireEvent.focus(input);
@@ -21,7 +21,7 @@ describe("reconciliation customer picker", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
   it("shows empty results and restores the selection on Escape or blur", () => {
-    render(<CustomerReconciliationPicker customers={customers} value="alpha" disabled={false} onChange={vi.fn()} />);
+    render(<CustomerPicker customers={customers} value="alpha" disabled={false} onChange={vi.fn()} />);
     const input = screen.getByRole("combobox");
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "absent" } });
@@ -35,7 +35,7 @@ describe("reconciliation customer picker", () => {
   });
   it("supports keyboard selection and prevents form submission", () => {
     const onChange = vi.fn(); const onSubmit = vi.fn(event => event.preventDefault());
-    render(<form onSubmit={onSubmit}><CustomerReconciliationPicker customers={customers} value="alpha" disabled={false} onChange={onChange} /></form>);
+    render(<form onSubmit={onSubmit}><CustomerPicker customers={customers} value="alpha" disabled={false} onChange={onChange} /></form>);
     const input = screen.getByRole("combobox");
     fireEvent.focus(input);
     fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -44,7 +44,7 @@ describe("reconciliation customer picker", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
   it("keeps the selected customer visible when disabled", () => {
-    render(<CustomerReconciliationPicker customers={customers} value="alpha" disabled onChange={vi.fn()} />);
+    render(<CustomerPicker customers={customers} value="alpha" disabled onChange={vi.fn()} />);
     expect(screen.getByRole("combobox")).toBeDisabled();
     expect(screen.getByRole("combobox")).toHaveValue("Alpha Customer");
   });

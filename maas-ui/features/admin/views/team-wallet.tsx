@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,10 +36,7 @@ export function TeamWalletSummary({ api, teamID }: { api: ApiContext; teamID: st
   const paidCallsEnabled = state?.wallet?.paid_calls_enabled;
   return <section className="team-wallet-summary" aria-label={ui("团队钱包")}>
     <div className="team-wallet-heading"><span className="team-wallet-icon"><Wallet size={20} aria-hidden="true" /></span><strong>{ui("团队钱包")}</strong></div>
-    {teamID === "" ? <span>{ui("未关联团队，无法读取钱包")}</span> : state?.error ? <div role="alert">
-      <span>{ui("团队钱包加载失败")} · {state.error}</span>
-      <button className="secondary-button" type="button" onClick={() => { setState(undefined); setRevision(value => value + 1); }}>{tx("重试")}</button>
-    </div> : !state ? <span role="status">{ui("正在加载团队钱包…")}</span> : <>
+    {teamID === "" ? <span>{ui("未关联团队，无法读取钱包")}</span> : state?.error ? <Alert actions={<Button variant="secondary" type="button" onClick={() => { setState(undefined); setRevision(value => value + 1); }}>{tx("重试")}</Button>}>{ui("团队钱包加载失败")} · {state.error}</Alert> : !state ? <span role="status">{ui("正在加载团队钱包…")}</span> : <>
       {state.wallet ? <span className="team-wallet-balance">{ui("团队余额（USD）")} <strong>{walletMoney(state.wallet.wallet.balance_micros, languageLocale())}</strong></span> : null}
       <span className={`team-wallet-status ${paidCallsEnabled ? "is-enabled" : "is-unavailable"}`}><i aria-hidden="true" />{paidCallsEnabled ? tx("付费调用可用") : state.wallet?.wallet.balance_micros === 0 ? tx("余额不足，请充值后继续") : tx("结算配置未完成，请联系管理员")}</span>
     </>}

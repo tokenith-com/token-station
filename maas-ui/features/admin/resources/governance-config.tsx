@@ -38,6 +38,8 @@ export function adminUserConfig(): ResourceConfig<AdminUser> {
         type: "multi-select",
         optionsFromData: (data, _currentUser, values) => teamSelectOptions(data).filter((option) => option.value !== values?.team_id),
         multiSelectOnEdit: true,
+        multiSelectCollapsible: true,
+        emptySelectionText: "无",
         help: "用户可通过任一团队关联获得项目权限；多条权限按最高项目角色合并。",
       },
       { key: "status", label: "状态", type: "select", options: ["active", "disabled"], required: true },
@@ -345,15 +347,14 @@ export function reportExportActions(): ToolbarAction[] {
   }));
 }
 
-export async function downloadReport(ctx: ApiContext, dataset: string) {
-  const period = reportPeriodPrompt(dataset);
+export async function downloadReport(ctx: ApiContext, dataset: string, period = reportPeriodPrompt(dataset)) {
   if (period === null) return null;
   const resp = await adminFetch(ctx, reportExportPath(dataset, period));
   if (!resp.ok) throw new Error(`export ${dataset} ${resp.status}`);
   const blob = await resp.blob();
   const fileName = reportFilename(dataset, period);
   downloadBlob(blob, fileName);
-  return { fileName, period };
+  return { fileName, period, blob };
 }
 
 export function reportPeriodPrompt(dataset: string) {

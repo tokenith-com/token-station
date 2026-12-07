@@ -103,25 +103,22 @@ describe("Usage aligned with the master report page", () => {
     vi.stubGlobal("fetch", fetch);
     render(<UsageView api={api} data={data} user={{ ...member, role }} />);
 
-    // Administrators open on "all"; every other role opens on "today". Walk the
-    // advertised order from whichever default the role starts on.
-    const firstIndex = role === "admin" ? 0 : 1;
-    for (let index = firstIndex; index < ranges.length; index += 1) {
-      const label = ["全部", "今日", "7 天", "30 天"][index];
-      if (index) fireEvent.click(screen.getByRole("button", { name: label }));
-      expect(await screen.findByRole("cell", { name: `model-${ranges[index]}` })).toBeInTheDocument();
+    const selector = screen.getByRole("combobox", { name: "用量时间范围" });
+    for (const [index, range] of ranges.entries()) {
+      fireEvent.change(selector, { target: { value: range } });
+      expect(await screen.findByRole("cell", { name: `model-${range}` })).toBeInTheDocument();
       const tokens = (index + 1) * 100;
-      expect(within(screen.getByRole("group", { name: "Token 消耗" })).getByText(String(tokens))).toBeInTheDocument();
+      expect(within(screen.getByRole("group", { name: "总 Token" })).getByText(String(tokens))).toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "推理 Token" })).getByText(String(tokens / 10))).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Token 用量趋势" })).toBeInTheDocument();
       const trend = screen.getByRole("button", { name: new RegExp(`输入 ${tokens}，输出 0，请求 1`) });
       expect(trend).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+      expect(selector).toHaveValue(range);
       expect(screen.queryByText("111")).not.toBeInTheDocument();
       expect(screen.queryByText("222")).not.toBeInTheDocument();
     }
     expect(screen.queryByRole("heading", { name: "当天用量" })).not.toBeInTheDocument();
-    expect(fetch.mock.calls.map(([url]) => url).filter(url => url.includes("/usage/report?"))).toEqual(ranges.slice(firstIndex).map(range => `/api/backend/api/admin/usage/report?range=${range}`));
+    expect(fetch.mock.calls.map(([url]) => url).filter(url => url.includes("/usage/report?"))).toEqual((role === "admin" ? ranges : ["today", ...ranges]).map(range => `/api/backend/api/admin/usage/report?range=${range}`));
   });
 
   it.each(["admin", "team_leader", "user", "guest"])("preserves attribution permissions for %s even when the response includes restricted rows", async role => {
@@ -157,10 +154,10 @@ describe("Usage aligned with the master report page", () => {
     render(<UsageView api={api} data={emptyData()} user={member} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Synthetic report unavailable");
-    expect(screen.queryByRole("group", { name: "Token 消耗" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "总 Token" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(await screen.findByRole("heading", { name: "Token 用量趋势" })).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: "Token 消耗" })).getByText("321")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "总 Token" })).getByText("321")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(todayAttempts).toBe(2);

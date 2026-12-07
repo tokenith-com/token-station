@@ -17,7 +17,7 @@ test("customer terminology preserves exact-key project and team names", async ({
   await page.getByRole("button", { name: "查看与配置", exact: true }).click();
   await page.getByRole("button", { name: "编辑客户项目", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "项目", exact: true });
-  await expect(dialog.getByRole("textbox", { name: "客户项目名称", exact: true })).toHaveValue("项目");
+  await expect(dialog.getByRole("textbox", { name: "项目名称", exact: true })).toHaveValue("项目");
   await expect(dialog.getByRole("option", { name: "团队", exact: true })).toBeAttached();
   await expect(dialog.getByRole("option", { name: "客户团队", exact: true })).toHaveCount(0);
   await capture(page, info, dialog, "customer-terminology-exact-names", "超管静态标签加客户，真实名称保持不变", "viewport");

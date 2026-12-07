@@ -1,27 +1,28 @@
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { RequiredMark, DataTableFrame, EmptyState, EmptyTableRow, ActionBar, Button, RefreshButton, FilterBar, Input, InputShell, Pagination, ModalFooter, ModalFrame } from "@/components/ui";
+import { Search, X } from "lucide-react";
+import { type FormEvent, useMemo, useState } from "react";
 import { type AdminResource, type AppData, type ModalState, type ResourceConfig } from "../core/types";
 import { roleDisplayName, stringifyValue } from "../domain/entities";
 import { tx } from "../i18n/runtime";
 import { roleConfig } from "../resources/settings-config";
 
-const rolePageSizes = [10, 20, 50];
+import { usePagination } from "../shared/pagination";
 
 export function RoleManagementView({
   data,
   loading,
+  onReload,
   onEdit,
   onDelete,
 }: {
   data: AppData;
   loading: boolean;
+  onReload?: () => void;
   onEdit: (config: ResourceConfig<AdminResource>, item: AdminResource) => void;
   onDelete: (config: ResourceConfig<AdminResource>, item: AdminResource) => void;
 }) {
   const config = useMemo(() => roleConfig(), []);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const roles = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return config.list(data).filter((item) => {
@@ -30,32 +31,37 @@ export function RoleManagementView({
         .some((value) => String(value ?? "").toLowerCase().includes(normalizedQuery));
     });
   }, [config, data, query]);
-  const pageCount = Math.max(1, Math.ceil(roles.length / pageSize));
-  const safePage = Math.min(page, pageCount);
-  const visibleRoles = roles.slice((safePage - 1) * pageSize, safePage * pageSize);
-
-  useEffect(() => {
-    setPage(1);
-  }, [query, pageSize]);
-
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+  const pagination = usePagination(roles.length, query, 10);
+  const visibleRoles = roles.slice(pagination.startIndex, pagination.endIndex);
 
   return (
-    <section className="role-management-view">
-      <label className="role-management-search">
-        <Search aria-hidden="true" size={15} />
-        <input
-          aria-label={tx("搜索角色")}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={tx("搜索")}
-          type="search"
-          value={query}
-        />
-      </label>
+    <section className="role-management-view list-card">
+      <FilterBar className="role-management-toolbar list-card-toolbar">
+        <InputShell as="label" adorned className="role-management-search">
+          <Search aria-hidden="true" size={15} />
+          <Input
+            aria-label={tx("搜索角色")}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={tx("搜索")}
+            type="search"
+            value={query}
+          />
+        </InputShell>
+        {onReload && <RefreshButton onClick={onReload} refreshing={loading} />}
+      </FilterBar>
 
-      <div className="role-management-table-wrap">
+      <DataTableFrame label={tx("角色配置")} footer={
+        <Pagination
+          alwaysVisible
+          navigation="nearby-pages"
+          pageSizeLabel={tx("每页数量")}
+          pageSizeTemplate={tx("{count}/页")}
+          pageSizes={[10, 20, 50]}
+          pagination={pagination}
+          summaryTemplate={tx("共 {total} 条数据")}
+          totalItems={roles.length}
+        />
+      }>
         <table className="role-management-table">
           <thead>
             <tr>
@@ -73,62 +79,20 @@ export function RoleManagementView({
                   <td>{item.description || "-"}</td>
                   <td>
                     {!isBuiltInAdmin ? (
-                      <div className="role-management-actions">
-                        <button disabled={loading} onClick={() => onEdit(config, item)} type="button">{tx("编辑")}</button>
-                        <button className="is-danger" disabled={loading} onClick={() => onDelete(config, item)} type="button">{tx("删除")}</button>
-                      </div>
+                      <ActionBar className="role-management-actions" size="sm">
+                        <Button variant="secondary" size="sm" disabled={loading} onClick={() => onEdit(config, item)} type="button">{tx("编辑")}</Button>
+                        <Button variant="ghost" size="sm" className="text-button danger" disabled={loading} onClick={() => onDelete(config, item)} type="button">{tx("删除")}</Button>
+                      </ActionBar>
                     ) : null}
                   </td>
                 </tr>
               );
             }) : (
-              <tr>
-                <td className="role-management-empty" colSpan={3}>{loading ? tx("加载中") : tx("暂无符合条件的角色")}</td>
-              </tr>
+              <EmptyTableRow columns={3}><EmptyState compact title={loading ? tx("加载中") : tx("暂无符合条件的角色")} /></EmptyTableRow>
             )}
           </tbody>
         </table>
-      </div>
-
-      <footer className="role-management-pagination">
-        <span>{tx(`共 ${roles.length} 条数据`)}</span>
-        <div>
-          <button
-            aria-label={tx("上一页")}
-            disabled={safePage <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            type="button"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          {visiblePageNumbers(safePage, pageCount).map((pageNumber) => (
-            <button
-              aria-current={pageNumber === safePage ? "page" : undefined}
-              className={pageNumber === safePage ? "is-active" : ""}
-              key={pageNumber}
-              onClick={() => setPage(pageNumber)}
-              type="button"
-            >
-              {pageNumber}
-            </button>
-          ))}
-          <button
-            aria-label={tx("下一页")}
-            disabled={safePage >= pageCount}
-            onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
-            type="button"
-          >
-            <ChevronRight size={16} />
-          </button>
-          <select
-            aria-label={tx("每页数量")}
-            onChange={(event) => setPageSize(Number(event.target.value))}
-            value={pageSize}
-          >
-            {rolePageSizes.map((option) => <option key={option} value={option}>{option}/页</option>)}
-          </select>
-        </div>
-      </footer>
+      </DataTableFrame>
     </section>
   );
 }
@@ -148,19 +112,6 @@ export function RoleManagementEditModal({
   const originalValues = useMemo(() => item && state.config.toForm ? state.config.toForm(item) : {}, [item, state.config]);
   const name = item ? roleDisplayName(item) : "";
   const [description, setDescription] = useState(() => item?.description ?? "");
-  const descriptionRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !loading) onClose();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [loading, onClose]);
-
-  useEffect(() => {
-    if (descriptionRef.current) resizeDescription(descriptionRef.current);
-  }, [description]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,54 +132,31 @@ export function RoleManagementEditModal({
       }}
       role="presentation"
     >
-      <form aria-labelledby="role-management-dialog-title" aria-modal="true" className="role-management-dialog" onSubmit={submit} role="dialog">
-        <header className="role-management-dialog-header">
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} aria-labelledby="role-management-dialog-title" className="role-management-dialog modal-frame" onSubmit={submit}>
+        <header className="role-management-dialog-header modal-fixed">
           <h2 id="role-management-dialog-title">{tx("编辑")}</h2>
-          <button aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></button>
+          <Button variant="ghost" size="sm" aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button"><X size={17} /></Button>
         </header>
-        <div className="role-management-dialog-body">
-          <h3><i aria-hidden="true" />{tx("基本信息")}</h3>
-          <label className="role-management-field">
-            <span><b aria-hidden="true">*</b>{tx("角色名称")}：</span>
-            <input
-              disabled
-              placeholder={tx("请输入")}
-              value={name}
-            />
-          </label>
-          <label className="role-management-field">
-            <span>{tx("备注")}：</span>
-            <textarea
-              autoFocus
-              onChange={(event) => {
-                setDescription(event.target.value);
-                resizeDescription(event.currentTarget);
-              }}
-              placeholder={tx("请输入")}
-              ref={descriptionRef}
-              rows={2}
-              value={description}
-            />
-          </label>
+        <div className="role-management-dialog-body modal-scroll-body">
+          <section className="role-management-form-section">
+            <h3><i aria-hidden="true" />{tx("基本信息")}</h3>
+            <div className="role-management-fields">
+              <label className="field">
+                <span>{tx("角色名称")}<RequiredMark /></span>
+                <Input size="md" disabled placeholder={tx("请输入")} value={name} />
+              </label>
+              <label className="field">
+                <span>{tx("备注")}：</span>
+                <Input size="md" autoFocus onChange={event => setDescription(event.target.value)} placeholder={tx("请输入")} value={description} />
+              </label>
+            </div>
+          </section>
         </div>
-        <footer className="role-management-dialog-actions">
-          <button className="role-management-cancel" disabled={loading} onClick={onClose} type="button">{tx("取消")}</button>
-          <button className="role-management-confirm" disabled={loading} type="submit">{loading ? tx("保存中") : tx("确定")}</button>
-        </footer>
-      </form>
+        <ModalFooter className="role-management-dialog-actions modal-fixed">
+          <Button variant="secondary" disabled={loading} onClick={onClose} type="button">{tx("取消")}</Button>
+          <Button variant="primary" disabled={loading} type="submit">{loading ? tx("保存中") : tx("确定")}</Button>
+        </ModalFooter>
+      </ModalFrame>
     </div>
   );
-}
-
-function resizeDescription(textarea: HTMLTextAreaElement) {
-  textarea.style.height = "auto";
-  const nextHeight = Math.min(textarea.scrollHeight, 500);
-  textarea.style.height = `${nextHeight}px`;
-  textarea.style.overflowY = textarea.scrollHeight > 500 ? "auto" : "hidden";
-}
-
-function visiblePageNumbers(page: number, pageCount: number) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.min(Math.max(page - 2, 1), pageCount - 4);
-  return Array.from({ length: 5 }, (_, index) => start + index);
 }

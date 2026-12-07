@@ -136,6 +136,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       plan.users = appRole(user.role) === "team_leader";
 		if (appRole(user.role) === "admin") {
 			plan.overview = true;
+			plan.models = true;
 			plan.providerModels = true;
 			plan.billingConnectors = true;
 			plan.billingRecords = true;
@@ -146,11 +147,13 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "audit":
       plan.overview = true;
+      plan.models = can("models") || appRole(user.role) === "security";
       plan.keys = can("api-keys");
       plan.auditEvents = canViewAdminAudit(user);
       break;
     case "providers":
       plan.providers = true;
+      plan.models = true;
       plan.plugins = true;
       plan.pluginUI = true;
       plan.pluginActions = true;
@@ -204,6 +207,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "routing-policies":
       plan.overview = true;
+      plan.models = true;
       plan.keys = true;
       plan.routes = true;
       plan.providerResources = true;
@@ -211,6 +215,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "projects":
       plan.overview = true;
+      plan.models = can("models");
       plan.logs = true;
       plan.users = can("users") || appRole(user.role) === "team_leader";
       plan.approvals = can("approvals");
@@ -227,6 +232,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "api-keys":
       plan.overview = true;
+      plan.models = ["admin", "team_leader"].includes(appRole(user.role));
       plan.keys = true;
       plan.users = can("users") || appRole(user.role) === "team_leader";
       if (!["user", "consumer"].includes(appRole(user.role))) {
@@ -248,12 +254,6 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       break;
     case "settings":
       plan.providers = true;
-      plan.plugins = true;
-      plan.pluginMarketplace = true;
-      plan.pluginChain = true;
-      plan.pluginUI = true;
-      plan.pluginActions = true;
-      plan.pluginBackgroundJobs = true;
       addResourceDependency(plan, "settings");
       addResourceDependency(plan, "role-configs");
       addResourceDependency(plan, "identity-providers");
@@ -303,12 +303,6 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
     case "sqlite-backups":
       plan.sqliteBackups = true;
       break;
-  }
-
-  // Team leaders receive their available models from the authorized overview API.
-  if (plan.models && appRole(user.role) === "team_leader") {
-    plan.models = false;
-    plan.overview = true;
   }
 
   return plan;

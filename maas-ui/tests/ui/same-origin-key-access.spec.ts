@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { browserTest as test, expect } from "./harness";
+import { fulfillStaticExport } from "./static-export";
 import { maasSessionStorageKey } from "../../features/admin/core/types";
 
 test("same-origin-key-access: newly issued key includes complete protocol URLs", async ({ page }) => {
@@ -9,7 +10,9 @@ test("same-origin-key-access: newly issued key includes complete protocol URLs",
   await page.addInitScript(({ storageKey, user }) => sessionStorage.setItem(storageKey, JSON.stringify({ baseURL: "/", token: "synthetic-session", user, expiresAt: "2099-01-01T00:00:00Z" })), { storageKey: maasSessionStorageKey, user });
   await page.route("**/*", async route => {
     const req = route.request(); const path = new URL(req.url()).pathname;
-    if (!path.startsWith("/api/")) return route.continue();
+    if (!path.startsWith("/api/")) {
+      return process.env.TOKENHUB_UI_STATIC === "1" ? fulfillStaticExport(route, path) : route.continue();
+    }
     if (path === "/api/admin/wallet") return route.fulfill({ json: { balance_micros: 0, available_micros: 0, prepaid_usage: false } });
     if (path === "/api/admin/api-keys") {
       if (req.method() === "POST") { created = true; return route.fulfill({ status: 201, json: { ...key, api_key: "sk_synthetic_only_1234" } }); }
@@ -21,7 +24,7 @@ test("same-origin-key-access: newly issued key includes complete protocol URLs",
   });
   await page.goto("/api-keys/");
   await page.getByRole("button", { name: "新建 API Key", exact: true }).click();
-  await page.getByRole("textbox", { name: /名称：/ }).fill(key.name);
+  await page.getByRole("textbox", { name: "名称", exact: true }).fill(key.name);
   await page.getByRole("button", { name: "确定", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "使用 API Key" });
   const origin = new URL(page.url()).origin;

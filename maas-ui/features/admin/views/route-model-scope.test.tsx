@@ -33,11 +33,11 @@ describe("route model display scopes", () => {
       onDelete: vi.fn(), onReorder: vi.fn(), onSavePolicy: vi.fn(),
     };
     const { container, rerender } = render(<RouteStrategyView {...props} initialQuery="draft-model" />);
-    expect(container.querySelectorAll(".route-summary-table tbody tr")).toHaveLength(1);
+    expect(container.querySelectorAll('[data-ui="data-list"] tbody tr')).toHaveLength(1);
     expect(screen.getByRole("row", { name: /draft-model/ })).toBeInTheDocument();
     rerender(<RouteStrategyView {...props} initialQuery="configured-model" />);
     expect(screen.getByPlaceholderText("搜索模型或 Provider")).toHaveValue("configured-model");
-    expect(container.querySelectorAll(".route-summary-table tbody tr")).toHaveLength(1);
+    expect(container.querySelectorAll('[data-ui="data-list"] tbody tr')).toHaveLength(1);
     expect(screen.getByRole("row", { name: /configured-model/ })).toBeInTheDocument();
   });
 
@@ -58,40 +58,49 @@ describe("route model display scopes", () => {
     expect(filterRouteModels(data, "all", "configured", "searchable provider")).toHaveLength(2);
   });
 
-  it("switches summary scopes while preserving categories, counts and selection", () => {
+  it("shows filtered totals in pagination while preserving categories and selection", () => {
     const create = vi.fn();
     const { container } = render(<RouteStrategyView config={resourceConfigFor("routes") as ResourceConfig<ModelRoute>} data={routeData()} loading={false} onCreate={create} onOpenModels={vi.fn()} onOpenProviders={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={vi.fn()} onSavePolicy={vi.fn()} />);
-    const allTab = screen.getByRole("tab", { name: /全部模型/ });
-    const configuredTab = screen.getByRole("tab", { name: /已配置/ });
+    const scope = screen.getByRole("combobox", { name: "路由显示范围" });
     const category = screen.getByRole("combobox", { name: "模型分类" });
     const categories = category.innerHTML;
-    const rows = () => container.querySelectorAll(".route-summary-table tbody tr");
-    expect(configuredTab).toHaveAttribute("aria-selected", "true");
+    const rows = () => container.querySelectorAll('[data-ui="data-list"] tbody tr');
+    expect(scope).toHaveValue("configured");
     expect(rows()).toHaveLength(2);
-    expect(allTab).toHaveTextContent("3");
+    expect(screen.getByText("第 1-2 条，共 2 条")).toBeVisible();
+    expect(screen.getByRole("option", { name: /全部模型/ })).toHaveTextContent("3");
 
-    fireEvent.click(allTab);
-    expect(allTab).toHaveAttribute("aria-selected", "true");
+    fireEvent.change(scope, { target: { value: "all" } });
+    expect(scope).toHaveValue("all");
     expect(rows()).toHaveLength(3);
-    expect(container.querySelector(".model-catalog-summary strong")).toHaveTextContent("3");
+    expect(screen.getByText("第 1-3 条，共 3 条")).toBeVisible();
     expect(category.innerHTML).toBe(categories);
     const draft = screen.getByRole("row", { name: /draft-model/ });
+    expect(within(draft).getByText("未配置", { selector: '[data-ui="status-badge"]' })).toBeVisible();
+    expect(screen.queryByText(/0\/0 条启用线路/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /disabled-route-model/ })).getByText("0/1 条启用线路")).toBeVisible();
     fireEvent.click(within(draft).getByRole("button", { name: "配置路由：draft-model" }));
     const dialog = screen.getByRole("dialog", { name: "配置模型路由" });
     fireEvent.click(within(dialog).getByRole("button", { name: "添加线路" }));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: "draft-model" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "关闭" }));
 
-    fireEvent.change(screen.getByPlaceholderText("搜索模型或 Provider"), { target: { value: "draft" } });
+    const search = screen.getByPlaceholderText("搜索模型或 Provider");
+    fireEvent.change(search, { target: { value: "draft" } });
     expect(rows()).toHaveLength(1);
-    fireEvent.change(screen.getByPlaceholderText("搜索模型或 Provider"), { target: { value: "" } });
-    fireEvent.click(configuredTab);
+    expect(screen.getByText("第 1-1 条，共 1 条")).toBeVisible();
+    fireEvent.change(search, { target: { value: "no-matching-model" } });
+    expect(screen.getByText("没有匹配的模型路由")).toBeVisible();
+    expect(screen.getByText("第 0-0 条，共 0 条")).toBeVisible();
+    expect(screen.queryByText(/条启用线路/)).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(scope, { target: { value: "configured" } });
     expect(rows()).toHaveLength(2);
     expect(category.innerHTML).toBe(categories);
-    fireEvent.click(allTab);
+    fireEvent.change(scope, { target: { value: "all" } });
     fireEvent.change(category, { target: { value: "custom" } });
     expect(rows()).toHaveLength(3);
-    fireEvent.click(configuredTab);
+    fireEvent.change(scope, { target: { value: "configured" } });
     expect(category).toHaveValue("custom");
     expect(category.innerHTML).toBe(categories);
     expect(rows()).toHaveLength(2);

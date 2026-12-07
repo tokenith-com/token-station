@@ -1,5 +1,6 @@
 export const auditFilterTranslations = {
   en: {
+    "重置": "Reset",
     "请求时间范围": "Request time range",
     "全部时间": "All time",
     "最近 15 分钟": "Last 15 minutes",
@@ -8,6 +9,7 @@ export const auditFilterTranslations = {
     "按模型筛选": "Filter by model",
   },
   ja: {
+    "重置": "リセット",
     "请求时间范围": "リクエスト期間",
     "全部时间": "全期間",
     "最近 15 分钟": "過去 15 分",

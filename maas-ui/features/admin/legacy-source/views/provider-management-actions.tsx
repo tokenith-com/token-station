@@ -1,5 +1,5 @@
-import { MoreHorizontal } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Button, FloatingPanel } from "@/components/ui";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
 
 export type ProviderManagementAction = {
@@ -16,10 +16,23 @@ export function ProviderManagementActions({ name, actions }: { name: string; act
   const menu = useRef<HTMLDetailsElement>(null);
   const restoreFocus = useRef<{ actionId?: string; fromMore: boolean } | null>(null);
   const [capacity, setCapacity] = useState(actions.length);
-  const [menuAbove, setMenuAbove] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const visibleCount = Math.min(capacity, actions.length);
   const moreLabel = tx("更多");
   const measurementKey = JSON.stringify([moreLabel, actions.map(({ id, label }) => [id, label])]);
+
+  const positionMenu = useCallback(() => {
+    const trigger = menu.current?.querySelector("summary")?.getBoundingClientRect();
+    const popup = panel.current;
+    if (!trigger || !popup || typeof popup.showPopover !== "function" || !popup.matches(":popover-open")) return;
+    const { width, height } = popup.getBoundingClientRect();
+    const below = trigger.bottom + 6;
+    const above = trigger.top - height - 6;
+    const left = Math.max(0, Math.min(trigger.right - width, window.innerWidth - width));
+    const top = below + height <= window.innerHeight ? below : Math.max(0, above);
+    setMenuPosition(current => current.left === left && current.top === top ? current : { left, top });
+  }, []);
 
   useLayoutEffect(() => {
     const root = container.current;
@@ -53,8 +66,15 @@ export function ProviderManagementActions({ name, actions }: { name: string; act
     observer?.observe(root);
     for (const item of sizing.children) observer?.observe(item);
     window.addEventListener("resize", measure);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [measurementKey]);
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+    };
+  }, [measurementKey, positionMenu]);
 
   useLayoutEffect(() => {
     if (!restoreFocus.current) return;
@@ -65,33 +85,39 @@ export function ProviderManagementActions({ name, actions }: { name: string; act
     restoreFocus.current = null;
   }, [visibleCount]);
 
-  const renderAction = (action: ProviderManagementAction, overflow = false) => <button className={`text-button${action.danger ? " danger" : ""}`} data-action-id={action.id} key={action.id} title={action.title} type="button" onClick={() => {
+  const renderAction = (action: ProviderManagementAction, overflow = false) => <Button variant="ghost" size="sm" className={`text-button${action.danger ? " danger" : ""}`} data-action-id={action.id} key={action.id} title={action.title} type="button" onClick={() => {
     if (overflow && menu.current) {
       menu.current.open = false;
       menu.current.querySelector("summary")?.focus();
     }
     action.onClick();
-  }}>{action.label}</button>;
+  }}>{action.label}</Button>;
 
   return <div className="provider-management-actions" ref={container}>
     {actions.slice(0, visibleCount).map(action => renderAction(action))}
-    {visibleCount < actions.length ? <details className="provider-management-more" data-side={menuAbove ? "above" : "below"} ref={menu} onToggle={event => {
+    {visibleCount < actions.length ? <details className="provider-management-more" ref={menu} onToggle={event => {
       const element = event.currentTarget;
-      const trigger = element.querySelector("summary")?.getBoundingClientRect();
-      const panel = element.querySelector("div")?.getBoundingClientRect();
-      setMenuAbove(Boolean(element.open && trigger && panel && trigger.bottom + panel.height + 6 > window.innerHeight && trigger.top >= panel.height + 6));
+      const popup = panel.current;
+      if (!popup || typeof popup.showPopover !== "function" || event.target !== element) return;
+      if (!element.open) {
+        popup.hidePopover();
+        return;
+      }
+      popup.setAttribute("popover", "manual");
+      popup.showPopover();
+      positionMenu();
     }} onKeyDown={event => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.currentTarget.open = false;
         event.currentTarget.querySelector("summary")?.focus();
       }
-    }}><summary aria-label={formatTranslationTemplate(tx("更多操作：{name}"), { name })}><MoreHorizontal size={17} /><span>{moreLabel}</span></summary><div>
+    }}><summary className="provider-management-more-label" aria-label={formatTranslationTemplate(tx("更多操作：{name}"), { name })}><span>{moreLabel}</span></summary><FloatingPanel ref={panel} position={menuPosition}>
       {actions.slice(visibleCount).map(action => renderAction(action, true))}
-    </div></details> : null}
+    </FloatingPanel></details> : null}
     <div className="provider-management-actions-measure" aria-hidden="true" inert><div ref={measurement}>
-      {actions.map(action => <button className="text-button" data-measure-action data-label={action.label} key={action.id} tabIndex={-1} type="button" />)}
-      <span className="provider-management-more-label" data-measure-more><MoreHorizontal size={17} /><span data-label={moreLabel} /></span>
+      {actions.map(action => <Button variant="ghost" size="sm" className="text-button" data-measure-action data-label={action.label} key={action.id} tabIndex={-1} type="button" />)}
+      <details><summary className="provider-management-more-label" data-measure-more><span data-label={moreLabel} /></summary></details>
     </div></div>
   </div>;
 }

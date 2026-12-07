@@ -228,10 +228,7 @@ func TestAPIKeyTPMReservesStreamingBudgetBeforeProvider(t *testing.T) {
 }
 
 func TestAdminCanSetModifyAndClearAPIKeyMinuteLimitsIndependently(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := BootstrapBaseData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newBaseTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/projects/"+defaultProjectID+"/keys", map[string]any{

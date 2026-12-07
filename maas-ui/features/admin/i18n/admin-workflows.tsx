@@ -1,5 +1,11 @@
 export const adminWorkflowTranslations = {
   en: {
+    "每页条数": "Rows per page",
+    "每页数量": "Rows per page",
+    "{count}/页": "{count}/page",
+    "{count} 条/页": "{count} rows/page",
+    "共 {total} 条数据": "Total: {total} rows",
+    "共 {total} 条": "{total} rows",
     "开通客户": "Onboard Customer",
     "开通步骤": "Onboarding Steps",
     "团队与项目": "Team and Project",
@@ -33,6 +39,12 @@ export const adminWorkflowTranslations = {
     "第 {start}-{end} 条，共 {total} 条": "{start}-{end} of {total}",
   },
   ja: {
+    "每页条数": "1ページあたりの件数",
+    "每页数量": "1ページあたりの件数",
+    "{count}/页": "{count}件/ページ",
+    "{count} 条/页": "{count} 件/ページ",
+    "共 {total} 条数据": "全 {total} 件",
+    "共 {total} 条": "全 {total} 件",
     "开通客户": "顧客を開設",
     "开通步骤": "開設手順",
     "团队与项目": "チームとプロジェクト",

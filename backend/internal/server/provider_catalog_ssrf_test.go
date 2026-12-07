@@ -22,7 +22,9 @@ func TestMain(m *testing.M) {
 	// Most server integration tests use httptest loopback upstreams. Opt in for
 	// the package, while the default-deny regression tests explicitly unset it.
 	_ = os.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ALLOW_LOOPBACK", "true")
-	os.Exit(m.Run())
+	status := m.Run()
+	closeTestSQLiteTemplates()
+	os.Exit(status)
 }
 
 func validateBaseURL(t *testing.T, raw string) error {
@@ -609,10 +611,7 @@ func TestAdminCreateProviderRejectsSSRFBaseURL(t *testing.T) {
 		"http://100.100.100.200/latest/meta-data",
 		"http://203.0.113.10/v1",
 	} {
-		store := newTestMemoryStore(t)
-		if err := SeedDemoData(store); err != nil {
-			t.Fatal(err)
-		}
+		store := newDemoTestMemoryStore(t)
 		app := newManagedTestServer(t, store).Handler()
 		resp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
 			"name":     "SSRF attempt",
@@ -631,10 +630,7 @@ func TestAdminCreateProviderRejectsSSRFBaseURL(t *testing.T) {
 func TestAdminCreateProviderAllowsPrivateLiteral(t *testing.T) {
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ACCESS_MODE", "strict")
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ALLOWED_CIDRS", "")
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	resp := doJSON(t, newManagedTestServer(t, store).Handler(), http.MethodPost, "/api/admin/providers", map[string]any{
 		"name":     "LAN vLLM",
 		"type":     ProviderOpenAICompatible,
@@ -648,10 +644,7 @@ func TestAdminCreateProviderAllowsPrivateLiteral(t *testing.T) {
 func TestAdminCreateProviderRejectsLoopbackByDefault(t *testing.T) {
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ACCESS_MODE", "strict")
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ALLOW_LOOPBACK", "")
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	resp := doJSON(t, newManagedTestServer(t, store).Handler(), http.MethodPost, "/api/admin/providers", map[string]any{
 		"name":     "Loopback attempt",
 		"type":     ProviderOpenAICompatible,
@@ -664,10 +657,7 @@ func TestAdminCreateProviderRejectsLoopbackByDefault(t *testing.T) {
 
 func TestAdminCreateProviderRejectsPublicHTTP(t *testing.T) {
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ACCESS_MODE", "strict")
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	resp := doJSON(t, newManagedTestServer(t, store).Handler(), http.MethodPost, "/api/admin/providers", map[string]any{
 		"name":     "Plaintext public provider",
 		"type":     ProviderOpenAICompatible,
@@ -682,10 +672,7 @@ func TestAdminCreateProviderRejectsPublicHTTP(t *testing.T) {
 // an existing healthy provider must not be repointed at a metadata endpoint.
 func TestAdminPatchProviderRejectsSSRFBaseURL(t *testing.T) {
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ACCESS_MODE", "strict")
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -737,10 +724,7 @@ func TestAdminProviderURLValidationIgnoresAmbientProxy(t *testing.T) {
 			t.Setenv(proxyVariables.http, "http://proxy.example:3128")
 			t.Setenv(proxyVariables.https, "http://proxy.example:3128")
 
-			store := newTestMemoryStore(t)
-			if err := SeedDemoData(store); err != nil {
-				t.Fatal(err)
-			}
+			store := newDemoTestMemoryStore(t)
 			app := newManagedTestServer(t, store).Handler()
 
 			for _, test := range []struct {
@@ -790,10 +774,7 @@ func TestAdminProviderURLValidationIgnoresAmbientProxy(t *testing.T) {
 // private IP saves successfully.
 func TestAdminCreateProviderAllowsAllowlistedPrivateLiteral(t *testing.T) {
 	t.Setenv("TOKENHUB_PROVIDER_UPSTREAM_ALLOWED_CIDRS", "192.168.0.0/16")
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	resp := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
 		"name":     "In-house vLLM",

@@ -1,3 +1,4 @@
+import { FormSection, Textarea, Select, Input } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import type { AppData, Model, ModelRoute, SemanticRoutingCandidate, SemanticRoutingPolicy } from "../core/types";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
@@ -66,24 +67,23 @@ export function SemanticRoutingFields({ value, routes, data, disabled, onChange 
     onChange({ ...value, candidates: next, default_candidate_id: next.some(item => item.id === value.default_candidate_id) ? value.default_candidate_id : next[0]?.id ?? "" });
   }
   return (
-    <fieldset className="semantic-routing-fields" disabled={disabled}>
-      <legend>{tx("Jev 智能路由设置")}</legend>
+    <FormSection className="semantic-routing-fields" disabled={disabled} heading={tx("Jev 智能路由设置")}>
       <p>{tx("根据请求内容选择候选模型，再由 TokenStation 调用目标模型。适用于 Chat Completions 和 Responses，支持流式输出。")}</p>
       <label className="field">
         <span>{tx("模型选择指令")}</span>
-        <textarea rows={2} value={value.instructions ?? ""} onChange={event => onChange({ ...value, instructions: event.target.value })} />
+        <Textarea rows={2} value={value.instructions ?? ""} onChange={event => onChange({ ...value, instructions: event.target.value })} />
       </label>
       <div className="form-grid">
         <label className="field">
           <span>{tx("默认模型")}</span>
-          <select value={value.default_candidate_id ?? ""} onChange={event => onChange({ ...value, default_candidate_id: event.target.value })}>
+          <Select value={value.default_candidate_id ?? ""} onChange={event => onChange({ ...value, default_candidate_id: event.target.value })}>
             <option value="">{tx("请选择默认模型")}</option>
             {candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{name(candidate)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="field">
           <span>{tx("最低置信度")}</span>
-          <input type="number" min="0" max="1" step="0.01" value={Number.isFinite(value.min_confidence) ? value.min_confidence : ""} onChange={event => onChange({ ...value, min_confidence: event.target.value === "" ? NaN : Number(event.target.value) })} />
+          <Input size="md" type="number" min="0" max="1" step="0.01" value={Number.isFinite(value.min_confidence) ? value.min_confidence : ""} onChange={event => onChange({ ...value, min_confidence: event.target.value === "" ? NaN : Number(event.target.value) })} />
         </label>
       </div>
       <p>{tx("超时或低置信度时优先使用默认模型；默认模型不可用时按候选列表顺序回退。置信度不代表任务成功率。")}</p>
@@ -94,13 +94,13 @@ export function SemanticRoutingFields({ value, routes, data, disabled, onChange 
             <label className="jev-candidate-toggle"><input type="checkbox" checked={!!selected} onChange={event => toggle(option, event.target.checked)} /><strong>{name(option)}</strong></label>
             {selected ? <label className="field">
               <span>{tx("适用条件")}</span>
-              <textarea aria-label={formatTranslationTemplate(tx("{model} 的适用条件"), { model: name(option) })} rows={2} value={selected.criteria} onChange={event => onChange({ ...value, candidates: candidates.map(candidate => candidate.id === option.id ? { ...candidate, criteria: event.target.value } : candidate) })} />
+              <Textarea aria-label={formatTranslationTemplate(tx("{model} 的适用条件"), { model: name(option) })} rows={2} value={selected.criteria} onChange={event => onChange({ ...value, candidates: candidates.map(candidate => candidate.id === option.id ? { ...candidate, criteria: event.target.value } : candidate) })} />
             </label> : null}
           </div>;
         })}
       </div>
       <p>{tx("候选模型来自当前统一模型的已有线路。同一 Provider 下同一模型的多个账号合并为一个选项。")}</p>
       <p>{ui("服务端须开启 Jev 并允许当前项目向 TypeSafe 发送必要的用户文本。已有会话绑定和 Responses 续接优先保持原线路。")}</p>
-    </fieldset>
+    </FormSection>
   );
 }

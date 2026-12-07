@@ -1,6 +1,8 @@
+import { RequiredMark, DataTableFrame, EmptyState, EmptyTableRow, Textarea, Button, Select, Input, StatusBadge, UnstyledButton, ModalFrame, SectionHeading, type DataTableLayout } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { useMemo, useState } from "react";
-import Select, { type MultiValue } from "react-select";
+import { useId, useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import ReactSelect, { type MultiValue } from "react-select";
 import { type AdminUser, type AppData, type FieldConfig, type Model } from "../core/types";
 import { modelCategory, modelCategoryLabel } from "../domain/catalog";
 import { modelDisplayName } from "../domain/model-display-name";
@@ -10,7 +12,6 @@ import { enumOptionLabel, enumValueLabel, providerTypeLabel, splitList } from ".
 import { providerCatalogEntriesFromPluginCapabilities } from "../domain/provider-plugin-catalog";
 import { clearCustomValidity, formatLocaleNumber, formatTranslationTemplate, handleRequiredFieldInvalid, selectedModelsText, selectedOptionsText, translatedCell, tx } from "../i18n/runtime";
 import { PaginationControls, usePagination } from "./pagination";
-import { useModalFocus } from "./modal-focus";
 
 function HiddenSelectIndicator() {
   return null;
@@ -34,17 +35,16 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const ui = useCustomerTerminology();
-  const focus = useModalFocus(loading ? undefined : onCancel);
   return (
     <div className="modal-backdrop" role="presentation">
-      <div className="confirm-modal" role="dialog" aria-modal="true" aria-label={ui(title)} {...focus}>
-        <h2>{ui(title)}</h2>
-        <p>{tx(message)}</p>
+      <ModalFrame onDismiss={loading ? undefined : onCancel} className="confirm-modal" aria-label={ui(title)}>
+        <h2 className="modal-fixed">{ui(title)}</h2>
+        <div className="modal-scroll-body"><p>{tx(message)}</p></div>
         <div className="modal-actions">
-          <button className="secondary-button" onClick={onCancel} disabled={loading} type="button">{tx("取消")}</button>
-          <button className={confirmClassName} onClick={onConfirm} disabled={loading} type="button">{tx(confirmLabel)}</button>
+          <Button onClick={onCancel} disabled={loading}>{tx("取消")}</Button>
+          <Button variant={confirmClassName === "danger-confirm" ? "danger" : "primary"} onClick={onConfirm} disabled={loading}>{tx(confirmLabel)}</Button>
         </div>
-      </div>
+      </ModalFrame>
     </div>
   );
 }
@@ -74,10 +74,18 @@ export function FieldInput({
 }) {
   const ui = useCustomerTerminology();
   const [filter, setFilter] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(40);
+  const [optionPage, setOptionPage] = useState(1);
+  const [multiSelectExpanded, setMultiSelectExpanded] = useState(false);
+  const multiSelectId = useId();
+  const collapsible = field.type === "multi-select" && field.multiSelectCollapsible;
+  const optionsOpen = !collapsible || multiSelectExpanded;
   const readOnly = editing && field.readOnlyOnEdit;
   const autoComplete = field.autoComplete ?? "off";
   const inputName = `tokenhub-${field.key}`;
-  let options = field.optionsFromData?.(data, currentUser, values) ?? (field.options ?? []).map((option) => ({ value: option, label: ui(enumOptionLabel(field.key, option)) }));
+  let options = optionsOpen
+    ? field.optionsFromData?.(data, currentUser, values) ?? (field.options ?? []).map((option) => ({ value: option, label: ui(enumOptionLabel(field.key, option)) }))
+    : [];
   if (field.type !== "multi-select" && field.type !== "tag-select" && value && !options.some((option) => option.value === value)) {
     options = [...options, { value, label: value }];
   }
@@ -87,8 +95,8 @@ export function FieldInput({
     const selected = splitList(value).map((item) => optionsByValue.get(item) ?? { value: item, label: item });
     return (
       <div className="field tag-select-field" data-field-key={field.key}>
-        <label htmlFor={inputName}>{ui(field.label)}</label>
-        <Select
+        <label htmlFor={inputName}><span>{ui(field.label)}{field.required && <RequiredMark />}</span></label>
+        <ReactSelect
           className="tag-select"
           classNamePrefix="tag-select"
           components={{ ClearIndicator: HiddenSelectIndicator, DropdownIndicator: HiddenSelectIndicator, IndicatorSeparator: HiddenSelectIndicator }}
@@ -103,6 +111,7 @@ export function FieldInput({
           options={translatedOptions}
           placeholder={tx(field.placeholder ?? "请选择")}
           required={field.required}
+          styles={{ control: (base) => ({ ...base, outline: undefined }) }}
           value={selected}
         />
         {field.help ? <small>{ui(field.help)}</small> : null}
@@ -115,52 +124,109 @@ export function FieldInput({
     const filteredOptions = normalizedFilter
       ? options.filter((option) => `${option.label} ${option.value}`.toLowerCase().includes(normalizedFilter))
       : options;
+    const pageSize = 8;
+    const pageCount = Math.max(1, Math.ceil(filteredOptions.length / pageSize));
+    const page = Math.min(optionPage, pageCount);
+    const startIndex = collapsible ? (page - 1) * pageSize : 0;
+    const visibleOptions = filteredOptions.slice(startIndex, collapsible ? startIndex + pageSize : visibleLimit);
+    const remainingCount = filteredOptions.length - visibleOptions.length;
     const selectedCount = selected.size;
     const updateSelected = (next: Set<string>) => onChange(Array.from(next).join(", "));
-    return (
-      <div className="field multi-select-field" data-field-key={field.key}>
-        <span>{ui(field.label)}</span>
+    const label = <span>{ui(field.label)}{field.required && <RequiredMark />}</span>;
+    const searchLabel = tx(field.placeholder ?? (field.key === "model_name" ? "搜索模型" : "搜索选项"));
+    const selectionText = selectedCount > 0
+      ? (field.key === "model_name" ? selectedModelsText(selectedCount) : selectedOptionsText(selectedCount))
+      : tx(field.emptySelectionText ?? (field.key === "model_name" ? "请选择至少一个统一模型" : "请选择至少一个选项"));
+    const content = optionsOpen ? (
+      <>
         <div className="multi-select-tools">
-          <input
+          <Input size="md"
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder={tx(field.placeholder ?? (field.key === "model_name" ? "搜索模型" : "搜索选项"))}
+            onChange={(event) => { setFilter(event.target.value); setOptionPage(1); setVisibleLimit(40); }}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
             type="search"
           />
-          <button
+          <Button variant="secondary" size="sm"
             className="secondary-button"
             onClick={() => updateSelected(new Set([...selected, ...filteredOptions.map((option) => option.value)]))}
             type="button"
           >
             {tx("全选")}
-          </button>
-          <button className="secondary-button" onClick={() => onChange("")} type="button">
+          </Button>
+          <Button variant="secondary" size="sm" className="secondary-button" onClick={() => onChange("")} type="button">
             {tx("清空")}
-          </button>
+          </Button>
         </div>
         <div className="multi-select-list">
           {filteredOptions.length === 0 ? (
             <div className="empty">{tx(options.length === 0 && field.emptyOptionsText ? field.emptyOptionsText : (field.key === "model_name" ? "没有匹配的模型" : "没有匹配的选项"))}</div>
-          ) : filteredOptions.map((option) => (
-            <label className="multi-select-option" key={option.value}>
-              <input
-                checked={selected.has(option.value)}
-                onChange={(event) => {
-                  const next = new Set(selected);
-                  if (event.target.checked) {
-                    next.add(option.value);
-                  } else {
-                    next.delete(option.value);
-                  }
-                  updateSelected(next);
-                }}
-                type="checkbox"
-              />
-              <span>{tx(option.label)}</span>
-            </label>
-          ))}
+          ) : (
+            <>
+              {visibleOptions.map((option) => (
+                <label className="multi-select-option" key={option.value}>
+                  <input
+                    checked={selected.has(option.value)}
+                    onChange={(event) => {
+                      const next = new Set(selected);
+                      if (event.target.checked) {
+                        next.add(option.value);
+                      } else {
+                        next.delete(option.value);
+                      }
+                      updateSelected(next);
+                    }}
+                    type="checkbox"
+                  />
+                  <span>{tx(option.label)}</span>
+                </label>
+              ))}
+              {!collapsible && remainingCount > 0 ? (
+                <UnstyledButton
+                  className="multi-select-more"
+                  onClick={() => setVisibleLimit((limit) => limit + 40)}
+                  type="button"
+                >
+                  {formatTranslationTemplate(tx("显示更多（剩余 {count} 项）"), { count: formatLocaleNumber(remainingCount) })}
+                </UnstyledButton>
+              ) : null}
+            </>
+          )}
         </div>
-        <small>{selectedCount > 0 ? (field.key === "model_name" ? selectedModelsText(selectedCount) : selectedOptionsText(selectedCount)) : tx(field.emptySelectionText ?? (field.key === "model_name" ? "请选择至少一个统一模型" : "请选择至少一个选项"))}</small>
+        {collapsible && pageCount > 1 && <PaginationControls
+          alwaysVisible
+          label={searchLabel}
+          navigation="steps"
+          pagination={{ page, pageSize, pageCount, startIndex, endIndex: startIndex + visibleOptions.length, setPage: setOptionPage }}
+          totalItems={filteredOptions.length}
+        />}
+      </>
+    ) : null;
+    return (
+      <div className="field multi-select-field" data-field-key={field.key}>
+        {collapsible ? (
+          <>
+            <Button
+              className="multi-select-disclosure"
+              aria-expanded={multiSelectExpanded}
+              aria-controls={multiSelectId}
+              onClick={() => setMultiSelectExpanded((expanded) => !expanded)}
+            >
+              {label}
+              <small>{selectionText}</small>
+              <ChevronDown size={15} aria-hidden="true" />
+            </Button>
+            <div id={multiSelectId} className="multi-select-disclosure-content" hidden={!multiSelectExpanded}>
+              {content}
+            </div>
+          </>
+        ) : (
+          <>
+            {label}
+            {content}
+            <small>{selectionText}</small>
+          </>
+        )}
         {field.help ? <small>{ui(field.help)}</small> : null}
       </div>
     );
@@ -168,13 +234,13 @@ export function FieldInput({
   if (field.type === "select" || field.type === "multi-select") {
     return (
       <label className="field" data-field-key={field.key}>
-        <span>{ui(field.label)}</span>
-        <select value={value} onChange={(event) => { clearCustomValidity(event); onChange(event.target.value); }} onInvalid={handleRequiredFieldInvalid} required={field.required} disabled={readOnly}>
+        <span>{ui(field.label)}{field.required && <RequiredMark />}</span>
+        <Select value={value} onChange={(event) => { clearCustomValidity(event); onChange(event.target.value); }} onInvalid={handleRequiredFieldInvalid} required={field.required} disabled={readOnly}>
           <option value="">{tx("请选择")}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>{tx(option.label)}</option>
           ))}
-        </select>
+        </Select>
         {field.help ? <small>{ui(field.help)}</small> : null}
       </label>
     );
@@ -182,8 +248,8 @@ export function FieldInput({
   if (field.type === "textarea") {
     return (
       <label className="field" data-field-key={field.key}>
-        <span>{ui(field.label)}</span>
-        <textarea
+        <span>{ui(field.label)}{field.required && <RequiredMark />}</span>
+        <Textarea
           autoComplete={autoComplete}
           data-1p-ignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
           data-lpignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
@@ -205,7 +271,7 @@ export function FieldInput({
       <label className="field" data-field-key={field.key}>
         <span>{ui(field.label)}</span>
         <div className="boolean-toggle" role="radiogroup" aria-label={ui(field.label)}>
-          <button
+          <UnstyledButton
             aria-checked={checked}
             className={checked ? "active" : ""}
             disabled={readOnly}
@@ -214,8 +280,8 @@ export function FieldInput({
             type="button"
           >
             {tx("开启")}
-          </button>
-          <button
+          </UnstyledButton>
+          <UnstyledButton
             aria-checked={!checked}
             className={!checked ? "active" : ""}
             disabled={readOnly}
@@ -223,8 +289,8 @@ export function FieldInput({
             role="radio"
             type="button"
           >
-            {tx("关闭开关")}
-          </button>
+            {tx("关闭")}
+          </UnstyledButton>
         </div>
         {field.help ? <small>{ui(field.help)}</small> : null}
       </label>
@@ -232,8 +298,8 @@ export function FieldInput({
   }
   return (
     <label className="field" data-field-key={field.key}>
-      <span>{ui(field.label)}</span>
-      <input
+      <span>{ui(field.label)}{field.required && <RequiredMark />}</span>
+      <Input size="md"
         autoComplete={autoComplete}
         data-1p-ignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
         data-lpignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
@@ -253,17 +319,21 @@ export function FieldInput({
 
 export function DataSection({
   title,
+  actions,
+  label,
+  list,
   children,
 }: {
-  title: string;
+  title?: string;
+  actions?: React.ReactNode;
+  label?: string;
+  list?: boolean;
   children: React.ReactNode;
 }) {
   const ui = useCustomerTerminology();
   return (
-    <section className="section">
-      <div className="section-header">
-        <h2>{ui(title)}</h2>
-      </div>
+    <section className={list ? "section section-list" : "section"} aria-label={label ? ui(label) : undefined}>
+      {title && <SectionHeading list={list} title={ui(title)} actions={actions} />}
       <div className="section-body">{children}</div>
     </section>
   );
@@ -273,29 +343,33 @@ export function SimpleTable({
   columns,
   rows,
   paginationKey,
+  numericColumns,
+  tableLayout,
 }: {
   columns: string[];
   rows: React.ReactNode[][];
   paginationKey?: string;
+  numericColumns?: readonly number[];
+  tableLayout?: DataTableLayout;
 }) {
   const ui = useCustomerTerminology();
-  if (rows.length === 0) return <div className="empty">{tx("暂无数据")}</div>;
   if (paginationKey) {
-    return <PaginatedSimpleTable columns={columns} rows={rows} paginationKey={paginationKey} />;
+    return <PaginatedSimpleTable columns={columns} rows={rows} paginationKey={paginationKey} numericColumns={numericColumns} tableLayout={tableLayout} />;
   }
   return (
-    <div className="table-wrap">
-      <table>
+    <DataTableFrame label={tx("查看数据表")}>
+      <table data-table-layout={tableLayout}>
         <thead>
-          <tr>{columns.map((column) => <th key={column}>{ui(column)}</th>)}</tr>
+          <tr>{columns.map((column, index) => <th key={column} data-numeric={numericColumns?.includes(index) || undefined}>{ui(column)}</th>)}</tr>
         </thead>
         <tbody>
+          {rows.length === 0 && <EmptyTableRow columns={columns.length}><EmptyState title={tx("暂无数据")} /></EmptyTableRow>}
           {rows.map((row, index) => (
-            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{translatedCell(cell)}</td>)}</tr>
+            <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} data-numeric={numericColumns?.includes(cellIndex) || undefined}>{translatedCell(cell)}</td>)}</tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }
 
@@ -303,10 +377,14 @@ export function PaginatedSimpleTable({
   columns,
   rows,
   paginationKey,
+  numericColumns,
+  tableLayout,
 }: {
   columns: string[];
   rows: React.ReactNode[][];
   paginationKey: string;
+  numericColumns?: readonly number[];
+  tableLayout?: DataTableLayout;
 }) {
   const ui = useCustomerTerminology();
   const pagination = usePagination(rows.length, paginationKey);
@@ -315,21 +393,19 @@ export function PaginatedSimpleTable({
     [rows, pagination.startIndex, pagination.endIndex],
   );
   return (
-    <>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>{columns.map((column) => <th key={column}>{ui(column)}</th>)}</tr>
-          </thead>
-          <tbody>
-            {visibleRows.map((row, index) => (
-              <tr key={pagination.startIndex + index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{translatedCell(cell)}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <PaginationControls pagination={pagination} totalItems={rows.length} />
-    </>
+    <DataTableFrame label={tx("查看数据表")} footer={<PaginationControls pagination={pagination} totalItems={rows.length} />}>
+      <table data-table-layout={tableLayout}>
+        <thead>
+          <tr>{columns.map((column, index) => <th key={column} data-numeric={numericColumns?.includes(index) || undefined}>{ui(column)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {visibleRows.length === 0 && <EmptyTableRow columns={columns.length}><EmptyState title={tx("暂无数据")} /></EmptyTableRow>}
+          {visibleRows.map((row, index) => (
+            <tr key={pagination.startIndex + index}>{row.map((cell, cellIndex) => <td key={cellIndex} data-numeric={numericColumns?.includes(cellIndex) || undefined}>{translatedCell(cell)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </DataTableFrame>
   );
 }
 
@@ -344,7 +420,8 @@ export function StatusPill({ status, label }: { status: string; label?: string }
         : normalized === "error" || normalized === "down" || normalized === "disabled" || normalized === "rejected" || normalized === "failed" || normalized === "revoked" || normalized === "expired"
           ? "error"
           : "";
-  return <span className={`pill ${kind}`}>{label ? ui(label) : enumValueLabel(status)}</span>;
+  const tone = kind === "ok" ? "success" : kind === "warn" ? "warning" : kind === "error" ? "danger" : "neutral";
+  return <StatusBadge className={`pill ${kind}`} tone={tone}>{label ? ui(label) : enumValueLabel(status)}</StatusBadge>;
 }
 
 export function ModelNameCell({ model, data }: { model: Model; data?: Pick<AppData, "plugins" | "providerAdapters"> }) {

@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, Select, Button } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { PlayCircle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -69,31 +70,31 @@ export function RoutingPolicySimulator({ api, data }: { api: ApiContext; data: A
       <form className="routing-policy-simulator" onSubmit={simulate}>
         <div className="routing-policy-simulator-fields">
           <label className="field">
-            <span>{ui("项目")}</span>
-            <select required value={projectID} onChange={(event) => setProjectID(event.target.value)}>
+            <span>{ui("项目")}<RequiredMark /></span>
+            <Select required value={projectID} onChange={(event) => setProjectID(event.target.value)}>
               <option value="">{tx("请选择")}</option>
               {data.projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="field">
-            <span>{tx("API Key")}</span>
-            <select required value={keyID} onChange={(event) => setKeyID(event.target.value)}>
+            <span>{tx("API Key")}<RequiredMark /></span>
+            <Select required value={keyID} onChange={(event) => setKeyID(event.target.value)}>
               <option value="">{tx("请选择")}</option>
               {keys.map((key) => <option key={key.id} value={key.id}>{key.name} · {key.key_prefix}...{key.key_suffix}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="field">
-            <span>{tx("模型")}</span>
-            <select required value={model} onChange={(event) => setModel(event.target.value)}>
+            <span>{tx("模型")}<RequiredMark /></span>
+            <Select required value={model} onChange={(event) => setModel(event.target.value)}>
               <option value="">{tx("请选择")}</option>
               {data.models.filter((item) => item.status === "active").map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
-            </select>
+            </Select>
           </label>
-          <button className="button routing-policy-simulate-button" disabled={busy || !projectID || !keyID || !model} type="submit">
+          <Button variant="primary" size="md" className="button routing-policy-simulate-button" disabled={busy || !projectID || !keyID || !model} type="submit">
             <PlayCircle size={16} />{tx(busy ? "模拟中" : "运行模拟")}
-          </button>
+          </Button>
         </div>
-        {error ? <p className="error-banner">{error}</p> : null}
+        {error ? <Alert>{error}</Alert> : null}
         {result ? <RoutingPolicySimulationResult data={data} result={result} /> : null}
       </form>
     </DataSection>
@@ -109,8 +110,8 @@ function RoutingPolicySimulationResult({ data, result }: { data: AppData; result
         <span><strong>{tx("最终路由")}</strong>{result.selected_route_id || tx("无合格候选")}</span>
         <span><strong>{tx("访问允许列表")}</strong><StatusPill status={result.access_allowed ? "active" : "disabled"} /></span>
       </div>
-      {result.error_code ? <p className="routing-policy-diagnostic"><strong>{result.error_code}</strong>{result.error_message}</p> : null}
-      {Array.isArray(result.access_reasons) && result.access_reasons.length ? <p className="routing-policy-diagnostic">{result.access_reasons.map(reasonLabel).join(" · ")}</p> : null}
+      {result.error_code ? <Alert><strong>{result.error_code}</strong>{result.error_message}</Alert> : null}
+      {Array.isArray(result.access_reasons) && result.access_reasons.length ? <Alert>{result.access_reasons.map(reasonLabel).join(" · ")}</Alert> : null}
       <div className="routing-policy-candidates">
         {(Array.isArray(result.candidates) ? result.candidates : []).map((candidate) => {
           const provider = data.providers.find((item) => item.id === candidate.provider_id);

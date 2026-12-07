@@ -27,6 +27,7 @@ type ConsoleResourceContext = {
   setApiKeyWizardOpen: Setter<boolean>;
   setConfirmDelete: Setter<ConfirmState<any> | null>;
   setConfirmRestoreModels: Setter<boolean>;
+  setCatalogSyncedAt: Setter<Date | undefined>;
   setUserImportOpen: Setter<boolean>;
   setReportHistory: Setter<ReportExportHistoryItem[]>;
 };
@@ -34,7 +35,7 @@ type ConsoleResourceContext = {
 export function consoleResourceActions(context: ConsoleResourceContext) {
   const { api, data, loading, projectWorkspace, load, selectView, setLoading, setError, setNotice,
     setIssuedKey, setProjectWorkspace, setPendingAction, setModal, setApiKeyWizardInitialValues,
-    setApiKeyWizardOpen, setConfirmDelete, setConfirmRestoreModels, setUserImportOpen, setReportHistory } = context;
+    setApiKeyWizardOpen, setConfirmDelete, setConfirmRestoreModels, setCatalogSyncedAt, setUserImportOpen, setReportHistory } = context;
 
   async function saveProjectWorkspace(draft: ProjectWorkspaceDraft, canWriteModelScope = true) {
     const existing = data.projects.find(project => project.id === projectWorkspace?.projectID);
@@ -111,6 +112,7 @@ export function consoleResourceActions(context: ConsoleResourceContext) {
     setNotice("");
     try {
       await restoreDefaultModelCatalog(api);
+      setCatalogSyncedAt(new Date());
       setConfirmRestoreModels(false);
       setNotice(tx("模型目录已恢复"));
       await load();
@@ -181,12 +183,12 @@ export function consoleResourceActions(context: ConsoleResourceContext) {
     }
   }
 
-  async function exportReportDataset(dataset: string) {
+  async function exportReportDataset(dataset: string, period: string) {
     setLoading(true);
     setError("");
     setNotice("");
     try {
-      const result = await downloadReport(api, dataset);
+      const result = await downloadReport(api, dataset, period);
       if (result) {
         setNotice(tx(`${reportDatasetLabel(dataset)} 已导出`));
         setReportHistory(current =>
@@ -195,7 +197,7 @@ export function consoleResourceActions(context: ConsoleResourceContext) {
               id: uniqueUIID("export"),
               dataset,
               file_name: result.fileName,
-              period: result.period,
+              blob: result.blob,
               exported_at: new Date().toISOString(),
             },
             ...current,

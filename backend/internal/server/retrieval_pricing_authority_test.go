@@ -13,10 +13,7 @@ func TestRetrievalTenantPriceCannotBeOverridden(t *testing.T) {
 		price, want    float64
 	}{{"paid_embedding", "embedding", 0.5, 0.5}, {"paid_rerank", "rerank", 0.5, 0.5}, {"free_rerank", "rerank", 0, 0}} {
 		t.Run(tc.name, func(t *testing.T) {
-			store := newTestMemoryStore(t)
-			if err := SeedDemoData(store); err != nil {
-				t.Fatal(err)
-			}
+			store := newDemoTestMemoryStore(t)
 			store.AddProvider(Provider{ID: "spec-price", Type: ProviderOpenAICompatible, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "jina"}})
 			store.AddModel(Model{Name: "spec-price", Modality: tc.modality, Status: StatusActive, InputPriceUSDPer1M: tc.price, EmbeddingPriceUSDPer1M: tc.price, Metadata: map[string]string{"retrieval_pricing_confirmed": "true"}})
 			store.AddProviderModel(ProviderModel{ProviderID: "spec-price", UpstreamModel: "up", Modality: tc.modality, InputPriceUSDPer1M: 0.2})

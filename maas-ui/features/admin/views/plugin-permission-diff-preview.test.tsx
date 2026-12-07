@@ -18,8 +18,8 @@ describe("PluginsView permission diff preview", () => {
 
     const { container } = render(<PluginsView api={{ baseURL: "http://localhost:8080", adminToken: "admin-token" }} data={emptyData()} />);
     fireEvent.click(screen.getByRole("button", { name: "安装本地插件" }));
-    fireEvent.change(screen.getByLabelText("下载 URL"), { target: { value: "https://plugins.example/secret.zip?token=raw" } });
-    fireEvent.change(screen.getByLabelText("SHA-256 校验"), {
+    fireEvent.change(screen.getByLabelText(/^下载 URL\*?$/), { target: { value: "https://plugins.example/secret.zip?token=raw" } });
+    fireEvent.change(screen.getByLabelText(/^SHA-256 校验\*?$/), {
       target: { value: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
     });
     fireEvent.click(screen.getByRole("button", { name: "预览权限" }));
@@ -59,13 +59,14 @@ describe("PluginsView permission diff preview", () => {
   it.each(["url", "checksum", "source"])("invalidates permission evidence when the package %s changes", async (field) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: permissionDiffPayload("install") }), { status: 200 })));
     const { container } = render(<PluginsView api={{ baseURL: "http://localhost:8080", adminToken: "synthetic-admin" }} data={emptyData()} activeTab="install" />);
+    fireEvent.click(screen.getByRole("button", { name: "安装本地插件" }));
     fillCandidate("a");
     fireEvent.click(screen.getByRole("button", { name: "预览权限" }));
     await waitFor(() => expect(container.querySelector("[data-plugin-permission-diff-result]")).not.toBeNull());
-    if (field === "source") fireEvent.click(screen.getByRole("tab", { name: "上传 ZIP" }));
-    else fireEvent.change(screen.getByLabelText(field === "url" ? "下载 URL" : "SHA-256 校验"), { target: { value: field === "url" ? "https://plugins.example/b.zip" : "b".repeat(64) } });
+    if (field === "source") fireEvent.change(screen.getByRole("combobox", { name: "安装方式" }), { target: { value: "upload" } });
+    else fireEvent.change(screen.getByLabelText(field === "url" ? /^下载 URL\*?$/ : /^SHA-256 校验\*?$/), { target: { value: field === "url" ? "https://plugins.example/b.zip" : "b".repeat(64) } });
     expect(container.querySelector("[data-plugin-permission-diff-result]")).toBeNull();
-    if (field === "source") fireEvent.click(screen.getByRole("tab", { name: "URL 安装" }));
+    if (field === "source") fireEvent.change(screen.getByRole("combobox", { name: "安装方式" }), { target: { value: "url" } });
     else fillCandidate("a");
     expect(container.querySelector("[data-plugin-permission-diff-result]")).toBeNull();
   });
@@ -79,6 +80,7 @@ describe("PluginsView permission diff preview", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: latestPayload }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<PluginsView api={{ baseURL: "http://localhost:8080", adminToken: "synthetic-admin" }} data={emptyData()} activeTab="install" />);
+    fireEvent.click(screen.getByRole("button", { name: "安装本地插件" }));
     fillCandidate("a");
     fireEvent.click(screen.getByRole("button", { name: "预览权限" }));
     expect(screen.getByRole("button", { name: "预览中" })).toBeDisabled();
@@ -97,8 +99,8 @@ describe("PluginsView permission diff preview", () => {
 });
 
 function fillCandidate(name: string) {
-  fireEvent.change(screen.getByLabelText("下载 URL"), { target: { value: `https://plugins.example/${name}.zip` } });
-  fireEvent.change(screen.getByLabelText("SHA-256 校验"), { target: { value: name.repeat(64) } });
+  fireEvent.change(screen.getByLabelText(/^下载 URL\*?$/), { target: { value: `https://plugins.example/${name}.zip` } });
+  fireEvent.change(screen.getByLabelText(/^SHA-256 校验\*?$/), { target: { value: name.repeat(64) } });
 }
 
 function permissionDiffPayload(operation: "install" | "update") {

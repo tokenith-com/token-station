@@ -1,6 +1,8 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { browserTest as test, expect } from "./harness";
 import configuration from "./config.cjs";
 import { shellResponses, user, model, project } from "./fixtures/shell";
+import { fulfillStaticExport } from "./static-export";
 import { navGroupsByRole, roleViewAccess } from "../../features/admin/core/navigation";
 import { sessionStorageKey, viewRoutes, type AppRole } from "../../features/admin/core/types";
 
@@ -57,6 +59,7 @@ async function installLayoutFixtures(page: Page, role: AppRole, signedIn = true)
     if (!url.pathname.startsWith("/api/")) {
       // No third-party resources or services are needed for these layout checks.
       if (url.origin !== new URL(test.info().project.use.baseURL!).origin) return route.abort();
+      if (process.env.TOKENHUB_UI_STATIC === "1") return fulfillStaticExport(route, url.pathname);
       return route.continue();
     }
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,OPTIONS" };
@@ -80,8 +83,8 @@ for (const size of [{ width: 1366, height: 598 }, { width: 1920, height: 1080 }]
     await expect(page.locator(".sidebar .nav-item")).toHaveText(["团队总览", "团队报表", "可用模型", "模型演练场", "Key 管理", "接口文档", "团队成员", "用户模型权限", "用户额度", "请求日志"]);
     await expectPageFits(page);
     await expect(page.getByRole("navigation", { name: "当前位置" })).toContainText("团队报表");
-    await page.getByRole("button", { name: "7 天", exact: true }).click();
-    await expect(page.getByRole("button", { name: "7 天", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("combobox", { name: "用量时间范围" }).selectOption("7d");
+    await expect(page.getByRole("combobox", { name: "用量时间范围" })).toHaveValue("7d");
     await page.screenshot({ path: test.info().outputPath("team-report.png") });
 
     await page.locator(".sidebar").getByRole("button", { name: "Key 管理", exact: true }).click();
@@ -96,7 +99,7 @@ for (const size of [{ width: 1366, height: 598 }, { width: 1920, height: 1080 }]
     await expect(page).toHaveURL(/usage_key=layout-key/);
     await page.getByRole("button", { name: "返回 Key 管理", exact: true }).click();
     await expect(page).not.toHaveURL(/usage_key/);
-    await expect(page.getByText("Laptop application key", { exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Laptop application key", exact: true })).toBeVisible();
 
     // Project access is retained even though the team navigation entry is hidden.
     await page.goto("/projects/");
@@ -106,14 +109,16 @@ for (const size of [{ width: 1366, height: 598 }, { width: 1920, height: 1080 }]
     const workspace = page.getByRole("dialog", { name: project.name });
     await expect(workspace).toBeVisible();
     await workspace.getByRole("button", { name: "编辑项目", exact: true }).click();
-    await expect(workspace.getByLabel("项目名称", { exact: true })).toHaveValue(project.name);
+    await expect(workspace.getByRole("textbox", { name: "项目名称", exact: true })).toHaveValue(project.name);
     await workspace.getByRole("button", { name: "取消", exact: true }).click();
 
     await page.locator(".sidebar").getByRole("button", { name: "接口文档", exact: true }).click();
+    const continueToModel = page.getByRole("button", { name: "选择此模型并继续" });
+    await expect(continueToModel).toBeVisible();
     await expectPageFits(page);
     await page.screenshot({ path: test.info().outputPath("team-quick-access.png") });
-    await page.getByRole("button", { name: "选择此模型并继续" }).click();
-    await page.getByRole("tab", { name: "Python", exact: true }).click();
+    await continueToModel.click();
+    await page.getByRole("combobox", { name: "代码语言" }).selectOption("python");
     await expect(page.locator(".quick-access pre")).toContainText(model.name);
     expect(errors).toEqual([]);
   });
@@ -197,7 +202,6 @@ for (const role of ["admin", "team_leader", "user"] as const) {
       await test.step(view, async () => {
         await page.goto(`${viewRoutes[view as keyof typeof viewRoutes]}/`);
         await expectPageFits(page);
-        if (view === "settings") await page.getByRole("tab", { name: "角色配置", exact: true }).click();
         const create = page.getByRole("button", { name: label, exact: true }).first();
         await expect(create).toBeVisible();
         await create.click();
@@ -240,8 +244,9 @@ for (const size of [...sizes, { width: 1366, height: 768 }, { width: 1920, heigh
       await submit.scrollIntoViewIfNeeded();
       await expectUnobscured(submit);
     }).toPass({ timeout: 5_000 });
-    await expect(page.locator(".tc-login-logo img")).toHaveJSProperty("complete", true);
-    expect(await page.locator(".tc-login-logo img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const logo = page.locator(".tc-login-preview-brand img");
+    await expect(logo).toHaveJSProperty("complete", true);
+    expect(await logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath("login-home.png") });
 
@@ -268,7 +273,7 @@ test("short playground with a load error and expanded composer", async ({ page }
   });
   await page.goto("/playground/");
   await expectPageFits(page);
-  await expect(page.locator(".status-stack .error")).toBeVisible();
+  await expect(page.locator(".status-stack").getByRole("alert")).toBeVisible();
   await expectUnobscured(page.locator(".status-stack button"));
   await expectPlaygroundFits(page);
   await page.getByRole("button", { name: "查看代码", exact: true }).click();

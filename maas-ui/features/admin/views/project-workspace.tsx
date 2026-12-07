@@ -1,6 +1,7 @@
+import { RequiredMark, Alert, Button, Input, ModalFooter, ModalFrame, Select } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { CircleAlert, FolderKanban, Gauge, KeyRound, Pencil, Plus, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CircleAlert, FolderKanban, Gauge, KeyRound, Pencil, Plus, ShieldCheck, UsersRound, X } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { type AdminResource, type ApiContext, type AppData, type Project, type ProjectTeam, type ResourceAction } from "../core/types";
 import { costCenterLabel, costCenterSelectOptions, modelIsInDirectory, ownerUserLabel, projectMembersForProject, teamLabel, teamSelectOptions, userSelectOptions } from "../domain/entities";
 import { formatNumber } from "../domain/formatting";
@@ -55,8 +56,8 @@ export function projectWorkspaceDraft(project?: Project): ProjectWorkspaceDraft 
     allowed_models: project?.allowed_models ?? [],
     excluded_models: project?.excluded_models ?? [],
     primary_team_id: primaryTeamID,
-    primary_role: primaryLink?.role ?? "team_leader",
-    additional_teams: project ? additionalTeams : [teamDraftRow()],
+    primary_role: primaryLink?.role ?? (project?.team_id ? "team_leader" : "maintainer"),
+    additional_teams: additionalTeams,
   };
 }
 
@@ -196,6 +197,7 @@ export function ProjectWorkspace({
 }) {
   const ui = useCustomerTerminology();
   const [draft, setDraft] = useState<ProjectWorkspaceDraft>(() => projectWorkspaceDraft(project));
+  const ownerFieldID = useId();
   const editable = mode !== "view";
   const consumerProject = project?.id === "prj_consumer";
 
@@ -222,7 +224,7 @@ export function ProjectWorkspace({
       return {
         ...current,
         primary_team_id: nextTeamID,
-        primary_role: nextPrimary?.role ?? "team_leader",
+        primary_role: nextPrimary?.role ?? "maintainer",
         additional_teams: additional,
       };
     });
@@ -236,76 +238,63 @@ export function ProjectWorkspace({
 
   return (
     <div className="modal-backdrop project-workspace-backdrop" role="presentation">
-      <form className="project-workspace" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="project-workspace-title">
-        <header className="project-workspace-header">
+      <ModalFrame as="form" className="project-workspace modal-frame" onSubmit={submit} onDismiss={onClose} aria-labelledby="project-workspace-title">
+        <header className="ui-modal-header">
           <div className="project-workspace-title">
-            <span className="project-workspace-icon" aria-hidden="true"><FolderKanban size={20} /></span>
-            <div>
-              <p className="eyebrow">{tx(mode === "create" ? "项目空间 / 新建" : "项目空间 / 查看与配置")}</p>
-              <div className="project-workspace-title-row">
-                <h2 id="project-workspace-title">{title}</h2>
-                {project ? <StatusPill status={project.status} /> : null}
-              </div>
-              <p>{ui("在同一个工作台中管理项目信息、团队访问、成员和额度。")}</p>
+            <div className="project-workspace-title-row">
+              <h2 id="project-workspace-title">{title}</h2>
+              {project ? <StatusPill status={project.status} /> : null}
             </div>
           </div>
-          <div className="project-workspace-header-actions">
-            {mode === "view" && project ? (
-              <>
-                <button className="secondary-button" onClick={onIssueKey} type="button"><KeyRound size={15} />{tx("发放 Key")}</button>
-                <button className="button" onClick={onEdit} type="button"><Pencil size={15} />{ui("编辑项目")}</button>
-              </>
-            ) : null}
-            <button className="icon-button" onClick={onClose} type="button" title={tx("关闭")}><X size={18} /></button>
-          </div>
+          <Button variant="ghost" onClick={onClose} type="button" aria-label={tx("关闭窗口")}><X size={16} /></Button>
         </header>
 
-        <div className="project-workspace-summary" aria-label={tx("当前配置")}>
-          {!consumerProject ? <><span><strong>{ui("主团队")}</strong>{draft.primary_team_id ? teamLabel(data, draft.primary_team_id) : tx("待选择")}</span>
-          <span><strong>{ui("团队访问")}</strong>{countWithUnit(teamCount, "个团队", "team", "チーム")}</span></> : <span>{ui("C 端默认项目无需关联团队，模型范围适用于所有 C 端用户。")}</span>}
-          <span><strong>{ui("项目成员")}</strong>{project ? countWithUnit(projectMembersForProject(data, project.id).length, "人", "member", "人") : tx("创建后配置")}</span>
-          <span><strong>{ui("项目额度")}</strong>{projectQuotaPolicy(data, project ?? ({ id: "" } as Project)) ? tx("已配置") : tx("未配置")}</span>
-        </div>
-
-        <div className="project-workspace-body">
+        <div className="project-workspace-body modal-scroll-body">
+          <div className="project-workspace-summary" aria-label={tx("当前配置")}>
+            {!consumerProject ? <><span><strong>{tx("主团队")}</strong>{draft.primary_team_id ? teamLabel(data, draft.primary_team_id) : tx("待选择")}</span>
+            <span><strong>{ui("团队访问")}</strong>{countWithUnit(teamCount, "个团队", "team", "チーム")}</span></> : <span>{ui("C 端默认项目无需关联团队，模型范围适用于所有 C 端用户。")}</span>}
+            {project ? <>
+              <span><strong>{tx("项目成员")}</strong>{countWithUnit(projectMembersForProject(data, project.id).length, "人", "member", "人")}</span>
+              <span><strong>{tx("项目额度")}</strong>{projectQuotaPolicy(data, project) ? tx("已配置") : tx("未配置")}</span>
+            </> : null}
+          </div>
           <ProjectSection
             icon={<FolderKanban size={18} />}
-            index="01"
             title="基本信息"
             description={ui("定义项目的名称、负责人、成本中心和启用状态。")}
           >
             {editable ? (
               <div className="project-basics-grid">
                 <label className="field">
-                  <span>{ui("项目名称")}</span>
-                  <input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required />
+                  <span>{tx("项目名称")}<RequiredMark /></span>
+                  <Input size="md" placeholder={tx("请输入项目名称")} value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required />
                 </label>
                 <label className="field">
                   <span>{tx("状态")}</span>
-                  <select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}>
+                  <Select value={draft.status} onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}>
                     <option value="active">{tx("启用")}</option>
                     <option value="disabled">{tx("停用")}</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="field">
-                  <span>{ui("项目负责人")}</span>
-                  <select value={draft.owner_user_id} onChange={(event) => setDraft((current) => ({ ...current, owner_user_id: event.target.value }))}>
-                    <option value="">{tx("请选择")}</option>
+                  <span id={ownerFieldID}>{tx("负责人")}</span>
+                  <Select aria-labelledby={ownerFieldID} aria-describedby={`${ownerFieldID}-help`} value={draft.owner_user_id} onChange={(event) => setDraft((current) => ({ ...current, owner_user_id: event.target.value }))}>
+                    <option value="">{tx("请选择负责人")}</option>
                     {userSelectOptions(data).map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
-                  </select>
-                  <small>{ui("负责人默认拥有该项目的 Key 管理权限。")}</small>
+                  </Select>
+                  <small id={`${ownerFieldID}-help`}>{ui("负责人默认拥有该项目的 Key 管理权限。")}</small>
                 </label>
                 <label className="field">
                   <span>{tx("成本中心")}</span>
-                  <select value={draft.cost_center} onChange={(event) => setDraft((current) => ({ ...current, cost_center: event.target.value }))}>
-                    <option value="">{tx("请选择")}</option>
+                  <Select value={draft.cost_center} onChange={(event) => setDraft((current) => ({ ...current, cost_center: event.target.value }))}>
+                    <option value="">{tx("请选择成本中心")}</option>
                     {costCenterSelectOptions(data).map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </div>
             ) : (
               <div className="project-readonly-grid">
-                <ProjectSummaryField label={ui("项目名称")} value={project?.name || "-"} />
+                <ProjectSummaryField label={tx("项目名称")} value={project?.name || "-"} />
                 <ProjectSummaryField label="状态" value={project?.status === "active" ? tx("启用") : tx("停用")} />
                 <ProjectSummaryField label={ui("项目负责人")} value={ownerUserLabel(data, project?.owner_user_id ?? "")} />
                 <ProjectSummaryField label="成本中心" value={costCenterLabel(data, project?.cost_center ?? "")} />
@@ -315,11 +304,9 @@ export function ProjectWorkspace({
 
           {!consumerProject ? <ProjectSection
             icon={<ShieldCheck size={18} />}
-            index="02"
             title={ui("团队与权限")}
             description={ui("主团队承担成本、审批和责任归属；协作团队按所选角色获得项目访问权限。")}
-            action={mode === "view" ? <button className="text-button" onClick={onEdit} type="button">{ui("管理团队")}</button> : null}
-            emphasized
+            action={mode === "view" ? <Button variant="ghost" size="sm" className="text-button" onClick={onEdit} type="button">{ui("管理团队")}</Button> : null}
           >
             {editable ? (
               <ProjectTeamsEditor draft={draft} data={data} onChange={setDraft} onPrimaryTeamChange={changePrimaryTeam} />
@@ -328,23 +315,17 @@ export function ProjectWorkspace({
             ) : null}
           </ProjectSection> : null}
 
-          <ProjectSection
+          {project ? <ProjectSection
             icon={<UsersRound size={18} />}
-            index="03"
             title={ui("项目成员")}
             description={ui("直接授权给个人；个人角色与所属团队权限按最高角色合并。")}
-            action={project ? <button className="secondary-button compact-button" onClick={onCreateMember} type="button"><Plus size={15} />{tx("添加成员")}</button> : null}
+            action={project ? <Button variant="secondary" size="sm" onClick={onCreateMember} type="button"><Plus size={15} />{tx("添加成员")}</Button> : null}
           >
-            {project ? (
-              <ProjectMembersSection data={data} project={project} onEditMember={onEditMember} onDeleteMember={onDeleteMember} />
-            ) : (
-              <ProjectPendingSection text="创建项目后即可继续添加成员，页面会保留同样的配置结构。" />
-            )}
-          </ProjectSection>
+            <ProjectMembersSection data={data} project={project} onEditMember={onEditMember} onDeleteMember={onDeleteMember} />
+          </ProjectSection> : null}
 
           <ProjectSection
             icon={<Gauge size={18} />}
-            index="04"
             title="模型访问"
             description={ui("项目模型访问规则先于路由执行，项目内 API Key 只能在此范围内进一步收窄。")}
           >
@@ -352,11 +333,11 @@ export function ProjectWorkspace({
               <div className="project-model-access">
                 <label className="field project-model-access-mode">
                   <span>{tx("模型访问模式")}</span>
-                  <select value={draft.model_access_mode} onChange={(event) => setDraft((current) => ({ ...current, model_access_mode: event.target.value as ProjectWorkspaceDraft["model_access_mode"] }))}>
+                  <Select value={draft.model_access_mode} onChange={(event) => setDraft((current) => ({ ...current, model_access_mode: event.target.value as ProjectWorkspaceDraft["model_access_mode"] }))}>
                     <option value="inherit">{tx("继承全部已启用模型")}</option>
                     <option value="restricted">{tx("指定模型允许列表")}</option>
                     <option value="excluded">{tx("指定模型禁用列表")}</option>
-                  </select>
+                  </Select>
                   <small>{ui("Key 的允许列表会与项目范围取交集，不能扩大项目权限。")}</small>
                 </label>
                 {draft.model_access_mode !== "inherit" ? (
@@ -375,7 +356,7 @@ export function ProjectWorkspace({
             ) : (
               <div className="project-readonly-grid">
                 {editable && !canEditModelScope ? (
-                  <p className="project-model-access-notice">{ui("项目模型范围由平台管理员统一设置。你可以通过用户模型权限和 Key 的允许列表进一步收窄，但不能扩大范围。")}</p>
+                  <Alert variant="info">{ui("项目模型范围由平台管理员统一设置。你可以通过用户模型权限和 Key 的允许列表进一步收窄，但不能扩大范围。")}</Alert>
                 ) : null}
                 <ProjectSummaryField label="模型访问模式" value={tx(draft.model_access_mode === "inherit" ? "继承全部已启用模型" : draft.model_access_mode === "excluded" ? "指定模型禁用列表" : "指定模型允许列表")} />
                 <ProjectSummaryField label={draft.model_access_mode === "excluded" ? "项目模型禁用列表" : "模型允许列表"} value={draft.model_access_mode === "inherit" ? tx("继承上级范围") : draft.model_access_mode === "excluded" ? draft.excluded_models.join(", ") || tx("未禁用任何模型") : draft.allowed_models.join(", ") || tx("禁止全部模型")} />
@@ -383,59 +364,47 @@ export function ProjectWorkspace({
             )}
           </ProjectSection>
 
-          <ProjectSection
+          {project ? <ProjectSection
             icon={<Gauge size={18} />}
-            index="05"
             title={ui("项目额度")}
             description={ui("配置项目专属请求、Token、成本和并发额度。")}
           >
-            {project ? (
-              <ProjectQuotaSection data={data} project={project} onAction={onAction} />
-            ) : (
-              <ProjectPendingSection text="创建项目后即可配置专属额度；Key 自身额度仍会叠加生效。" />
-            )}
-          </ProjectSection>
+            <ProjectQuotaSection data={data} project={project} onAction={onAction} />
+          </ProjectSection> : null}
         </div>
 
-        <footer className="project-workspace-actions">
-          <div>
-            {consumerProject ? <span>{ui("C 端默认项目无需关联团队，模型范围适用于所有 C 端用户。")}</span> : editable ? <span>{ui("团队设置与基本信息将一起保存。")}</span> : <span>{ui("团队配置始终在项目工作台中显性展示。")}</span>}
-          </div>
-          <div>
-            <button className="secondary-button" onClick={onClose} type="button">{tx(editable ? "取消" : "关闭")}</button>
-            {editable ? <button className="button" disabled={loading} type="submit">{tx(mode === "create" ? "创建项目" : "保存更改")}</button> : null}
-          </div>
-        </footer>
-      </form>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose} type="button">{tx(editable ? "取消" : "关闭")}</Button>
+          {editable ? <Button variant="primary" disabled={loading} type="submit">{tx(mode === "create" ? "创建项目" : "保存更改")}</Button> : project ? <>
+            <Button variant="secondary" onClick={onIssueKey} type="button"><KeyRound size={15} />{tx("发放 Key")}</Button>
+            <Button variant="primary" onClick={onEdit} type="button"><Pencil size={15} />{ui("编辑项目")}</Button>
+          </> : null}
+        </ModalFooter>
+      </ModalFrame>
     </div>
   );
 }
 
 function ProjectSection({
   icon,
-  index,
   title,
   description,
   action,
-  emphasized = false,
   children,
 }: {
   icon: React.ReactNode;
-  index: string;
   title: string;
   description: string;
   action?: React.ReactNode;
-  emphasized?: boolean;
   children: React.ReactNode;
 }) {
   const ui = useCustomerTerminology();
   return (
-    <section className={`project-workspace-section${emphasized ? " emphasized" : ""}`}>
+    <section className="project-workspace-section">
       <div className="project-workspace-section-head">
         <div className="project-section-heading">
           <span className="project-section-icon">{icon}</span>
           <div>
-            <span>{index}</span>
             <h3>{ui(title)}</h3>
             <p>{ui(description)}</p>
           </div>
@@ -481,55 +450,31 @@ function ProjectTeamsEditor({
 
   return (
     <div className="project-teams-editor">
-      <div className="project-team-guidance">
-        <ShieldCheck size={17} />
-        <div>
-          <strong>{tx("责任归属和访问权限分开配置")}</strong>
-          <span>{ui("主团队决定成本归属、额度审批和默认责任；团队角色决定哪些成员可以访问项目。")}</span>
-        </div>
-      </div>
-
-      <div className="project-primary-team-card">
-        <div className="project-team-card-title">
-          <div>
-            <strong>{ui("主团队（必选）")}</strong>
-            <span className="project-team-kind">{ui("责任团队")}</span>
-          </div>
-          <p>{tx("只能有 1 个，用于成本归属、额度审批和默认责任。")}</p>
-        </div>
-        <div className="project-team-editor-grid">
-          <label className="field">
-            <span>{ui("主团队")}</span>
-            <select value={draft.primary_team_id} onChange={(event) => onPrimaryTeamChange(event.target.value)} required>
-              <option value="">{ui("选择主团队")}</option>
-              {options.map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
-            </select>
-          </label>
-          <TeamRoleField
-            label={ui("团队在项目中的权限")}
-            role={draft.primary_role}
-            includeLegacy
-            onChange={(role) => onChange((current) => ({ ...current, primary_role: role }))}
-          />
-        </div>
+      <div className="project-team-editor-grid">
+        <label className="field">
+          <span>{tx("主团队")}<RequiredMark /></span>
+          <Select value={draft.primary_team_id} onChange={(event) => onPrimaryTeamChange(event.target.value)} required>
+            <option value="">{tx("请选择主团队")}</option>
+            {options.map((option) => <option key={option.value} value={option.value}>{tx(option.label)}</option>)}
+          </Select>
+        </label>
+        <TeamRoleField
+          label={tx("团队角色")}
+          role={draft.primary_role}
+          includeLegacy={draft.primary_role === "team_leader"}
+          onChange={(role) => onChange((current) => ({ ...current, primary_role: role }))}
+        />
       </div>
 
       <div className="project-additional-teams">
-        <div className="project-additional-teams-head">
-          <div>
-            <strong>{ui("协作团队（可选）")}</strong>
-            <span>{ui("添加后，该团队成员将按所选项目角色获得访问权限。")}</span>
-          </div>
-        </div>
+        <h4>{tx("协作团队")}</h4>
         <div className="project-team-draft-list">
-          {draft.additional_teams.length === 0 ? (
-            <div className="project-team-empty"><UsersRound size={18} /><span>{ui("暂无协作团队。需要跨团队协作时可添加。")}</span></div>
-          ) : draft.additional_teams.map((row) => (
+          {draft.additional_teams.map((row) => (
             <div className="project-team-draft-row" key={row.key}>
               <label className="field">
-                <span>{ui("协作团队")}</span>
-                <select value={row.team_id} onChange={(event) => updateAdditional(row.key, { team_id: event.target.value })}>
-                  <option value="">{tx("请选择")}</option>
+                <span>{tx("协作团队")}</span>
+                <Select value={row.team_id} onChange={(event) => updateAdditional(row.key, { team_id: event.target.value })}>
+                  <option value="">{tx("请选择协作团队")}</option>
                   {options.map((option) => (
                     <option
                       disabled={selectedTeamIDs.has(option.value) && option.value !== row.team_id}
@@ -539,29 +484,29 @@ function ProjectTeamsEditor({
                       {tx(option.label)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <TeamRoleField
-                label={ui("团队项目角色")}
+                label={tx("团队角色")}
                 role={row.role}
                 includeLegacy={row.role === "team_leader"}
                 onChange={(role) => updateAdditional(row.key, { role })}
               />
-              <button
-                className="danger-button project-team-remove"
+              <Button variant="ghost" size="sm"
+                className="text-button danger project-team-remove" aria-label={ui("移除团队")}
                 onClick={() => onChange((current) => ({ ...current, additional_teams: current.additional_teams.filter((item) => item.key !== row.key) }))}
                 title={ui("移除团队")}
                 type="button"
               >
-                <Trash2 size={15} />
-              </button>
+                {tx("删除")}
+              </Button>
             </div>
           ))}
         </div>
-        <button className="project-add-team-button" onClick={() => onChange((current) => ({ ...current, additional_teams: [...current.additional_teams, teamDraftRow()] }))} type="button">
+        <Button variant="secondary" size="sm" className="project-add-team-button" onClick={() => onChange((current) => ({ ...current, additional_teams: [...current.additional_teams, teamDraftRow()] }))} type="button">
           <Plus size={16} />
           {tx(draft.additional_teams.length === 0 ? "添加协作团队" : "再添加一个团队")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -579,16 +524,17 @@ function TeamRoleField({
   onChange: (role: ProjectTeam["role"]) => void;
 }) {
   const ui = useCustomerTerminology();
+  const labelID = useId();
   return (
-    <label className="field project-team-role-field">
-      <span>{ui(label)}</span>
-      <select value={role} onChange={(event) => onChange(event.target.value as ProjectTeam["role"])}>
-        {includeLegacy ? <option value="team_leader">{ui("仅团队负责人（兼容）")}</option> : null}
+    <label className="field">
+      <span id={labelID}>{label}</span>
+      <Select aria-labelledby={labelID} aria-describedby={`${labelID}-help`} value={role} onChange={(event) => onChange(event.target.value as ProjectTeam["role"])}>
+        {includeLegacy ? <option value="team_leader">{tx("仅团队负责人（兼容）")}</option> : null}
         <option value="viewer">{tx("只读成员")}</option>
         <option value="developer">{tx("开发成员")}</option>
-        <option value="maintainer">{ui("项目维护者")}</option>
-      </select>
-      <small>{ui(projectTeamRoleDescription(role))}</small>
+        <option value="maintainer">{tx("项目维护者")}</option>
+      </Select>
+      <small id={`${labelID}-help`}>{ui(projectTeamRoleDescription(role))}</small>
     </label>
   );
 }
@@ -624,25 +570,25 @@ function ProjectTeamsOverview({ data, project }: { data: AppData; project: Proje
       <div className={`project-primary-team-card${primary ? "" : " missing"}`}>
         <div className="project-team-card-title">
           <div>
-            <strong>{ui("主团队")}</strong>
+            <strong>{tx("主团队")}</strong>
             <span className="project-team-kind">{ui("责任团队")}</span>
           </div>
           <p>{ui("负责项目成本归属、额度审批和最终责任。")}</p>
         </div>
         {primary ? <ProjectTeamAccessRow data={data} link={primary} /> : (
-          <div className="project-team-warning"><CircleAlert size={16} /><span>{ui("尚未设置主团队，请立即进入编辑模式完成配置。")}</span></div>
+          <Alert variant="warning" compact><CircleAlert size={16} /><span>{ui("尚未设置主团队，请立即进入编辑模式完成配置。")}</span></Alert>
         )}
       </div>
       <div className="project-additional-teams">
         <div className="project-additional-teams-head">
           <div>
-            <strong>{ui("协作团队")}</strong>
+            <strong>{tx("协作团队")}</strong>
             <span>{ui("通过团队关系获得项目访问权限。")}</span>
           </div>
           <span>{countWithUnit(additional.length, "个团队", "team", "チーム")}</span>
         </div>
         {additional.length === 0 ? (
-          <div className="project-team-empty"><UsersRound size={18} /><span>{ui("暂无协作团队。需要跨团队协作时可添加。")}</span></div>
+          <div className="empty project-team-empty"><UsersRound size={18} /><span>{ui("暂无协作团队。需要跨团队协作时可添加。")}</span></div>
         ) : (
           <div className="project-team-access-list">
             {additional.map((link) => <ProjectTeamAccessRow data={data} key={link.team_id} link={link} />)}
@@ -709,16 +655,6 @@ function ProjectMembersSection({
   );
 }
 
-function ProjectPendingSection({ text }: { text: string }) {
-  const ui = useCustomerTerminology();
-  return (
-    <div className="project-workspace-pending">
-      <CircleAlert size={17} />
-      <span>{ui(text)}</span>
-    </div>
-  );
-}
-
 function ProjectQuotaSection({
   data,
   project,
@@ -763,33 +699,31 @@ function ProjectQuotaSection({
         </div>
       ) : null}
 
-      <label className="field project-quota-status-field">
-        <span>{tx("状态")}</span>
-        <select value={values.status} onChange={(event) => setValues((current) => ({ ...current, status: event.target.value }))}>
-          <option value="active">{tx("启用")}</option>
-          <option value="disabled">{tx("停用")}</option>
-        </select>
-      </label>
-
       <div className="project-quota-grid">
         {projectQuotaFields.map((field) => (
           <label className="field" key={field.key}>
             <span>{ui(field.label)}</span>
-            <input
+            <Input size="md"
               min="0"
               type="number"
               value={values[field.key]}
               onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
             />
-            {field.suffix ? <small>{field.suffix}</small> : null}
           </label>
         ))}
+        <label className="field">
+          <span>{tx("状态")}</span>
+          <Select value={values.status} onChange={(event) => setValues((current) => ({ ...current, status: event.target.value }))}>
+            <option value="active">{tx("启用")}</option>
+            <option value="disabled">{tx("停用")}</option>
+          </Select>
+        </label>
       </div>
 
       <div className="project-quota-actions">
         {quotaIssue && !pendingApproval ? (
-          <button
-            className="secondary-button"
+          <Button
+            variant="secondary"
             onClick={() => onAction({
               label: "提升额度申请",
               title: "提交项目额度提升审批",
@@ -799,10 +733,10 @@ function ProjectQuotaSection({
             type="button"
           >
             {tx("提升额度申请")}
-          </button>
+          </Button>
         ) : null}
-        <button
-          className="button"
+        <Button
+          variant="primary"
           onClick={() => onAction({
             label: "保存额度",
             title: "保存项目额度",
@@ -812,7 +746,7 @@ function ProjectQuotaSection({
           type="button"
         >
           {tx("保存额度")}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -23,10 +23,7 @@ func TestRetrievalBillingPreservesFreeCostsAndRejectsNegativeCounters(t *testing
 				writeJSON(w, 200, body)
 			}))
 			defer upstream.Close()
-			store := newTestMemoryStore(t)
-			if err := SeedDemoData(store); err != nil {
-				t.Fatal(err)
-			}
+			store := newDemoTestMemoryStore(t)
 			store.AddProvider(Provider{ID: "billing-rerank", Type: ProviderOpenAICompatible, BaseURL: upstream.URL, Status: StatusActive, Healthy: true, Options: map[string]string{"rerank_protocol": "cohere"}})
 			store.AddModel(Model{Name: "billing-rerank", Modality: "rerank", Status: StatusActive, Metadata: map[string]string{retrievalSearchUnitPriceKey: tc.tenant}})
 			store.AddProviderModel(ProviderModel{ProviderID: "billing-rerank", UpstreamModel: "model", Modality: "rerank", Metadata: map[string]string{retrievalSearchUnitPriceKey: "0.001"}})

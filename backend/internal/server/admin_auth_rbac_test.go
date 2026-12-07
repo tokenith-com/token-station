@@ -341,10 +341,7 @@ func countProjectMembers(items []AdminResource, projectID string, userID string)
 }
 
 func TestRBACAndAdminAuditEvents(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	viewer, err := store.CreateAdminUser(AdminUser{
 		Username: "viewer",
 		Name:     "Viewer",

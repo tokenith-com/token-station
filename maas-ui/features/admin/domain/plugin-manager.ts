@@ -60,6 +60,7 @@ export type PluginManagerPluginPayload = PluginManagerLifecyclePayload & {
   name?: string;
   version?: string;
   source?: string;
+  kinds?: readonly string[];
   distribution?: PluginManagerDistributionPayload | null;
   lifecycle?: PluginManagerLifecyclePayload | null;
 };
@@ -191,7 +192,9 @@ export function pluginManagerDisplayState(input: PluginManagerDisplayInput): Plu
   const toggleable = installed && !lifecycle.mandatory;
   const mutable = toggleable && !builtIn;
   const updateAvailable = Boolean(marketplace?.update_available) || (!marketplace && distributionReady && !builtIn);
-  const nextStatus = toggleable ? pluginManagerNextStatus(lifecycle.status) : undefined;
+  const proposedStatus = toggleable ? pluginManagerNextStatus(lifecycle.status) : undefined;
+  const systemPlugin = isSystemPlugin(plugin);
+  const nextStatus = systemPlugin && proposedStatus === "disabled" ? undefined : proposedStatus;
   const operationAvailable = installed && lifecycle.loadable && lifecycle.status !== "pending_restart" && lifecycle.status !== "failed_validation";
 
   return {
@@ -204,13 +207,21 @@ export function pluginManagerDisplayState(input: PluginManagerDisplayInput): Plu
     actions: {
       install: actionState(!installed && distributionReady, "安装插件", "安装中", installed ? "already_installed" : "missing_distribution"),
       enable: actionState(toggleable && lifecycle.status === "disabled", "启用", "更新中", toggleDisabledReason({ mandatory: lifecycle.mandatory, installed })),
-      disable: actionState(toggleable && nextStatus === "disabled", "禁用", "更新中", toggleDisabledReason({ mandatory: lifecycle.mandatory, installed })),
+      disable: actionState(nextStatus === "disabled", "禁用", "更新中", toggleDisabledReason({ mandatory: lifecycle.mandatory || systemPlugin, installed })),
       update: actionState(installed && !builtIn && updateAvailable && distributionReady, "更新", "更新中", builtIn ? "built_in" : distributionReady ? "not_applicable" : "missing_distribution"),
       uninstall: actionState(mutable, "卸载", "卸载中", actionDisabledReason({ builtIn, mandatory: lifecycle.mandatory, installed })),
       rollback: actionState(mutable && lifecycle.rollbackAvailable, "回滚", "回滚中", lifecycle.rollbackAvailable ? actionDisabledReason({ builtIn, mandatory: lifecycle.mandatory, installed }) : "not_applicable"),
       operation: actionState(operationAvailable, "执行", "执行中", installed ? "not_applicable" : "not_installed"),
     },
   };
+}
+
+export function isSystemPlugin(plugin?: PluginManagerPluginPayload | null) {
+  return plugin?.source === "built_in" && Boolean(
+    plugin.id === "tokenhub.admin.core-provider" ||
+    plugin.id === "tokenhub.admin.plugin-ecosystem" ||
+    (plugin.id?.startsWith("tokenhub.admin.") && plugin.kinds?.includes("admin_ui"))
+  );
 }
 
 function toggleDisabledReason(flags: { mandatory: boolean; installed: boolean }): PluginManagerActionState["disabledReason"] {

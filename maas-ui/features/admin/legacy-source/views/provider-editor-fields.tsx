@@ -1,3 +1,4 @@
+import { RequiredMark, Textarea, Select, UnstyledButton, Input } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
 import { Boxes, KeyRound, Search, Server, UserRoundCheck } from "lucide-react";
 import { type FieldConfig, type ProviderCredentialMode } from "../core/types";
@@ -23,13 +24,13 @@ export function ProviderInlineField({
   if (field.type === "select") {
     return (
       <label className="field" data-field-key={field.key}>
-        <span>{ui(field.label)}</span>
-        <select value={value} onChange={(event) => { clearCustomValidity(event); onChange(event.target.value); }} onInvalid={handleRequiredFieldInvalid} required={field.required}>
+        <span>{ui(field.label)}{(field.required) && <RequiredMark />}</span>
+        <Select value={value} onChange={(event) => { clearCustomValidity(event); onChange(event.target.value); }} onInvalid={handleRequiredFieldInvalid} required={field.required}>
           <option value="">{tx("请选择")}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>{tx(option.label)}</option>
           ))}
-        </select>
+        </Select>
         {field.help ? <small>{ui(field.help)}</small> : null}
       </label>
     );
@@ -37,8 +38,8 @@ export function ProviderInlineField({
   if (field.type === "textarea") {
     return (
       <label className="field" data-field-key={field.key}>
-        <span>{ui(field.label)}</span>
-        <textarea
+        <span>{ui(field.label)}{(field.required) && <RequiredMark />}</span>
+        <Textarea
           autoComplete={autoComplete}
           data-1p-ignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
           data-lpignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
@@ -59,12 +60,12 @@ export function ProviderInlineField({
       <label className="field" data-field-key={field.key}>
         <span>{ui(field.label)}</span>
         <div className="boolean-toggle" role="radiogroup" aria-label={ui(field.label)}>
-          <button aria-checked={checked} className={checked ? "active" : ""} onClick={() => onChange("true")} role="radio" type="button">
+          <UnstyledButton aria-checked={checked} className={checked ? "active" : ""} onClick={() => onChange("true")} role="radio" type="button">
             {tx("开启")}
-          </button>
-          <button aria-checked={!checked} className={!checked ? "active" : ""} onClick={() => onChange("false")} role="radio" type="button">
-            {tx("关闭开关")}
-          </button>
+          </UnstyledButton>
+          <UnstyledButton aria-checked={!checked} className={!checked ? "active" : ""} onClick={() => onChange("false")} role="radio" type="button">
+            {tx("关闭")}
+          </UnstyledButton>
         </div>
         {field.help ? <small>{ui(field.help)}</small> : null}
       </label>
@@ -72,8 +73,8 @@ export function ProviderInlineField({
   }
   return (
     <label className="field" data-field-key={field.key}>
-      <span>{ui(field.label)}</span>
-      <input
+      <span>{ui(field.label)}{(field.required) && <RequiredMark />}</span>
+      <Input
         autoComplete={autoComplete}
         data-1p-ignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}
         data-lpignore={autoComplete === "off" || autoComplete === "new-password" ? "true" : undefined}

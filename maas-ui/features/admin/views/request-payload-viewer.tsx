@@ -1,3 +1,4 @@
+import { Alert, Button, Input, FilterBar, Select } from "@/components/ui";
 import { responseUsage } from "../domain/response-usage";
 import { useMemo, useState } from "react";
 import { copyText } from "../domain/clipboard";
@@ -53,23 +54,25 @@ export function RequestPayloadViewer({ payload }: { payload: RequestPayloadLog |
   function select(next: "request" | "response") { setTab(next); setQuery(""); setCopy(null); }
   if (!payload) return <div className="compact-empty">{tx("这条历史记录没有保存 request / response 快照")}</div>;
   return <section className="request-diagnostics" aria-label={tx("请求与响应")}>
-    <div className="diagnostic-tabs" role="tablist" aria-label={tx("报文类型")}>
-      <button type="button" role="tab" aria-selected={tab === "request"} onClick={() => select("request")}>{tx("请求参数")}</button>
-      <button type="button" role="tab" aria-selected={tab === "response"} onClick={() => select("response")}>{tx("响应内容")}</button>
-    </div>
+    <FilterBar inset>
+      <Select aria-label={tx("报文类型")} value={tab} onChange={event => select(event.target.value === "response" ? "response" : "request")}>
+        <option value="request">{tx("请求参数")}</option>
+        <option value="response">{tx("响应内容")}</option>
+      </Select>
+    </FilterBar>
     <details className="diagnostic-content-disclosure" key={tab}><summary>{tx("展开报文内容")}</summary>
     <div className="diagnostic-tools">
-      <input type="search" aria-label={tx("搜索参数或内容")} placeholder={tx("搜索参数或内容")} value={query} onChange={event => setQuery(event.target.value)} />
-      <button type="button" onClick={() => setRaw(value => !value)}>{raw ? tx("参数树") : tx("原始内容")}</button>
-      {!raw && parsed.valid ? <button type="button" onClick={() => setExpanded(value => !value)}>{expanded ? tx("收起嵌套") : tx("全部展开")}</button> : null}
-      <button type="button" disabled={!body} onClick={async () => { const copiedBody = body; const ok = await copyText(copiedBody); setCopy(ok ? "ok" : "failed"); }}>{tx("复制内容")}</button>
+      <Input size="sm" type="search" aria-label={tx("搜索参数或内容")} placeholder={tx("搜索参数或内容")} value={query} onChange={event => setQuery(event.target.value)} />
+      <Button variant="secondary" size="sm" type="button" onClick={() => setRaw(value => !value)}>{raw ? tx("参数树") : tx("原始内容")}</Button>
+      {!raw && parsed.valid ? <Button variant="secondary" size="sm" type="button" onClick={() => setExpanded(value => !value)}>{expanded ? tx("收起嵌套") : tx("全部展开")}</Button> : null}
+      <Button variant="secondary" size="sm" type="button" disabled={!body} onClick={async () => { const copiedBody = body; const ok = await copyText(copiedBody); setCopy(ok ? "ok" : "failed"); }}>{tx("复制内容")}</Button>
       {copy ? <span role="status">{copy === "ok" ? tx("已复制") : tx("复制失败，请选中文本手动复制。")}</span> : null}
     </div>
-    {truncated || streamTruncated ? <p className="diagnostic-warning">{tx("内容已截断，仅展示已保存的部分。")}</p> : null}
-    {tab === "response" && stream?.stream === true ? <p className="diagnostic-notice">{stream.capture_kind === "bounded_sse_events"
+    {truncated || streamTruncated ? <Alert variant="warning" compact>{tx("内容已截断，仅展示已保存的部分。")}</Alert> : null}
+    {tab === "response" && stream?.stream === true ? <Alert variant="info">{stream.capture_kind === "bounded_sse_events"
       ? tx("以下为已采集的脱敏流事件，不是完整网络报文。") : tx("此历史流仅保存状态摘要，未采集响应正文。")}
-      {stream.capture_kind === "bounded_sse_events" ? <span> {stream.terminal_observed === true ? tx("已观测到协议结束标记") : tx("已保存范围内未观测到结束标记")}</span> : null}</p> : null}
-    <div role="tabpanel" aria-label={tab === "request" ? tx("请求参数") : tx("响应内容")} className="diagnostic-body">
+      {stream.capture_kind === "bounded_sse_events" ? <span> {stream.terminal_observed === true ? tx("已观测到协议结束标记") : tx("已保存范围内未观测到结束标记")}</span> : null}</Alert> : null}
+    <div role="region" aria-label={tab === "request" ? tx("请求参数") : tx("响应内容")} className="diagnostic-body">
       {!body ? <p className="compact-empty">{tx(tab === "request" ? "未记录请求内容" : "未记录响应内容")}</p>
         : raw || !parsed.valid ? <><p className="diagnostic-caption">{!parsed.valid ? tx("非完整 JSON，按原始文本展示") : normalizedQuery ? tx("仅显示匹配行；复制仍包含已保存的完整内容。") : tx("已保存的脱敏内容")}</p><pre>{filtered || tx("没有匹配项")}</pre></>
         : <JSONTree key={`${tab}:${expanded}:${normalizedQuery}`} value={parsed.value} query={normalizedQuery} expanded={expanded} />}

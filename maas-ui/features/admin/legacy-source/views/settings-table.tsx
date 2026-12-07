@@ -1,229 +1,45 @@
+import { EmptyState, Alert, DataTableFrame, Button, FormSection, Select, ModalFrame, Workspace } from "@/components/ui";
 import { useCustomerTerminology } from "../../i18n/customer-copy";
-import { Edit3, Info, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
-import Link from "next/link";
-import { type FormEvent, useMemo, useState } from "react";
-import { type AdminResource, type AdminUser, type ApiContext, type APIKey, type AppData, type ModalState, type Model, type ModelRoute, type ResourceAction, type ResourceConfig, type SettingsTabKey, type ToolbarAction, type ViewKey } from "../core/types";
-import { filterRows } from "../domain/catalog";
-import { readPath, rowID, stringifyValue } from "../domain/entities";
-import { formatNumber, formatTime } from "../domain/formatting";
-import { LanguageSwitcher, languageOptionLabel } from "../i18n/language-switcher";
-import { type AppLanguage, countWithLabel, displayText, languageOptions, translatedCell, tx } from "../i18n/runtime";
+import { X, Gauge, Inbox, Search } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { type AdminResource, type AdminUser, type ApiContext, type AppData, type ModalState, type Model, type ModelRoute, type ResourceConfig, type ViewKey } from "../core/types";
+import { formatNumber } from "../domain/formatting";
+import { countWithLabel, displayText, tx } from "../i18n/runtime";
 import { defaultFormValues, testProviderEgress } from "../resources/payloads";
-import { apiKeyStatusAction, APIKeyDownloadMenu, APIKeyStatusSwitch } from "../resources/project-key-config";
-import { identityProviderConfig, roleConfig, systemSettingConfig } from "../resources/settings-config";
-import { usePagination } from "../shared/pagination";
-import { useModalFocus } from "../shared/modal-focus";
-import { ConfirmDialog, FieldInput, StatusPill } from "../shared/ui";
+import { groupGatewaySettingFields, systemSettingConfig } from "../resources/settings-config";
+import { ConfirmDialog, FieldInput } from "../shared/ui";
 import { identityProviderInitialFormValues, identityProviderTemplatesFromData } from "../shared/auth";
-import { CrudView } from "./crud-projects";
 import { IdentityProviderEditModal } from "./modals";
 import { ModelCreateModal } from "./model-create-modal";
 import { AdminUIRouteDetailPanels } from "./admin-ui-route-detail-panels";
-import { AdminUISettingsPanels } from "./admin-ui-settings-panels";
+import { SystemSettingsPanel } from "../../views/system-settings-panel";
 
 export function SettingsView({
   data,
-  api,
-  activeTab,
-  language,
-  onLanguageChange,
   onRestoreModelCatalog,
-  onCreate,
+  catalogSyncing,
+  catalogSyncedAt,
   onEdit,
-  onDelete,
-  onAction,
-  onToolbarAction,
 }: {
   data: AppData;
-  api: ApiContext;
-  activeTab: SettingsTabKey;
-  language: AppLanguage;
-  onLanguageChange: (language: AppLanguage) => void;
   onRestoreModelCatalog: () => void;
-  onCreate: (config: ResourceConfig<AdminResource>) => void;
+  catalogSyncing?: boolean;
+  catalogSyncedAt?: Date;
   onEdit: (config: ResourceConfig<AdminResource>, item: AdminResource) => void;
-  onDelete: (config: ResourceConfig<AdminResource>, item: AdminResource) => void;
-  onAction: (action: ResourceAction<AdminResource>, item: AdminResource) => void;
-  onToolbarAction: (action: ToolbarAction, items: AdminResource[]) => void;
 }) {
-  const configs = useMemo(() => [systemSettingConfig(), roleConfig(), identityProviderConfig()], []);
-  const activeConfig = configs.find((config) => config.view === activeTab) ?? configs[0];
-  const [queries, setQueries] = useState<Record<string, string>>({});
-  const query = queries[activeConfig.view] ?? "";
-  const allItems = activeConfig.list(data);
-  const filteredItems = filterRows(allItems, query);
-  const pagination = usePagination(filteredItems.length, `settings:${activeConfig.view}:${query}`);
-  const pagedItems = useMemo(
-    () => filteredItems.slice(pagination.startIndex, pagination.endIndex),
-    [filteredItems, pagination.startIndex, pagination.endIndex],
-  );
-
+  const config = systemSettingConfig();
   return (
-    <div className="settings-view">
-      {activeConfig.view === "settings" ? (
-        <>
-          <SystemSettingsPanel
-            config={activeConfig}
-            items={filteredItems as AdminResource[]}
-            language={language}
-            onLanguageChange={onLanguageChange}
-            onRestoreModelCatalog={onRestoreModelCatalog}
-            onEdit={(item) => onEdit(activeConfig, item)}
-          />
-          <AdminUISettingsPanels api={api} data={data} />
-        </>
-      ) : (
-        <CrudView
-          config={activeConfig}
-          data={data}
-          items={pagedItems}
-          totalItems={filteredItems.length}
-          loading={false}
-          query={query}
-          pagination={pagination}
-          categoryFilter="all"
-          onCategoryFilter={() => undefined}
-          onQuery={(value) => setQueries((current) => ({ ...current, [activeConfig.view]: value }))}
-          onCreate={() => onCreate(activeConfig)}
-          onEdit={(item) => onEdit(activeConfig, item)}
-          onDelete={(item) => onDelete(activeConfig, item)}
-          onAction={onAction}
-          onToolbarAction={(action) => onToolbarAction(action, filteredItems)}
-        />
-      )}
-    </div>
-  );
-}
-
-export function LanguagePreferenceRow({
-  language,
-  onChange,
-}: {
-  language: AppLanguage;
-  onChange: (language: AppLanguage) => void;
-}) {
-  const current = languageOptions.find((option) => option.value === language) ?? languageOptions[0];
-  return (
-    <div className="system-settings-preference">
-      <div>
-        <p className="eyebrow">{tx("控制台偏好")}</p>
-        <strong>{tx("界面语言")}</strong>
-        <span>{tx("选择控制台显示语言，偏好会保存在当前浏览器。")}</span>
-      </div>
-      <div className="language-card-control">
-        <small>{tx("当前语言")}: {languageOptionLabel(current, language)}</small>
-        <LanguageSwitcher language={language} onChange={onChange} />
-      </div>
-    </div>
-  );
-}
-
-export function SystemSettingsPanel({
-  config,
-  items,
-  language,
-  onLanguageChange,
-  onRestoreModelCatalog,
-  onEdit,
-}: {
-  config: ResourceConfig<AdminResource>;
-  items: AdminResource[];
-  language: AppLanguage;
-  onLanguageChange: (language: AppLanguage) => void;
-  onRestoreModelCatalog: () => void;
-  onEdit: (item: AdminResource) => void;
-}) {
-  const ui = useCustomerTerminology();
-  const current = items.find((item) => item.id === "cfg_gateway") ?? items[0];
-  const settingFields = config.fields.filter((field) => !["name", "description", "status"].includes(field.key));
-  return (
-    <section className="section system-settings-section">
-      <div className="section-header">
-        <h2>{ui(config.eyebrow)}</h2>
-      </div>
-      <div className="section-body">
-        <LanguagePreferenceRow language={language} onChange={onLanguageChange} />
-        <div className="system-settings-preference">
-          <div>
-            <p className="eyebrow">{tx("目录维护")}</p>
-            <strong>{tx("模型参考目录")}</strong>
-            <span>{tx("从配置文件重新同步跟踪模型元数据；不会引入 Provider 模型、创建路由或发布模型。")}</span>
-          </div>
-          <button className="secondary-button" onClick={onRestoreModelCatalog} type="button">
-            <RefreshCw size={16} />
-            {tx("同步模型参考目录")}
-          </button>
-        </div>
-        <div className="system-settings-intro">
-          <div>
-            <p className="eyebrow">{tx("全局平台范围")}</p>
-            <h3>{tx("网关基础设置")}</h3>
-            <p>{tx("这里维护 TokenStation 运行时读取的一组全局默认值；它不是配置模板，也不需要新增多条记录。")}</p>
-          </div>
-          {current ? (
-            <button className="button" onClick={() => onEdit(current)} type="button">
-              <Edit3 size={16} />
-              {tx("编辑配置")}
-            </button>
-          ) : null}
-        </div>
-        {current ? (
-          <>
-            <div className="system-settings-summary">
-              {settingFields.map((field) => (
-                <div className="system-setting-item" key={field.key}>
-                  <span>{ui(field.label)}</span>
-                  <strong>{settingValue(current, field.key)}</strong>
-                  {field.help ? <small>{ui(field.help)}</small> : null}
-                </div>
-              ))}
-            </div>
-            <div className="system-settings-meta">
-              <div>
-                <span>{tx("当前配置记录")}</span>
-                <code>{current.id}</code>
-                <StatusPill status={current.status} />
-              </div>
-              <small>{tx("更新时间")}: {formatTime(current.updated_at ?? "")}</small>
-            </div>
-            {items.length > 1 ? (
-              <div className="system-settings-note" role="note">
-                <Info size={16} />
-                <span>{tx("检测到多条系统设置记录；运行时优先读取 cfg_gateway。请编辑当前配置，不需要新增同类记录。")}</span>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <div className="resource-empty">
-            <div className="resource-empty-icon">
-              <Search size={18} />
-            </div>
-            <strong>{tx("未找到基础设置")}</strong>
-            <span>{tx("系统启动时会初始化默认网关配置；请刷新数据或检查初始化脚本。")}</span>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function settingValue(item: AdminResource, key: string) {
-  return stringifyValue(item.fields?.[key]) || "-";
-}
-
-export function APIKeyFlowHint({ data }: { data: AppData }) {
-  const ui = useCustomerTerminology();
-  return (
-    <div className="workflow-hint">
-      <div>
-        <strong>{tx("Key 归属逻辑")}</strong>
-        <span>{ui("内部应用配置项目下发放的 Key；额度、模型白名单、用量和成本都会归属到该项目。")}</span>
-      </div>
-      <div className="workflow-hint-stats">
-        <span>{countWithLabel(data.projects.length, "个项目")}</span>
-        <span>{countWithLabel(data.keys.length, "个 Key")}</span>
-      </div>
-    </div>
+    <Workspace className="settings-view">
+      <SystemSettingsPanel
+        config={config}
+        data={data}
+        items={config.list(data)}
+        catalogSyncing={catalogSyncing}
+        catalogSyncedAt={catalogSyncedAt}
+        onRestoreModelCatalog={onRestoreModelCatalog}
+        onEdit={item => onEdit(config, item)}
+      />
+    </Workspace>
   );
 }
 
@@ -243,121 +59,7 @@ export function RouteStrategyHint({ data }: { data: AppData }) {
   );
 }
 
-export function EntityTable<T>({
-  config,
-  data,
-  apiBaseURL,
-  items,
-  loading = false,
-  query = "",
-  onCreate,
-  onEdit,
-  onDelete,
-  onAction,
-  onRowClick,
-  rowOpenLabel,
-  selectedRowID,
-  currentUser = null,
-}: {
-  config: ResourceConfig<T>;
-  data: AppData;
-  apiBaseURL?: string;
-  items: T[];
-  loading?: boolean;
-  query?: string;
-  onCreate?: () => void;
-  onEdit: (item: T) => void;
-  onDelete: (item: T) => void;
-  onAction: (action: ResourceAction<T>, item: T) => void;
-  onRowClick?: (item: T) => void;
-  rowOpenLabel?: string;
-  selectedRowID?: string;
-  currentUser?: AdminUser | null;
-}) {
-  const ui = useCustomerTerminology();
-  if (loading && items.length === 0) {
-    return <TableSkeleton columns={Math.max(3, config.columns.length + 1)} rows={5} />;
-  }
-  if (items.length === 0) {
-    return <ResourceEmptyState config={config} query={query} onCreate={onCreate} />;
-  }
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {config.columns.map((column) => (
-              <th key={column.key}>{ui(column.label)}</th>
-            ))}
-            <th>{tx("操作")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const canUpdate = config.canUpdate?.(item, currentUser, data) ?? true;
-            return (
-              <tr
-                className={`${onRowClick ? "clickable-row" : ""} ${selectedRowID === rowID(item) ? "selected-row" : ""}`}
-                key={rowID(item)}
-                onClick={onRowClick ? () => onRowClick(item) : undefined}
-              >
-                {config.columns.map((column) => (
-                  <td key={column.key}>
-                    {config.view === "api-keys" && column.key === "status" ? (
-                      canUpdate ? (
-                        <APIKeyStatusSwitch
-                          item={item as APIKey}
-                          onToggle={(nextStatus) => onAction(apiKeyStatusAction(nextStatus) as unknown as ResourceAction<T>, item)}
-                        />
-                      ) : (
-                        <StatusPill status={(item as APIKey).status} />
-                      )
-                    ) : column.render ? (
-                      translatedCell(column.render(item, data))
-                    ) : (
-                      displayCellValue(readPath(item, column.key))
-                    )}
-                  </td>
-                ))}
-                <td>
-                  <div className="row-actions" onClick={(event) => event.stopPropagation()}>
-                    {config.view === "api-keys" && apiBaseURL ? <APIKeyDownloadMenu baseURL={apiBaseURL} data={data} item={item as APIKey} /> : null}
-                    {onRowClick && rowOpenLabel ? (
-                      <button className="text-button" onClick={() => onRowClick(item)} type="button">
-                        {ui(rowOpenLabel)}
-                      </button>
-                    ) : null}
-                    {(config.actions ?? [])
-                      .filter((action) => action.visible?.(item, currentUser, data) ?? true)
-                      .map((action) => action.href ? (
-                        <Link className="text-button row-action-link" href={action.href(item)} key={action.label} title={ui(action.title ?? action.label)}>
-                          {ui(action.label)}
-                        </Link>
-                      ) : (
-                        <button className="text-button" disabled={loading} key={action.label} onClick={() => onAction(action, item)} title={ui(action.title ?? action.label)} type="button">
-                          {ui(action.label)}
-                        </button>
-                      ))}
-                    {config.update && canUpdate ? (
-                      <button className="text-button" onClick={() => onEdit(item)} type="button">
-                        {tx("编辑")}
-                      </button>
-                    ) : null}
-                    {config.remove && (config.canRemove?.(item, currentUser, data) ?? true) ? (
-                      <button className="danger-button" onClick={() => onDelete(item)} type="button" title={tx("删除")}>
-                        <Trash2 size={15} />
-                      </button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+export { EntityTable } from "../../views/settings-table";
 
 export function displayCellValue(value: unknown) {
   if (typeof value === "string") return displayText(value);
@@ -367,29 +69,15 @@ export function displayCellValue(value: unknown) {
 export function ResourceEmptyState<T>({
   config,
   query,
-  onCreate,
 }: {
   config: ResourceConfig<T>;
   query: string;
-  onCreate?: () => void;
 }) {
   const ui = useCustomerTerminology();
-  const copy = resourceEmptyCopy(config.view, Boolean(query.trim()));
-  return (
-    <div className="resource-empty">
-      <div className="resource-empty-icon">
-        <Search size={18} />
-      </div>
-      <strong>{ui(copy.title)}</strong>
-      <span>{ui(copy.description)}</span>
-      {onCreate && !query.trim() ? (
-        <button className="button" onClick={onCreate} type="button">
-          <Plus size={16} />
-          {ui(config.createLabel ?? "新增")}
-        </button>
-      ) : null}
-    </div>
-  );
+  const filtered = Boolean(query.trim());
+  const copy = resourceEmptyCopy(config.view, filtered);
+  return <EmptyState icon={filtered ? <Search size={18} /> : config.view === "quota-policies" ? <Gauge size={18} /> : <Inbox size={18} />}
+    title={ui(copy.title)} description={ui(copy.description)} />;
 }
 
 export function resourceEmptyCopy(view: ViewKey, filtered: boolean) {
@@ -410,6 +98,8 @@ export function resourceEmptyCopy(view: ViewKey, filtered: boolean) {
         title: "还没有模型路由",
         description: "路由决定模型请求会被转发到哪个 Provider。",
       };
+    case "quota-policies":
+      return { title: tx("还没有额度策略"), description: tx("为项目、团队或用户设置请求、Token、成本和并发上限。") };
     case "projects":
       return {
         title: "还没有项目空间",
@@ -440,7 +130,7 @@ export function resourceEmptyCopy(view: ViewKey, filtered: boolean) {
 
 export function TableSkeleton({ columns, rows }: { columns: number; rows: number }) {
   return (
-    <div className="table-wrap skeleton-table" aria-busy="true">
+    <DataTableFrame aria-busy="true" label={tx("加载中")} className="skeleton-table">
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <div className="skeleton-row" key={rowIndex} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {Array.from({ length: columns }).map((__, columnIndex) => (
@@ -448,7 +138,7 @@ export function TableSkeleton({ columns, rows }: { columns: number; rows: number
           ))}
         </div>
       ))}
-    </div>
+    </DataTableFrame>
   );
 }
 
@@ -491,7 +181,6 @@ export function EditModal<T>({
     if (routeDirty) setConfirmClose(true);
     else onClose();
   }
-  const focus = useModalFocus<HTMLFormElement>(close);
   const [proxyTestProviderID, setProxyTestProviderID] = useState(data.providers.find((provider) => provider.status === "active")?.id ?? data.providers[0]?.id ?? "");
   const [proxyTestState, setProxyTestState] = useState<{ status: "idle" | "testing" | "success" | "error"; message?: string }>({ status: "idle" });
 
@@ -542,60 +231,69 @@ export function EditModal<T>({
     );
   }
 
+  const visibleFields = state.config.fields.filter(field => (!state.item || !field.createOnly) && (field.visible?.(values, data, currentUser) ?? true));
+  const renderField = (field: typeof visibleFields[number]) => (
+    <FieldInput
+      key={field.key}
+      field={field.key === "provider_synthetic_dns_enabled" && values[field.key] !== "true" ? { ...field, help: undefined } : field}
+      data={data}
+      currentUser={currentUser}
+      values={values}
+      value={values[field.key] ?? ""}
+      editing={Boolean(state.item)}
+      onChange={(value) => setValues((prev) => ({
+        ...prev,
+        [field.key]: value,
+        ...(state.config.view === "routes" && field.key === "provider_id" && prev.provider_id !== value ? { provider_model: "" } : {}),
+      }))}
+    />
+  );
+  const proxyTest = values.provider_egress_mode === "configured_proxy" ? (
+    <div className="settings-proxy-test">
+      <label className="field">
+        <span>{tx("测试目标 Provider")}</span>
+        <Select value={proxyTestProviderID} onChange={(event) => setProxyTestProviderID(event.target.value)}>
+          <option value="">{tx("请选择")}</option>
+          {data.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+        </Select>
+        <small>{tx("使用当前未保存配置，只验证代理连接、认证、CONNECT 和目标 TLS；不会携带 Provider 凭据或发送模型请求。")}</small>
+      </label>
+      <Button variant="secondary" disabled={!proxyTestProviderID || proxyTestState.status === "testing"} onClick={() => void runProxyTest()} type="button">
+        {tx(proxyTestState.status === "testing" ? "正在测试代理" : "测试代理连接")}
+      </Button>
+      {proxyTestState.message ? <Alert variant={proxyTestState.status === "error" ? "error" : "success"} compact>{proxyTestState.message}</Alert> : null}
+    </div>
+  ) : null;
+
   return (
     <>
     <div className="modal-backdrop" role="presentation">
-      <form className="modal" onSubmit={submit} role="dialog" aria-modal="true" aria-label={ui(state.config.title)} {...focus}>
+      <ModalFrame as="form" onDismiss={close} className="modal" onSubmit={submit} aria-label={ui(state.config.title)}>
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{state.item ? tx("编辑") : tx("新增")}</p>
             <h2>{ui(state.config.title)}</h2>
           </div>
-          <button className="icon-button" disabled={loading} onClick={close} type="button" title={tx("关闭")}>×</button>
+          <Button variant="ghost" aria-label={tx("关闭")} disabled={loading} onClick={close} type="button" title={tx("关闭")}><X size={16} /></Button>
         </div>
         <div className="modal-body">
-          {submitError ? <p className="inline-notice error" role="alert">{submitError}</p> : null}
-          {state.config.fields.filter((field) => (!state.item || !field.createOnly) && (field.visible?.(values, data, currentUser) ?? true)).map((field) => (
-            <FieldInput
-              key={field.key}
-              field={field}
-              data={data}
-              currentUser={currentUser}
-              values={values}
-              value={values[field.key] ?? ""}
-              editing={Boolean(state.item)}
-              onChange={(value) => setValues((prev) => ({
-                ...prev,
-                [field.key]: value,
-                ...(state.config.view === "routes" && field.key === "provider_id" && prev.provider_id !== value ? { provider_model: "" } : {}),
-              }))}
-            />
-          ))}
-          {state.config.view === "settings" && values.provider_egress_mode === "configured_proxy" ? (
-            <div className="inline-notice settings-proxy-test">
-              <label className="field">
-                <span>{tx("测试目标 Provider")}</span>
-                <select value={proxyTestProviderID} onChange={(event) => setProxyTestProviderID(event.target.value)}>
-                  <option value="">{tx("请选择")}</option>
-                  {data.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-                </select>
-                <small>{tx("使用当前未保存配置，只验证代理连接、认证、CONNECT 和目标 TLS；不会携带 Provider 凭据或发送模型请求。")}</small>
-              </label>
-              <button className="secondary-button" disabled={!proxyTestProviderID || proxyTestState.status === "testing"} onClick={() => void runProxyTest()} type="button">
-                {tx(proxyTestState.status === "testing" ? "正在测试代理" : "测试代理连接")}
-              </button>
-              {proxyTestState.message ? <small className={proxyTestState.status === "error" ? "error" : "success"}>{proxyTestState.message}</small> : null}
-            </div>
-          ) : null}
+          {submitError ? <Alert>{submitError}</Alert> : null}
+          {state.config.view === "settings" ? (
+            groupGatewaySettingFields(visibleFields).map(group => (
+              <FormSection key={group.title} heading={tx(group.title)}>
+                {group.fields.map(renderField)}
+                {group.fields.some(field => field.key === "provider_egress_mode") && proxyTest}
+              </FormSection>
+            ))
+          ) : visibleFields.map(renderField)}
           {state.config.view === "routes" && state.item ? (
             <AdminUIRouteDetailPanels api={api} data={data} route={state.item as unknown as ModelRoute} />
           ) : null}
         </div>
         <div className="modal-actions">
-          <button className="secondary-button" disabled={loading} onClick={close} type="button">{tx("取消")}</button>
-          <button className="button" disabled={loading} type="submit">{tx(state.config.view === "routes" && !state.item ? "添加路由" : "保存")}</button>
+          <Button variant="secondary" disabled={loading} onClick={close} type="button">{tx("取消")}</Button>
+          <Button variant="primary" disabled={loading} type="submit">{tx(state.config.view === "routes" && !state.item ? "添加路由" : "保存")}</Button>
         </div>
-      </form>
+      </ModalFrame>
     </div>
     {confirmClose ? <ConfirmDialog title="放弃路由更改？" message="尚未应用的路由更改将丢失。" confirmLabel="放弃更改" loading={loading} onCancel={() => setConfirmClose(false)} onConfirm={() => { setConfirmClose(false); onClose(); }} /> : null}
     </>

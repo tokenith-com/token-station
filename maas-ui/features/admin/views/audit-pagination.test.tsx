@@ -28,18 +28,20 @@ it("loads server pages and resets the page when changing filters while retaining
     user={{ id: "member", username: "member", name: "Member", email: "member@test.invalid", role: "user", status: "active" }} />);
   await screen.findByText("page-1");
   expect(container.querySelector(".member-audit-view")).toBeInTheDocument();
-  expect(container.querySelector(".request-list-head")).toHaveTextContent("41");
-  expect(screen.getByText("77ms")).toBeInTheDocument();
+  expect(container.querySelector(".pagination-summary")).toHaveTextContent("41");
+  expect(screen.getByText("77 ms")).toBeInTheDocument();
   fireEvent.click(screen.getByTitle("下一页"));
   await screen.findByText("page-2");
-  fireEvent.click(screen.getByRole("button", { name: "失败 1" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "请求状态筛选" }), { target: { value: "error" } });
   await waitFor(() => expect(requests.some(path => path.includes("page=1") && path.includes("status=error"))).toBe(true));
-  fireEvent.click(screen.getByRole("button", { name: "最近 1 小时" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "时间范围" }), { target: { value: "1h" } });
   await waitFor(() => expect(requests.some(path => path.includes("since=") && path.includes("until="))).toBe(true));
   fireEvent.change(screen.getByRole("combobox", { name: "模型筛选" }), { target: { value: "catalog-only-model" } });
   await waitFor(() => expect(requests.some(path => path.includes("model=catalog-only-model"))).toBe(true));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "api-key-name" } });
   await waitFor(() => expect(requests.some(path => path.includes("q=api-key-name"))).toBe(true));
+  fireEvent.click(screen.getByRole("button", { name: "重置" }));
+  await waitFor(() => expect(requests.filter(path => path.includes("/requests?")).at(-1)).toBe("/api/admin/audit/requests?page=1&page_size=20&status=all&q="));
   expect(screen.queryByText("渠道真实成本")).not.toBeInTheDocument();
 });
 

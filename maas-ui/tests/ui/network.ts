@@ -1,9 +1,10 @@
 import type { BrowserContext, Request } from "@playwright/test";
 import configuration from "./config.cjs";
+import { fulfillStaticExport } from "./static-export";
 const { apiOrigin, frontendOrigin } = configuration;
 
 export type MockRequest = { method: string; path: string; query: URLSearchParams; body: unknown };
-export type MockResponse = { status?: number; json: unknown };
+export type MockResponse = { status?: number } & ({ json: unknown } | { body: string; contentType: string });
 type Handler = (request: MockRequest) => MockResponse | Promise<MockResponse>;
 
 export class MockAPI {
@@ -50,7 +51,8 @@ export class MockAPI {
       const frontendResource = ["document", "script", "stylesheet", "image", "font"].includes(request.resourceType()) || url.pathname.startsWith("/_next/static/") || request.headers().rsc === "1" || ["/favicon.ico", "/icons/sprite.svg"].includes(url.pathname);
       const documentProbe = request.method() === "HEAD" && /^\/[a-z][a-z0-9/-]*\/$/.test(url.pathname);
       if (url.origin === frontendOrigin && !/^\/api(?:\/|$)/.test(url.pathname) && url.pathname !== "/_next/image" && ((request.method() === "GET" && frontendResource) || documentProbe)) {
-        await route.continue();
+        if (process.env.TOKENHUB_UI_STATIC === "1") await fulfillStaticExport(route, url.pathname);
+        else await route.continue();
         return;
       }
       if (url.origin !== apiOrigin) {
@@ -74,7 +76,7 @@ export class MockAPI {
         const input = this.read(request);
         this.calls.push(input);
         const response = await handler(input);
-        await route.fulfill({ status: response.status ?? 200, json: response.json, headers: cors });
+        await route.fulfill({ status: 200, headers: cors, ...response });
       } catch (error) {
         this.violations.push(`Invalid UI fixture request ${method} ${url.pathname}: ${error instanceof Error ? error.message : String(error)}`);
         await route.fulfill({ status: 500, json: { error: { message: "UI fixture contract failed" } }, headers: cors });

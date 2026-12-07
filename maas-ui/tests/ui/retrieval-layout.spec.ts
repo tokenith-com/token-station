@@ -17,7 +17,7 @@ for (const mobile of [false, true]) {
     api.respond("GET", "/api/admin/routing-rules", { data: routes });
     api.respond("GET", "/api/admin/provider-catalog", { data: [] });
     await page.goto("/models");
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
     const table = page.locator(".model-directory-table");
     await expect(table.getByRole("row").filter({ hasText: "ui-bge-embedding" })).toContainText("$0.50");
     await expect(table.getByRole("row").filter({ hasText: "ui-bge-rerank" })).toContainText("$0.003");
@@ -25,7 +25,7 @@ for (const mobile of [false, true]) {
     await expect(table).not.toContainText("$0.003000");
     await expect(table).not.toContainText("0 ctx");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    if (!mobile) expect(await page.locator(".model-directory-table-wrap").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (!mobile) expect(await page.locator(".ui-table-scroll").filter({ has: page.locator(".model-directory-table") }).evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await capture(page, info, table, `directory-${mobile ? "mobile" : "desktop"}`, "检索模型价格与操作布局", "viewport");
   });
 
@@ -40,6 +40,7 @@ for (const mobile of [false, true]) {
     api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [log], pagination: { page: 1, page_size: 20, total: 1, total_pages: 1 }, summary: { all: 1, ok: 1, error: 0, average_latency_ms: 70 } } }), query => expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "" }));
     api.respond("GET", "/api/admin/audit/requests/req-layout", detail);
     await page.goto("/audit");
+    await page.locator(".request-log-link").first().click();
     const panel = page.locator(".request-detail-panel");
     // Prompt and completion bodies are never rendered.
     await expect(panel.getByRole("tab", { name: "Request", exact: true })).toHaveCount(0);
@@ -88,7 +89,7 @@ test(`retrieval-layout inventory-${mobile ? "mobile" : "desktop"}`, async ({ pag
   await page.goto("/providers");
   await page.getByRole("row").filter({ hasText: "UI Embedding" }).getByRole("button", { name: "编辑", exact: true }).click();
   const editor = page.locator(".provider-modal");
-  await editor.getByRole("tab", { name: "模型", exact: true }).click();
+  await editor.getByRole("combobox", { name: "Provider 编辑区" }).selectOption("models");
   const inventory = editor.locator(".provider-model-inventory");
   await expect(inventory.getByText("缓存读成本 $/1M", { exact: true })).toHaveCount(0);
   await expect(inventory.getByText("输入成本尚未确认（不阻断已有线路）", { exact: true })).toBeVisible();
@@ -114,7 +115,7 @@ test("retrieval-layout distinguishes free and unknown prices", async ({ page, ap
   api.respond("GET", "/api/admin/routing-rules", { data: freeModels.map((model, index) => ({ ...routes[0], id: `free-route-${index}`, model_name: model.name })) });
   api.respond("GET", "/api/admin/provider-catalog", { data: [] });
   await page.goto("/models");
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
   const table = page.locator(".model-directory-table");
   await expect(table.getByRole("row").filter({ hasText: "confirmed-free" })).toContainText("$0.00/Mt");
   await expect(table.getByRole("row").filter({ hasText: "unconfirmed-price" })).toContainText("$-");
@@ -134,6 +135,7 @@ for (const mobile of [false, true]) {
     api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [log], pagination: { page: 1, page_size: 20, total: 1, total_pages: 1 }, summary: { all: 1, ok: 0, error: 1, average_latency_ms: 10 } } }), query => expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "20", status: "all", q: "" }));
     api.respond("GET", "/api/admin/audit/requests/req-rejected", detail);
     await page.goto("/audit");
+    await page.locator(".request-log-link").first().click();
     const panel = page.locator(".request-detail-panel");
     await expect(panel.getByRole("alert")).toContainText(message);
     expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

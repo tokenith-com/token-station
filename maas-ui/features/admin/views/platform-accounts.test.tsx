@@ -31,7 +31,7 @@ function fillNewMember() {
   fill(/姓名/, "新成员");
   fill(/邮箱/, "new-member@example.test");
   fill(/用户名/, "new-member");
-  fill(/^\*密码$/, "new-test-password");
+  fill(/^密码\*$/, "new-test-password");
   fill(/确认密码/, "new-test-password");
 }
 
@@ -57,7 +57,7 @@ describe("customer onboarding", () => {
     fill(/团队名称/, "Test Team"); fill(/项目名称/, "Test Project");
     fireEvent.submit(screen.getByRole("dialog"));
     fill(/负责人用户名/, "customer-leader"); fill(/负责人邮箱/, "leader@example.test");
-    fill(/^\*密码$/, "test-password"); fill(/确认密码/, "different");
+    fill(/^密码\*$/, "test-password"); fill(/确认密码/, "different");
     fireEvent.submit(screen.getByRole("dialog"));
     expect(screen.getByRole("alert")).toHaveTextContent("两次输入的密码不一致");
     fill(/确认密码/, "test-password");
@@ -68,7 +68,7 @@ describe("customer onboarding", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("客户开通失败"));
     fireEvent.click(screen.getByRole("button", { name: "上一步" }));
     expect(screen.getByLabelText(/负责人用户名/)).toHaveValue("customer-leader");
-    expect(screen.getByLabelText(/^\*密码$/)).toHaveValue("test-password");
+    expect(screen.getByLabelText(/^密码\*$/)).toHaveValue("test-password");
     fireEvent.submit(screen.getByRole("dialog"));
     fireEvent.submit(screen.getByRole("dialog"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -105,7 +105,7 @@ describe("team member account forms", () => {
     fireEvent.click(screen.getByRole("button", { name: "新增团队成员" }));
     fill(/姓名/, "新成员");
     fill(/用户名/, "new-member");
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fill(/确认密码/, "new-test-password");
     fireEvent.submit(screen.getByRole("dialog"));
     expect(screen.getByRole("alert")).toHaveTextContent("请填写所有必填项");
@@ -145,7 +145,7 @@ describe("team member account forms", () => {
   it("blocks incomplete or mismatched password changes before saving", () => {
     const { onEdit } = renderAccounts();
     fireEvent.click(screen.getByRole("button", { name: "编辑" }));
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fireEvent.submit(screen.getByRole("dialog"));
     expect(screen.getByRole("alert")).toHaveTextContent("两次输入的密码不一致");
     fill(/确认密码/, "different-password");
@@ -158,7 +158,7 @@ describe("team member account forms", () => {
   it("includes a confirmed new password in the edit API payload", async () => {
     const { onEdit } = renderAccounts();
     fireEvent.click(screen.getByRole("button", { name: "编辑" }));
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fill(/确认密码/, "new-test-password");
     fireEvent.submit(screen.getByRole("dialog"));
     await waitFor(() => expect(onEdit).toHaveBeenCalled());
@@ -228,7 +228,7 @@ describe("team member account forms", () => {
     fireEvent.click(screen.getByRole("button", { name: "新增用户" }));
     fill(/姓名/, "New account");
     fill(/用户名/, "new-account");
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fill(/确认密码/, "new-test-password");
     fireEvent.change(screen.getByLabelText("角色"), { target: { value: "user" } });
     fireEvent.submit(screen.getByRole("dialog"));
@@ -243,7 +243,7 @@ describe("team member account forms", () => {
     fireEvent.click(screen.getByRole("button", { name: "新增用户" }));
     fill(/姓名/, "New account");
     fill(/用户名/, "new-account");
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fill(/确认密码/, "new-test-password");
     fireEvent.change(screen.getByLabelText("角色"), { target: { value: "user" } });
     rerender(<PlatformAccountsView variant="platform" data={{ ...data, resources: { ...data.resources, teams: [platformTeam] } }} currentUser={currentUser} loading={false} onCreate={onCreate} onEdit={vi.fn()} onResetPassword={vi.fn()} onToggleStatus={vi.fn()} onDelete={vi.fn()} />);
@@ -321,7 +321,7 @@ describe("team member account forms", () => {
     expect(dialog.getByLabelText(/备注/)).toBeInTheDocument();
     fill(/姓名/, "New account");
     fill(/用户名/, "new-account");
-    fill(/^\*密码$/, "new-test-password");
+    fill(/^密码\*$/, "new-test-password");
     fill(/确认密码/, "new-test-password");
     fireEvent.change(dialog.getByRole("combobox", { name: "角色" }), { target: { value: role } });
     fireEvent.submit(screen.getByRole("dialog"));
@@ -342,7 +342,7 @@ describe("team member account forms", () => {
     else {
       fill(/姓名/, "新账号");
       fill(/用户名/, "new-account");
-      fill(/^\*密码$/, "new-test-password");
+      fill(/^密码\*$/, "new-test-password");
       fill(/确认密码/, "new-test-password");
       fireEvent.change(screen.getByRole("combobox", { name: "角色" }), { target: { value: "user" } });
     }
@@ -365,7 +365,7 @@ describe("team member account forms", () => {
     const { onResetPassword } = renderAccounts("platform", { ...leader, role: "admin" });
     onResetPassword.mockResolvedValue(false);
     fireEvent.click(screen.getByRole("button", { name: "重置密码" }));
-    fill(/^\*新密码$/, "new-test-password");
+    fill(/^新密码\*$/, "new-test-password");
     fill(/确认新密码/, "new-test-password");
     fireEvent.submit(screen.getByRole("dialog"));
     await waitFor(() => expect(onResetPassword).toHaveBeenCalled());

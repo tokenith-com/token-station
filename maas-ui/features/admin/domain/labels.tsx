@@ -1,4 +1,4 @@
-import { type AdminResource, type AdminUser, type AppData, type SettingsTabKey } from "../core/types";
+import { type AdminResource, type AdminUser, type AppData } from "../core/types";
 import { fieldSummary, projectName, stringifyValue, teamLabel } from "./entities";
 import { routeStrategyLabel, routeStrategyLabelKeys } from "./route-strategy";
 import { displayText, tx } from "../i18n/runtime";
@@ -16,15 +16,6 @@ export function compactList(value: unknown) {
 export function boolLabel(value: unknown) {
   const text = stringifyValue(value).trim().toLowerCase();
   return text === "false" || text === "0" || text === "no" ? tx("否") : tx("是");
-}
-
-export function settingsTabLabel(tab: SettingsTabKey) {
-  const labels: Record<SettingsTabKey, string> = {
-    settings: "基础设置",
-    "role-configs": "角色管理",
-    "identity-providers": "身份源",
-  };
-  return tx(labels[tab]);
 }
 
 export function identityProviderTypeLabel(type: string) {

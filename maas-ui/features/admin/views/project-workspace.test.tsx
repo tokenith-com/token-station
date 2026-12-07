@@ -13,6 +13,11 @@ const project: Project = {
   excluded_models: [],
 } as Project;
 
+it("starts new projects with a maintainer and no collaborating teams", () => {
+  expect(projectWorkspaceDraft()).toMatchObject({ primary_role: "maintainer", additional_teams: [] });
+  expect(projectWorkspaceDraft({ ...project, team_id: "legacy-team" }).primary_role).toBe("team_leader");
+});
+
 function renderWorkspace(canEditModelScope: boolean) {
   const onCreateMember = vi.fn();
   render(
@@ -38,13 +43,13 @@ describe("project workspace model scope", () => {
   it("offers the editable model list to platform administrators", () => {
     renderWorkspace(true);
     expect(document.querySelector(".project-model-access")).not.toBeNull();
-    expect(document.querySelector(".project-model-access-notice")).toBeNull();
+    expect(screen.queryByText(/项目模型范围由平台管理员统一设置/)).not.toBeInTheDocument();
   });
 
   it("shows the platform-owned notice to team leaders", () => {
     renderWorkspace(false);
     expect(document.querySelector(".project-model-access")).toBeNull();
-    expect(document.querySelector(".project-model-access-notice")).not.toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("项目模型范围由平台管理员统一设置");
   });
 
   it("omits the scope fields from a team leader save", async () => {
@@ -89,7 +94,7 @@ describe("consumer project workspace", () => {
   it("allows model scope submission without a primary team", () => {
     const onSave = vi.fn();
     render(<ProjectWorkspace mode="edit" data={emptyData()} project={consumer} loading={false} onClose={vi.fn()} onEdit={vi.fn()} onSave={onSave} onIssueKey={vi.fn()} onAction={vi.fn()} onCreateMember={vi.fn()} onEditMember={vi.fn()} onDeleteMember={vi.fn()} />);
-    expect(screen.queryByText("主团队（必选）")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "主团队" })).not.toBeInTheDocument();
     expect(document.querySelector("select[required]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "保存更改" }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ model_access_mode: "restricted", allowed_models: ["model-a", "model-b"] }));
@@ -112,7 +117,11 @@ describe("consumer project workspace", () => {
   });
   it("retains required primary team selection for enterprise projects", () => {
     renderWorkspace(true);
-    expect(screen.getByText("主团队（必选）")).toBeInTheDocument();
-    expect(document.querySelector("select[required]")).not.toBeNull();
+    const team = screen.getByRole("combobox", { name: "主团队" });
+    expect(team).toBeRequired();
+    expect(team.closest("label")?.querySelector(".ui-required-mark")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(screen.getByRole("button", { name: "添加协作团队" }));
+    expect(screen.getByRole("heading", { name: "协作团队" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "协作团队" })).toBeVisible();
   });
 });

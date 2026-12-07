@@ -16,12 +16,12 @@ test("gateway-base-url: tool examples retain the complete API origin", async ({ 
   });
   await page.goto("/gateway/");
   await page.getByRole("button", { name: "选择此模型并继续" }).click();
-  await page.getByRole("tab", { name: "AI 工具接入", exact: true }).click();
+  await page.getByRole("combobox", { name: "使用方式" }).selectOption("tools");
   const code = page.locator(".quick-access pre");
   await expect(code).toContainText(`export OPENAI_BASE_URL="${configuration.apiOrigin}/v1"`);
   await expect(code).toContainText(`export OPENAI_MODEL="${model.name}"`);
   await expect(code).not.toContainText('OPENAI_BASE_URL="/v1"');
-  await page.getByRole("tab", { name: "JSON", exact: true }).click();
+  await page.getByRole("combobox", { name: "代码语言" }).selectOption("node");
   await expect(code).toContainText(`"OPENAI_BASE_URL": "${configuration.apiOrigin}/v1"`);
   await capture(page, info, page.locator(".quick-access"), "gateway-base-url", "接口文档：工具接入地址包含完整域名", "viewport");
 });

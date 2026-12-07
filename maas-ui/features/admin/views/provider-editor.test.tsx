@@ -55,8 +55,8 @@ describe("ProviderUpsertModal", () => {
     if (failure === "catalog") {
       await waitFor(() => expect(setError).toHaveBeenCalledWith("provider catalog 500"));
     } else {
-      await screen.findByLabelText("API Key", { exact: true });
-      if (failure !== "validation") await user.type(screen.getByLabelText("API Key", { exact: true }), "provider-secret");
+      await screen.findByLabelText(/^API Key\*?$/);
+      if (failure !== "validation") await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
       // Submit directly to exercise the dialog's validation rather than browser required fields.
       fireEvent.submit(screen.getByRole("button", { name: "添加供应商并引入模型" }).closest("form")!);
       await waitFor(() => expect(failure === "validation" ? setError : failure === "save" ? close : onSaved).toHaveBeenCalled());
@@ -123,8 +123,8 @@ describe("ProviderUpsertModal", () => {
       "/api/backend/api/admin/provider-catalog/quality-provider",
       expect.any(Object),
     ));
-    await user.type(screen.getByLabelText("Tenant ID"), "tenant-001");
-    if (apiKeyRequired) await user.type(screen.getByLabelText("API Key", { exact: true }), "provider-secret");
+    await user.type(screen.getByLabelText(/^Tenant ID\*?$/), "tenant-001");
+    if (apiKeyRequired) await user.type(screen.getByLabelText(/^API Key\*?$/), "provider-secret");
     else expect(screen.getByLabelText("认证密钥（可选）")).not.toBeRequired();
     await user.click(screen.getByRole("button", { name: "添加供应商并引入模型" }));
 
@@ -188,7 +188,7 @@ describe("ProviderUpsertModal", () => {
     );
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await user.click(screen.getByRole("tab", { name: "模型" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "models");
 
     expect(await screen.findByText("2/3 个可引入模型")).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe("ProviderUpsertModal", () => {
     );
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await user.click(screen.getByRole("tab", { name: "模型" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "models");
 
     expect(await screen.findByText("100/100 个可引入模型")).toBeInTheDocument();
     expect(result.container.querySelectorAll(".model-option")).toHaveLength(100);
@@ -310,7 +310,7 @@ describe("ProviderUpsertModal", () => {
       />,
     );
 
-    await user.click(screen.getByRole("tab", { name: "高级" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "advanced");
     await user.selectOptions(screen.getByLabelText("系统提示词转换"), "strip");
     await user.click(screen.getByRole("button", { name: "保存" }));
 
@@ -389,7 +389,7 @@ describe("ProviderUpsertModal", () => {
     );
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await user.click(screen.getByRole("tab", { name: "高级" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "advanced");
     expect(screen.getByText("认证方式").closest("label")?.querySelector("select")).toHaveValue("bearer");
     expect(screen.getByLabelText("系统提示词转换")).toHaveValue("strip");
   });
@@ -726,7 +726,7 @@ describe("ProviderUpsertModal", () => {
     );
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/provider-catalog/kimi-subscription"))).toBe(true));
-    await user.click(screen.getByRole("tab", { name: "高级" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "advanced");
 
     expect(await screen.findByText("Kimi subscription quota")).toBeInTheDocument();
     expect(screen.getAllByText("Kimi subscription quota")).toHaveLength(1);
@@ -807,7 +807,7 @@ describe("ProviderUpsertModal", () => {
     );
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/provider-catalog/kimi-subscription"))).toBe(true));
-    await user.click(screen.getByRole("tab", { name: "高级" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Provider 编辑区" }), "advanced");
 
     expect(screen.queryByText("Kimi subscription quota")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/actions/kimi.quota.read"))).toBe(false);

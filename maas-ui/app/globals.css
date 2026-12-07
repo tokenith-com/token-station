@@ -1,83 +1,53 @@
-@import "./styles/redesign/customer-reconciliation.css";
-@import "./styles/redesign/department-token-chart.css";
-@import "./styles/redesign/request-diagnostics.css";
-@import "./styles/legacy/billing-statements.css";
-@import "./styles/legacy/tokens.css";
-@import "./styles/legacy/shell.css";
-@import "./styles/legacy/gateway.css";
-@import "./styles/legacy/audit.css";
-@import "./styles/legacy/resources.css";
-@import "./styles/legacy/project-workspace.css";
-@import "./styles/legacy/models-routes.css";
-@import "./styles/legacy/model-directory.css";
-@import "./styles/legacy/overview.css";
-@import "./styles/legacy/usage.css";
-@import "./styles/legacy/overview-extras.css";
-@import "./styles/legacy/dialogs.css";
-@import "./styles/legacy/playground.css";
-@import "./styles/legacy/providers.css";
-@import "./styles/legacy/provider-custom-headers.css";
-@import "./styles/legacy/tag-select.css";
-@import "./styles/legacy/provider-quota-reset.css";
-@import "./styles/legacy/provider-subscriptions.css";
-@import "./styles/legacy/provider-quick-connect.css";
-@import "./styles/legacy/provider-model-inventory.css";
-@import "./styles/legacy/provider-image-capability.css";
-@import "./styles/legacy/database-status.css";
-@import "./styles/legacy/security-policies.css";
-@import "./styles/legacy/responsive.css";
-@import "./styles/redesign/login.css";
-@import "./styles/redesign/shell.css";
-@import "./styles/redesign/templates.css";
-@import "./styles/redesign/plugins.css";
-@import "./styles/redesign/plugin-management.css";
-@import "./styles/redesign/plugin-template-settings.css";
-@import "./styles/redesign/version-status.css";
-@import "./styles/redesign/upstream-compat.css";
-@import "./styles/redesign/api-key-empty.css";
-@import "./styles/redesign/api-key-access.css";
-@import "./styles/redesign/model-governance-empty.css";
-@import "./styles/redesign/quick-access.css";
-@import "./styles/redesign/features.css";
-@import "./styles/redesign/gateway-docs.css";
-@import "./styles/redesign/responsive.css";
-@import "./styles/redesign/login-flow.css";
-@import "./styles/redesign/login-home.css";
-@import "./styles/legacy/routing-policies.css";
-@import "./styles/legacy/api-key-usage.css";
-@import "./styles/legacy/semantic-routing.css";
+@import "./styles/tokens.css";
 
-@import "./styles/redesign/retrieval-readability.css";
-@import "./styles/redesign/provider-management.css";
-@import "./styles/redesign/provider-onboarding.css";
-@import "./styles/redesign/provider-api-key-pool.css";
-@import "./styles/redesign/model-management.css";
-@import "./styles/redesign/model-catalog-notices.css";
-@import "./styles/redesign/route-management.css";
+/* Keep the domain styles and shared primitives in the same cascade layer. */
+@import "./styles/base-shell.css" layer(legacy);
+@import "./styles/auth-login.css" layer(legacy);
+@import "./styles/overview-usage.css" layer(legacy);
+@import "./styles/providers.css" layer(legacy);
+@import "./styles/models-routes.css" layer(legacy);
+@import "./styles/billing-wallet.css" layer(legacy);
+@import "./styles/keys-accounts.css" layer(legacy);
+@import "./styles/plugins-settings.css" layer(legacy);
+@import "./styles/audit-playground.css" layer(legacy);
+@import "../components/ui/ui.css" layer(legacy);
+@import "../components/ui/controls.css";
 
-@import "./styles/redesign/global-usage.css";
-@import "./styles/redesign/login-account.css";
-@import "./styles/redesign/consumer-login.css";
-@import "./styles/redesign/login-station.css";
-@import "./styles/redesign/platform-overview.css";
-@import "./styles/redesign/login-tokencube.css";
-@import "./styles/redesign/login-design-preview.css";
-@import "./styles/redesign/team-overview.css";
-@import "./styles/redesign/provider-channel.css";
-@import "./styles/redesign/model-directory.css";
-@import "./styles/redesign/team-available-models.css";
-@import "./styles/redesign/dashboard-typography.css";
-@import "./styles/redesign/route-strategy.css";
-@import "./styles/redesign/platform-accounts.css";
-@import "./styles/redesign/personal-api-keys.css";
-@import "./styles/redesign/personal-usage.css";
-@import "./styles/redesign/role-management.css";
-@import "./styles/redesign/balance-recharge.css";
-@import "./styles/redesign/cost-details.css";
-@import "./styles/legacy/model-create-modal.css";
-@import "./styles/redesign/desktop-typography.css";
-@import "./styles/redesign/team-resources.css";
-@import "./styles/redesign/provider-model-import.css";
-@import "./styles/redesign/dark-theme.css";
+/* Shared dark surfaces follow the domain rules in the legacy layer. */
+@layer legacy {
+  [data-theme="dark"] .section:where(:not(.section-list)),
+  [data-theme="dark"] .content-panel td[class*="-empty"]:where(:not(.ui-table-empty)),
+  [data-theme="dark"] :where(.content-panel) [class*="-search"],
+  [data-theme="dark"] :where(.content-panel) select[class] {
+    border-color: var(--border);
+    background-color: var(--surface);
+    color: var(--ink);
+  }
 
-@import "./styles/redesign/billing-workspace.css";
+  [data-theme="dark"] .content-panel thead th,
+  [data-theme="dark"] .section > header,
+  [data-theme="dark"] .section-header:where(:not(.section-list > .section-header)) {
+    border-color: var(--border);
+    background: var(--surface-2);
+    color: var(--ink-2);
+  }
+
+  [data-theme="dark"] .content-panel td,
+  [data-theme="dark"] .content-panel tr {
+    border-color: var(--border);
+  }
+
+  [data-theme="dark"] .content-panel button:not([data-ui], [class]),
+  [data-theme="dark"] .content-panel button:not([data-ui])[class=""] {
+    border-color: var(--border);
+    background-color: var(--surface-2);
+    color: var(--ink);
+  }
+
+  [data-theme="dark"] .content-panel h1,
+  [data-theme="dark"] .content-panel h2,
+  [data-theme="dark"] .content-panel h3,
+  [data-theme="dark"] .content-panel strong:where(:not([data-ui="alert"] *)) {
+    color: var(--ink);
+  }
+}

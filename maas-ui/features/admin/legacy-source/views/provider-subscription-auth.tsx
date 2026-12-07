@@ -1,3 +1,4 @@
+import { Alert, Textarea, Button, Select, Input } from "@/components/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ApiContext, PluginActionDescriptor } from "../core/types";
 import { parseProviderAccountOAuthResult, type ProviderAccountOAuthResult } from "../core/session";
@@ -211,9 +212,9 @@ export function ProviderSubscriptionAuth({ api, actions, providerType, disabled,
 
   const method = methods.find((item) => (item.method_id || item.id) === methodID);
   return <div className="provider-account-auth-wide">
-    {methods.length > 1 ? <label className="field"><span>{tx("登录方式")}</span><select value={methodID} disabled={disabled || busy || Boolean(session)} onChange={(event) => { setMethodID(event.target.value); setInputs({}); }}>{methods.map((item) => <option key={item.method_id || item.id} value={item.method_id || item.id}>{subscriptionAuthLabel(providerType, item.label)}</option>)}</select></label> : null}
-    {method?.prompts?.map((prompt) => <label className="field" key={prompt.key}><span>{subscriptionAuthLabel(providerType, prompt.label)}</span>{prompt.type === "select" ? <select disabled={disabled || busy || Boolean(session)} value={inputs[prompt.key] ?? ""} onChange={(event) => setInputs((current) => ({ ...current, [prompt.key]: event.target.value }))}><option value="">{tx("请选择")}</option>{prompt.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input type={prompt.type === "password" ? "password" : "text"} autoComplete={prompt.type === "password" ? "new-password" : "off"} disabled={disabled || busy || Boolean(session)} value={inputs[prompt.key] ?? ""} onChange={(event) => setInputs((current) => ({ ...current, [prompt.key]: event.target.value }))} />}</label>)}
-    <button className="button provider-authorization-button" type="button" disabled={disabled || busy || Boolean(session) || (Boolean(methodsAction) && methods.length === 0)} onClick={() => { void start(); }}>{tx(busy ? "授权中" : "打开授权")}</button>
+    {methods.length > 1 ? <label className="field"><span>{tx("登录方式")}</span><Select value={methodID} disabled={disabled || busy || Boolean(session)} onChange={(event) => { setMethodID(event.target.value); setInputs({}); }}>{methods.map((item) => <option key={item.method_id || item.id} value={item.method_id || item.id}>{subscriptionAuthLabel(providerType, item.label)}</option>)}</Select></label> : null}
+    {method?.prompts?.map((prompt) => <label className="field" key={prompt.key}><span>{subscriptionAuthLabel(providerType, prompt.label)}</span>{prompt.type === "select" ? <Select disabled={disabled || busy || Boolean(session)} value={inputs[prompt.key] ?? ""} onChange={(event) => setInputs((current) => ({ ...current, [prompt.key]: event.target.value }))}><option value="">{tx("请选择")}</option>{prompt.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</Select> : <Input type={prompt.type === "password" ? "password" : "text"} autoComplete={prompt.type === "password" ? "new-password" : "off"} disabled={disabled || busy || Boolean(session)} value={inputs[prompt.key] ?? ""} onChange={(event) => setInputs((current) => ({ ...current, [prompt.key]: event.target.value }))} />}</label>)}
+    <Button variant="primary" className="button provider-authorization-button" type="button" disabled={disabled || busy || Boolean(session) || (Boolean(methodsAction) && methods.length === 0)} onClick={() => { void start(); }}>{tx(busy ? "授权中" : "打开授权")}</Button>
     {session ? <div role="status">
       {session.auth_url ? <p><a href={session.auth_url} target="_blank" rel="noopener noreferrer">{tx("打开授权页面")}</a></p> : null}
       {session.local_listener ? <p>{tx("此登录页运行在 TokenStation 服务器本机；远程使用时需转发对应端口。")}</p> : null}
@@ -221,11 +222,11 @@ export function ProviderSubscriptionAuth({ api, actions, providerType, disabled,
       {providerType === "openai_codex" ? <p>{tx("授权完成后，即使 localhost 页面显示无法访问，也请复制地址栏中的完整 callback URL 粘贴到这里。")}</p> : null}
       {session.user_code ? <p>{tx("设备授权码")} <strong>{session.user_code}</strong></p> : null}
       {session.flow === "auto" && session.callback_mode === "none" ? <p>{tx("请在供应商网页完成登录后返回这里。TokenStation 会自动回填账号凭据，无需粘贴授权码。回填后请保存账号资源。")}</p> : ["device_code", "auto"].includes(session.flow ?? "") ? <p>{tx("请在授权页面完成登录，TokenStation 会自动检查结果。")}</p> : null}
-      {session.flow !== "device_code" && session.callback_mode !== "none" ? <label className="field"><span>{tx("回调结果")}</span><textarea value={callback} onChange={(event) => setCallback(event.target.value)} /><button className="secondary-button" type="button" disabled={busy || polling || !callback.trim()} onClick={() => { void exchange(); }}>{tx("完成授权")}</button></label> : null}
-      <button className="secondary-button" type="button" onClick={() => cancelSession()}>{tx("取消")}</button>
+      {session.flow !== "device_code" && session.callback_mode !== "none" ? <label className="field"><span>{tx("回调结果")}</span><Textarea value={callback} onChange={(event) => setCallback(event.target.value)} /><Button variant="secondary" type="button" disabled={busy || polling || !callback.trim()} onClick={() => { void exchange(); }}>{tx("完成授权")}</Button></label> : null}
+      <Button variant="secondary" type="button" onClick={() => cancelSession()}>{tx("取消")}</Button>
     </div> : null}
-    {opaqueSession ? <details><summary>{tx("导入订阅会话")}</summary><label className="field"><span>{tx("订阅会话 JSON")}</span><textarea value={importedSession} onChange={(event) => setImportedSession(event.target.value)} /><small>{tx("仅粘贴本人授权的完整会话 JSON；将加密保存，保存后不会再次显示。")}</small></label><button className="secondary-button" type="button" disabled={disabled || busy || Boolean(session) || !importedSession.trim()} onClick={() => { void importSession(); }}>{tx("导入订阅会话")}</button></details> : null}
-    {complete ? <div role="status"><p>{tx("已回填账号 Token")}</p><p>{tx("账号凭据已回填，请保存账号资源以完成接入。")}</p></div> : null}
-    {error ? <p role="alert">{error}</p> : null}
+    {opaqueSession ? <details><summary>{tx("导入订阅会话")}</summary><label className="field"><span>{tx("订阅会话 JSON")}</span><Textarea value={importedSession} onChange={(event) => setImportedSession(event.target.value)} /><small>{tx("仅粘贴本人授权的完整会话 JSON；将加密保存，保存后不会再次显示。")}</small></label><Button variant="secondary" type="button" disabled={disabled || busy || Boolean(session) || !importedSession.trim()} onClick={() => { void importSession(); }}>{tx("导入订阅会话")}</Button></details> : null}
+    {complete ? <Alert variant="success"><p>{tx("已回填账号 Token")}</p><p>{tx("账号凭据已回填，请保存账号资源以完成接入。")}</p></Alert> : null}
+    {error ? <Alert>{error}</Alert> : null}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { DataTableFrame } from "@/components/ui";
 import type { ReactNode } from "react";
 import { tx } from "../i18n/runtime";
 import { PaginationControls, type PaginationState } from "./pagination";
@@ -12,7 +13,7 @@ export function PaymentHistoryTable({ label, columns, rows, pagination, total, l
 }) {
   return (
     <div className="payment-history-table" aria-busy={loading}>
-      <div className="table-wrap">
+      <DataTableFrame label={label}>
         <table aria-label={label}>
           <thead>
             <tr>
@@ -27,14 +28,14 @@ export function PaymentHistoryTable({ label, columns, rows, pagination, total, l
             ))}
             {rows.length === 0 && (
               <tr>
-                <td className="payment-history-empty" colSpan={columns.length}>
+                <td className="ui-table-empty" colSpan={columns.length}>
                   {loading ? tx("加载中") : tx("暂无数据")}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
       <PaginationControls pagination={pagination} totalItems={total} alwaysVisible disabled={loading} />
     </div>
   );

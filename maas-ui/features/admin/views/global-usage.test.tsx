@@ -32,15 +32,15 @@ describe("Global usage ranges", () => {
     vi.stubGlobal("fetch", fetch);
     render(<GlobalUsageView api={api} data={emptyData()} user={admin} />);
     await waitFor(() => expect(requests()).toHaveTextContent("11"));
-    await user.click(screen.getByRole("button", { name: "7 天" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "用量时间范围" }), "7d");
     expect(screen.queryByRole("group", { name: "请求数" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("正在加载用量…");
-    await user.click(screen.getByRole("button", { name: "30 天" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "用量时间范围" }), "30d");
     await act(async () => { month.resolve(response(report("30d", 33))); });
     expect(requests()).toHaveTextContent("33");
     await act(async () => { week.resolve(response(report("7d", 22))); });
     expect(requests()).toHaveTextContent("33");
-    expect(screen.getByRole("button", { name: "30 天" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: "用量时间范围" })).toHaveValue("30d");
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/backend/api/admin/usage/report?range=all`, `/api/backend/api/admin/usage/report?range=7d`, `/api/backend/api/admin/usage/report?range=30d`]);
   });
 
@@ -52,7 +52,7 @@ describe("Global usage ranges", () => {
     vi.stubGlobal("fetch", fetch);
     render(<GlobalUsageView api={api} data={emptyData()} user={admin} />);
     await waitFor(() => expect(requests()).toHaveTextContent("11"));
-    await user.click(screen.getByRole("button", { name: "30 天" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "用量时间范围" }), "30d");
     expect(await screen.findByRole("alert")).toHaveTextContent("Synthetic report unavailable");
     expect(screen.queryByRole("group", { name: "请求数" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "重试" }));
@@ -87,7 +87,7 @@ describe("Global usage ranges", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(payload)));
     render(<GlobalUsageView api={api} data={emptyData()} user={{ ...admin, role: "user" }} />);
     await waitFor(() => expect(requests()).toHaveTextContent("1"));
-    expect(screen.getByText("本人估算金额").parentElement).toHaveTextContent("12.34");
+    expect(screen.getByRole("group", { name: "本人估算金额" })).toHaveTextContent("12.34");
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(["/api/backend/api/admin/usage/report?range=today"]);
     expect(screen.queryByText("private-provider")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "供应商用量" })).not.toBeInTheDocument();

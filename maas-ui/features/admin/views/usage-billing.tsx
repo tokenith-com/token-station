@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, MetricCard, MetricGrid, SummaryGrid, SummaryPanel, DataTableFrame, ActionBar, Button, Select, Input, ModalFrame, ModalFooter } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { DepartmentTokenChart } from "./department-token-chart";
 import { CirclePause, CirclePlay, Pencil, Plus, RefreshCw, TestTube2, X } from "lucide-react";
@@ -52,8 +53,6 @@ export function ExecutiveUsageReport({ data, periodLabel = tx("全部") }: { dat
   const departments = executiveDepartmentRows(data);
   const members = executiveMemberRows(data);
   const totalTokens = data.summary.total_tokens || departments.reduce((sum, row) => sum + row.total_tokens, 0);
-  const totalInput = data.summary.input_tokens || departments.reduce((sum, row) => sum + row.input_tokens, 0);
-  const totalOutput = data.summary.output_tokens || departments.reduce((sum, row) => sum + row.output_tokens, 0);
   const topDepartment = departments[0];
   const activeMembers = members.filter((row) => row.total_tokens > 0 || row.request_count > 0).length;
   const departmentShare = topDepartment && totalTokens > 0 ? Math.round((topDepartment.total_tokens / totalTokens) * 100) : 0;
@@ -63,87 +62,59 @@ export function ExecutiveUsageReport({ data, periodLabel = tx("全部") }: { dat
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
-  const tokenDetail = `${tx("输入")} ${compactNumber(totalInput)} / ${tx("缓存读")} ${compactNumber(data.summary.cached_input_tokens ?? 0)} / ${tx("输出")} ${compactNumber(totalOutput)}`;
   const departmentDetail = topDepartment
     ? `${tx("最高")}：${topDepartment.name} · ${departmentShare}%`
     : ui("暂无客户团队归因");
   const generatedDetail = `${tx("统计时间")} ${generatedAt}`;
-  const requestDetail = countWithUnit(data.summary.request_count, "次请求", "request", "件のリクエスト");
 
   return (
     <section className="executive-report">
-      <header className="executive-report-head">
-        <div>
-          <p className="eyebrow">Executive Usage Report</p>
-          <h2>{tx("企业 AI 用量看板")}</h2>
-          <span>{ui("面向管理层的客户团队、个人与 Token 消耗对比")}</span>
-        </div>
-        <p className="executive-report-context">
-          <span>{periodLabel}</span>
-          <span>{ui(`按${topDepartment?.sourceLabel ?? "客户团队"}`)}</span>
-          <span>{tx("Token 口径")}</span>
-        </p>
-      </header>
+      <SummaryPanel heading={tx("企业 AI 用量看板")} actions={<p className="executive-report-context">
+        <span>{periodLabel}</span>
+        <span>{ui(`按${topDepartment?.sourceLabel ?? "客户团队"}`)}</span>
+        <span>{tx("Token 口径")}</span>
+      </p>} />
 
-      <div className="executive-kpi-grid">
-        <ExecutiveKPI label="总 Token 消耗" value={compactNumber(totalTokens)} detail={tokenDetail} />
+      <MetricGrid compact>
         <ExecutiveKPI label={ui(`覆盖${topDepartment?.sourceLabel ?? "客户团队"}`)} value={formatNumber(departments.length)} detail={departmentDetail} />
         <ExecutiveKPI label="活跃成员" value={formatNumber(activeMembers)} detail={generatedDetail} />
-        <ExecutiveKPI label="估算成本" value={`$${formatMoney(data.summary.estimated_cost_usd)}`} detail={requestDetail} />
-      </div>
+      </MetricGrid>
 
-      <div className="executive-grid">
-        <article className="executive-panel executive-chart-panel department-comparison-panel">
-          <div className="executive-panel-head">
-            <div>
-              <h3>{ui(`${topDepartment?.sourceLabel ?? "客户团队"} Token 消耗对比`)}</h3>
-              <span>{tx("输入与输出共用刻度，按总 Token 排序")}</span>
-            </div>
-            <div className="executive-legend">
-              <span><i className="input" />{tx("输入")}</span>
-              <span><i className="output" />{tx("输出")}</span>
-            </div>
-          </div>
+      <SummaryGrid layout="cards">
+        <SummaryPanel
+          as="article"
+          className="department-comparison-panel"
+          headingLevel="h3"
+          heading={ui(`${topDepartment?.sourceLabel ?? "客户团队"} Token 消耗对比`)}
+          description={tx("输入与输出共用刻度，按总 Token 排序")}
+          actions={<div className="executive-legend">
+            <span><i className="input" />{tx("输入")}</span>
+            <span><i className="output" />{tx("输出")}</span>
+          </div>}
+        >
           <ExecutiveDepartmentChart rows={departments.slice(0, 8)} />
-        </article>
+        </SummaryPanel>
 
-        <article className="executive-panel executive-department-panel">
-          <div className="executive-panel-head compact">
-            <div>
-              <h3>{ui(`${topDepartment?.sourceLabel ?? "客户团队"}排行`)}</h3>
-              <span>Top {Math.min(departments.length, 8)} · {tx("Token 消耗")}</span>
-            </div>
-          </div>
+        <SummaryPanel
+          as="article"
+          headingLevel="h3"
+          heading={ui(`${topDepartment?.sourceLabel ?? "客户团队"}排行`)}
+          description={departments.length ? formatTranslationTemplate(tx("Token 消耗前 {count} 名"), { count: formatNumber(Math.min(departments.length, 8)) }) : tx("暂无排行数据")}
+        >
           <ExecutiveDepartmentRanking rows={departments.slice(0, 8)} totalTokens={totalTokens} />
-        </article>
-      </div>
+        </SummaryPanel>
+      </SummaryGrid>
 
-      <article className="executive-panel executive-member-panel">
-        <div className="executive-panel-head">
-          <div>
-            <h3>{tx("个人排行")}</h3>
-            <span>{tx("公司内部成员 Token 消耗 Top 20")}</span>
-          </div>
-          <div className="executive-report-tools subtle">
-            <span>{tx("按 Token 降序")}</span>
-            <span>{tx("可用于复盘配额")}</span>
-          </div>
-        </div>
+      <SummaryPanel as="article" headingLevel="h3" heading={tx("个人排行")} description={tx("公司内部成员 Token 消耗 Top 20")}>
         <ExecutiveMemberTable rows={members.slice(0, 20)} totalTokens={totalTokens} />
-      </article>
+      </SummaryPanel>
     </section>
   );
 }
 
 export function ExecutiveKPI({ label, value, detail }: { label: string; value: string; detail: string }) {
   const ui = useCustomerTerminology();
-  return (
-    <article className="executive-kpi">
-      <span>{ui(label)}</span>
-      <strong>{value}</strong>
-      <small>{detail}</small>
-    </article>
-  );
+  return <MetricCard label={ui(label)} value={value} detail={detail} />;
 }
 
 export function ExecutiveDepartmentChart({ rows }: { rows: ExecutiveDepartmentRow[] }) {
@@ -177,7 +148,7 @@ export function ExecutiveMemberTable({ rows, totalTokens }: { rows: ExecutiveMem
   const ui = useCustomerTerminology();
   if (rows.length === 0) return <div className="empty">{tx("暂无个人排行数据")}</div>;
   return (
-    <div className="executive-table-wrap">
+    <DataTableFrame label={tx("企业 AI 用量看板")}>
       <table className="executive-rank-table">
         <thead>
           <tr>
@@ -211,7 +182,7 @@ export function ExecutiveMemberTable({ rows, totalTokens }: { rows: ExecutiveMem
           })}
         </tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }
 
@@ -332,7 +303,7 @@ export function BillingView({
 }) {
   const showMemberBreakdown = appRole(user.role) === "team_leader";
   const costCenterSection = (
-    <DataSection title="成本中心">
+    <DataSection list title="成本中心">
       <SimpleTable
         columns={["成本中心", "请求", "Token", "估算成本"]}
         paginationKey="billing-cost-centers"
@@ -346,7 +317,7 @@ export function BillingView({
     </DataSection>
   );
   const memberCostSection = (
-    <DataSection title="成员成本">
+    <DataSection list title="成员成本">
       <SimpleTable
         columns={["成员", "请求", "Token", "估算成本"]}
         paginationKey="billing-members"
@@ -360,46 +331,46 @@ export function BillingView({
     </DataSection>
   );
   return (
-    <>
+    <div className="billing-management">
       {appRole(user.role) === "admin" ? <BillingRateCards api={api} data={data} /> : null}
       {statements && appRole(user.role) === "admin" ? <BillingStatements api={api} /> : null}
-      {appRole(user.role) === "admin" ? <BillingConnectorManager api={api} data={data} loading={loading} onReload={onReload} /> : null}
-      {appRole(user.role) === "admin" ? <ReconciliationManager api={api} data={data} loading={loading} onReload={onReload} /> : null}
-      {showMemberBreakdown ? (
-        <div className="two-column">
-          {costCenterSection}
-          {memberCostSection}
+      {appRole(user.role) === "admin" && <div className="billing-management-group">
+        <BillingConnectorManager api={api} data={data} loading={loading} onReload={onReload} />
+        <ReconciliationManager api={api} data={data} loading={loading} onReload={onReload} />
+      </div>}
+      <div className="billing-management-group">
+        <h2 className="billing-group-heading">{tx("成本分摊明细")}</h2>
+        {showMemberBreakdown ? (
+          <div className="billing-columns">{costCenterSection}{memberCostSection}</div>
+        ) : costCenterSection}
+        <div className="billing-columns">
+          <DataSection list title="Provider 成本">
+            <SimpleTable
+              columns={["Provider", "请求", "Token", "估算成本"]}
+              paginationKey="billing-providers"
+              rows={(data.breakdown.providers ?? []).map((row) => [
+                row.id,
+                formatNumber(row.request_count),
+                compactNumber(row.total_tokens),
+                `$${formatMoney(row.estimated_cost_usd)}`,
+              ])}
+            />
+          </DataSection>
+          <DataSection list title="Provider 明细成本">
+            <SimpleTable
+              columns={["命中 Provider", "请求", "Token", "估算成本"]}
+              paginationKey="billing-provider-resources"
+              rows={providerCostDetailRows(data).map((row) => [
+                row.id,
+                formatNumber(row.request_count),
+                compactNumber(row.total_tokens),
+                `$${formatMoney(row.estimated_cost_usd)}`,
+              ])}
+            />
+          </DataSection>
         </div>
-      ) : (
-        costCenterSection
-      )}
-      <div className="two-column">
-        <DataSection title="Provider 成本">
-          <SimpleTable
-            columns={["Provider", "请求", "Token", "估算成本"]}
-            paginationKey="billing-providers"
-            rows={(data.breakdown.providers ?? []).map((row) => [
-              row.id,
-              formatNumber(row.request_count),
-              compactNumber(row.total_tokens),
-              `$${formatMoney(row.estimated_cost_usd)}`,
-            ])}
-          />
-        </DataSection>
-        <DataSection title="Provider 明细成本">
-          <SimpleTable
-            columns={["命中 Provider", "请求", "Token", "估算成本"]}
-            paginationKey="billing-provider-resources"
-            rows={providerCostDetailRows(data).map((row) => [
-              row.id,
-              formatNumber(row.request_count),
-              compactNumber(row.total_tokens),
-              `$${formatMoney(row.estimated_cost_usd)}`,
-            ])}
-          />
-        </DataSection>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -416,27 +387,22 @@ export function DailyUsageSection({ data, user, report: daily }: { data: AppData
   const tokenTypeRows = dailyUsageTokenTypeRows(summary);
   return (
     <section className="executive-report daily-usage-report">
-      <header className="executive-report-head">
-        <div>
-          <p className="eyebrow">{tx("今日用量")}</p>
-          <h2>{tx("当天用量")}</h2>
-          <span>{dailyUsageWindowLabel(daily.window_start, daily.window_end, daily.timezone)}</span>
-        </div>
-        <div className="executive-report-tools">
+      <SummaryPanel heading={tx("当天用量")} description={dailyUsageWindowLabel(daily.window_start, daily.window_end, daily.timezone)}
+        actions={<p className="executive-report-context">
           <span>{daily.timezone}</span>
           <span>{dailyUsageDateLabel(daily.window_start, daily.timezone)}</span>
           <span>{tx("每 30 秒刷新")}</span>
-        </div>
-      </header>
+        </p>}
+      />
 
-      <div className="executive-kpi-grid">
+      <MetricGrid compact>
         <ExecutiveKPI label="今日 Token 消耗" value={compactNumber(summary.total_tokens)} detail={tokenDetail} />
         <ExecutiveKPI label="今日请求" value={formatNumber(summary.request_count)} detail={countWithUnit(summary.usage_record_count ?? summary.request_count, "条用量记录", "usage record", "件の利用記録")} />
         <ExecutiveKPI label="今日估算成本" value={`$${formatMoney(summary.estimated_cost_usd)}`} detail={tx("按当前可见记录汇总")} />
         <ExecutiveKPI label="今日缓存读" value={compactNumber(summary.cached_input_tokens ?? 0)} detail={cacheHitRate(summary.cached_input_tokens ?? 0, summary.input_tokens)} />
-      </div>
+      </MetricGrid>
 
-      <div className="executive-grid daily-usage-grid">
+      <SummaryGrid>
         <DailyTokenTypeTable rows={tokenTypeRows} />
         <DailyUsageTable title="今日模型用量" label="模型" rows={daily.breakdown.models ?? []} nameForRow={(row) => row.id} paginationKey="daily-usage-models" />
         {showMemberBreakdown ? <DailyUsageTable title="今日成员用量" label="成员" rows={daily.breakdown.members ?? []} nameForRow={(row) => usageMemberLabel(data, row.id)} paginationKey="daily-usage-members" /> : null}
@@ -445,7 +411,7 @@ export function DailyUsageSection({ data, user, report: daily }: { data: AppData
         {showProviderBreakdown ? <DailyUsageTable title="今日 Provider 用量" label="Provider" rows={daily.breakdown.providers ?? []} nameForRow={(row) => findProvider(data, row.id)?.name || row.id} paginationKey="daily-usage-providers" /> : null}
         {showProviderBreakdown ? <DailyUsageTable title="今日资源账号用量" label="资源账号" rows={daily.breakdown.provider_resources ?? []} nameForRow={(row) => providerResourceAuditLabel(data, row.id)} paginationKey="daily-usage-provider-resources" /> : null}
         {showGovernanceBreakdown ? <DailyUsageTable title="今日成本中心用量" label="成本中心" rows={daily.breakdown.cost_centers ?? []} nameForRow={(row) => costCenterLabel(data, row.id)} paginationKey="daily-usage-cost-centers" /> : null}
-      </div>
+      </SummaryGrid>
     </section>
   );
 }
@@ -453,13 +419,7 @@ export function DailyUsageSection({ data, user, report: daily }: { data: AppData
 
 function DailyTokenTypeTable({ rows }: { rows: UsageBreakdownRow[] }) {
   return (
-    <article className="executive-panel">
-      <div className="executive-panel-head compact">
-        <div>
-          <h3>{tx("今日 Token 类型")}</h3>
-          <span>{tx("按 Token 降序")}</span>
-        </div>
-      </div>
+    <SummaryPanel as="article" headingLevel="h3" heading={tx("今日 Token 类型")} description={tx("按 Token 降序")}>
       <SimpleTable
         columns={["类型", "Token"]}
         paginationKey="daily-usage-token-types"
@@ -468,7 +428,7 @@ function DailyTokenTypeTable({ rows }: { rows: UsageBreakdownRow[] }) {
           compactNumber(row.total_tokens),
         ])}
       />
-    </article>
+    </SummaryPanel>
   );
 }
 
@@ -476,13 +436,7 @@ function DailyTokenTypeTable({ rows }: { rows: UsageBreakdownRow[] }) {
 function DailyUsageTable({ title, label, rows, nameForRow, paginationKey }: { title: string; label: string; rows: UsageBreakdownRow[]; nameForRow: (row: UsageBreakdownRow) => string; paginationKey: string }) {
   const ui = useCustomerTerminology();
   return (
-    <article className="executive-panel">
-      <div className="executive-panel-head compact">
-        <div>
-          <h3>{ui(title)}</h3>
-          <span>{tx("按 Token 降序")}</span>
-        </div>
-      </div>
+    <SummaryPanel as="article" headingLevel="h3" heading={ui(title)} description={tx("按 Token 降序")}>
       <SimpleTable
         columns={[label, "请求", "Token", "缓存读", "成本"]}
         paginationKey={paginationKey}
@@ -494,7 +448,7 @@ function DailyUsageTable({ title, label, rows, nameForRow, paginationKey }: { ti
           `$${formatMoney(row.estimated_cost_usd)}`,
         ])}
       />
-    </article>
+    </SummaryPanel>
   );
 }
 
@@ -614,16 +568,13 @@ export function BillingConnectorManager({ api, data, loading, onReload }: { api:
 
   return (
     <>
-      <DataSection title="外部账单连接器">
-        <div className="billing-connector-toolbar">
-          <div className="billing-connector-status" aria-live="polite">
-            {error ? <span className="billing-inline-error">{error}</span> : null}
-            {!error && notice ? <span className="billing-inline-notice">{notice}</span> : null}
-          </div>
-          <button className="button" onClick={() => setEditor("new")} type="button">
-            <Plus size={15} />{tx("新增连接器")}
-          </button>
-        </div>
+      <DataSection list title="外部账单连接器" actions={
+        <Button variant="primary" onClick={() => setEditor("new")}>
+          <Plus size={15} aria-hidden="true" />{tx("新增连接器")}
+        </Button>
+      }>
+        {error ? <Alert compact>{error}</Alert> : null}
+        {!error && notice ? <Alert variant="success" compact>{notice}</Alert> : null}
         <SimpleTable
           columns={["名称", "类型", "状态", "调度", "最近同步", "操作"]}
           paginationKey="billing-connectors"
@@ -633,46 +584,44 @@ export function BillingConnectorManager({ api, data, loading, onReload }: { api:
             <StatusPill key={`${connector.id}:status`} status={connector.status} />,
             connector.schedule_interval_minutes > 0 ? `${connector.schedule_interval_minutes} min` : tx("手动"),
             <div className="billing-sync-state" key={`${connector.id}:sync`}><StatusPill status={connector.last_sync_status || "pending"} /><span>{formatBillingDate(connector.last_sync_at)}</span></div>,
-            <div className="billing-row-actions" key={`${connector.id}:actions`}>
-              <button className="icon-button subtle" disabled={Boolean(busy) || loading} onClick={() => setEditor(connector)} title={tx("编辑连接器")} type="button"><Pencil size={15} /></button>
-              <button className="icon-button subtle" disabled={Boolean(busy) || loading} onClick={() => void runAction(connector, "test")} title={tx("测试连接")} type="button"><TestTube2 size={15} /></button>
-              <button className="icon-button subtle" disabled={Boolean(busy) || loading || connector.status !== "active"} onClick={() => void runAction(connector, "sync")} title={tx("立即同步")} type="button"><RefreshCw className={busy === `${connector.id}:sync` ? "spin" : ""} size={15} /></button>
-              <button className="icon-button subtle" disabled={Boolean(busy) || loading} onClick={() => void toggleConnector(connector)} title={tx(connector.status === "active" ? "停用连接器" : "启用连接器")} type="button">
+            <ActionBar size="sm" className="billing-row-actions" key={`${connector.id}:actions`}>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => setEditor(connector)} title={tx("编辑连接器")} type="button"><Pencil size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void runAction(connector, "test")} title={tx("测试连接")} type="button"><TestTube2 size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading || connector.status !== "active"} onClick={() => void runAction(connector, "sync")} title={tx("立即同步")} type="button"><RefreshCw className={busy === `${connector.id}:sync` ? "spin" : ""} size={15} /></Button>
+              <Button iconOnly variant="ghost" disabled={Boolean(busy) || loading} onClick={() => void toggleConnector(connector)} title={tx(connector.status === "active" ? "停用连接器" : "启用连接器")} type="button">
                 {connector.status === "active" ? <CirclePause size={15} /> : <CirclePlay size={15} />}
-              </button>
-            </div>,
+              </Button>
+            </ActionBar>,
           ])}
         />
       </DataSection>
 
-      <div className="two-column billing-observability-grid">
-        <DataSection title="最近同步">
-          <SimpleTable
-            columns={["连接器", "触发方式", "状态", "账单", "请求", "完成时间"]}
-            paginationKey="billing-sync-runs"
-            rows={data.billingSyncRuns.map((run) => [
-              connectorNames.get(run.connector_id) || run.connector_id,
-              run.trigger === "scheduled" ? tx("定时") : tx("手动"),
-              <StatusPill key={`${run.id}:status`} status={run.status} />,
-              `${formatNumber(run.records_inserted)} / ${formatNumber(run.records_updated)}`,
-              formatNumber(run.attempts),
-              formatBillingDate(run.finished_at || run.started_at),
-            ])}
-          />
-        </DataSection>
-        <DataSection title="外部账单明细">
-          <SimpleTable
-            columns={["账期", "来源", "产品 / 模型", "净额"]}
-            paginationKey="billing-records"
-            rows={data.billingRecords.map((record) => [
-              record.billing_period,
-              connectorNames.get(record.connector_id) || record.source_type,
-              record.model || record.product || record.service || "-",
-              `${record.currency} ${record.net_amount}`,
-            ])}
-          />
-        </DataSection>
-      </div>
+      <DataSection list title="最近同步">
+        <SimpleTable
+          columns={["连接器", "触发方式", "状态", "账单", "请求", "完成时间"]}
+          paginationKey="billing-sync-runs"
+          rows={data.billingSyncRuns.map((run) => [
+            connectorNames.get(run.connector_id) || run.connector_id,
+            run.trigger === "scheduled" ? tx("定时") : tx("手动"),
+            <StatusPill key={`${run.id}:status`} status={run.status} />,
+            `${formatNumber(run.records_inserted)} / ${formatNumber(run.records_updated)}`,
+            formatNumber(run.attempts),
+            formatBillingDate(run.finished_at || run.started_at),
+          ])}
+        />
+      </DataSection>
+      <DataSection list title="外部账单明细">
+        <SimpleTable
+          columns={["账期", "来源", "产品 / 模型", "净额"]}
+          paginationKey="billing-records"
+          rows={data.billingRecords.map((record) => [
+            record.billing_period,
+            connectorNames.get(record.connector_id) || record.source_type,
+            record.model || record.product || record.service || "-",
+            `${record.currency} ${record.net_amount}`,
+          ])}
+        />
+      </DataSection>
 
       {editor ? (
         <BillingConnectorEditor
@@ -730,39 +679,39 @@ function BillingConnectorEditor({ api, connector, onClose, onSaved }: { api: Api
   }));
   return (
     <div className="modal-backdrop" role="presentation">
-      <form className="modal billing-connector-modal" onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={busy ? undefined : onClose} className="modal billing-connector-modal" aria-label={tx("账单连接器")} onSubmit={submit}>
         <div className="modal-header">
-          <div><p className="eyebrow">{tx("账单连接器")}</p><h2>{tx(connector ? "编辑账单连接器" : "新增账单连接器")}</h2></div>
-          <button className="icon-button" onClick={onClose} title={tx("关闭")} type="button"><X size={18} /></button>
+          <div><h2>{tx(connector ? "编辑账单连接器" : "新增账单连接器")}</h2></div>
+          <Button variant="ghost" onClick={onClose} aria-label={tx("关闭")}><X size={16} aria-hidden="true" /></Button>
         </div>
         <div className="modal-body billing-connector-form">
-          <label className="field"><span>{tx("名称")} *</span><input value={values.name} onChange={(event) => update("name", event.target.value)} required /></label>
-          <label className="field"><span>{tx("类型")} *</span><select disabled={Boolean(connector)} value={values.type} onChange={(event) => updateType(event.target.value as BillingConnector["type"])}><option value="oneapi">OneAPI</option><option value="newapi">NewAPI</option><option value="aliyun">Aliyun</option></select></label>
-          <label className="field billing-wide-field"><span>Base URL *</span><input type="url" value={values.base_url} onChange={(event) => update("base_url", event.target.value)} required /></label>
-          <label className="field"><span>{tx("同步间隔（分钟）")}</span><input min="0" type="number" value={values.schedule_interval_minutes} onChange={(event) => update("schedule_interval_minutes", event.target.value)} /></label>
-          <label className="field"><span>{tx("每秒请求上限")}</span><input min="0" type="number" value={values.rate_limit_per_second} onChange={(event) => update("rate_limit_per_second", event.target.value)} /></label>
-          <label className="field"><span>{tx("币种")}</span><input maxLength={3} value={values.currency} onChange={(event) => update("currency", event.target.value.toUpperCase())} /></label>
-          <label className="field"><span>{tx("TokenStation Provider ID")} *</span><input value={values.provider_id} onChange={(event) => update("provider_id", event.target.value)} required /></label>
-          <label className="field"><span>{tx("TokenStation 资源账号 ID（可选）")}</span><input value={values.provider_resource_id} onChange={(event) => update("provider_resource_id", event.target.value)} /></label>
+          <label className="field"><span>{tx("名称")}<RequiredMark /></span><Input size="md" value={values.name} onChange={(event) => update("name", event.target.value)} required /></label>
+          <label className="field"><span>{tx("类型")}<RequiredMark /></span><Select disabled={Boolean(connector)} value={values.type} onChange={(event) => updateType(event.target.value as BillingConnector["type"])}><option value="oneapi">OneAPI</option><option value="newapi">NewAPI</option><option value="aliyun">Aliyun</option></Select></label>
+          <label className="field billing-wide-field"><span>Base URL<RequiredMark /></span><Input size="md" type="url" value={values.base_url} onChange={(event) => update("base_url", event.target.value)} required /></label>
+          <label className="field"><span>{tx("同步间隔（分钟）")}</span><Input size="md" min="0" type="number" value={values.schedule_interval_minutes} onChange={(event) => update("schedule_interval_minutes", event.target.value)} /></label>
+          <label className="field"><span>{tx("每秒请求上限")}</span><Input size="md" min="0" type="number" value={values.rate_limit_per_second} onChange={(event) => update("rate_limit_per_second", event.target.value)} /></label>
+          <label className="field"><span>{tx("币种")}</span><Input size="md" maxLength={3} value={values.currency} onChange={(event) => update("currency", event.target.value.toUpperCase())} /></label>
+          <label className="field"><span>{tx("TokenStation Provider ID")}<RequiredMark /></span><Input size="md" value={values.provider_id} onChange={(event) => update("provider_id", event.target.value)} required /></label>
+          <label className="field"><span>{tx("TokenStation 资源账号 ID（可选）")}</span><Input size="md" value={values.provider_resource_id} onChange={(event) => update("provider_resource_id", event.target.value)} /></label>
           {isAliyun ? (
             <>
-              <label className="field"><span>AccessKey ID *</span><input autoComplete="off" value={values.access_key_id} onChange={(event) => update("access_key_id", event.target.value)} required={!connector?.credentials_configured} /></label>
-              <label className="field"><span>AccessKey Secret *</span><input autoComplete="new-password" type="password" value={values.access_key_secret} onChange={(event) => update("access_key_secret", event.target.value)} required={!connector?.credentials_configured} /></label>
-              <label className="field"><span>{tx("源时区")}</span><input value={values.source_timezone} onChange={(event) => update("source_timezone", event.target.value)} /></label>
-              <label className="field"><span>{tx("产品代码")}</span><input value={values.product_code} onChange={(event) => update("product_code", event.target.value)} /></label>
+              <label className="field"><span>AccessKey ID{(!connector?.credentials_configured) && <RequiredMark />}</span><Input size="md" autoComplete="off" value={values.access_key_id} onChange={(event) => update("access_key_id", event.target.value)} required={!connector?.credentials_configured} /></label>
+              <label className="field"><span>AccessKey Secret{(!connector?.credentials_configured) && <RequiredMark />}</span><Input size="md" autoComplete="new-password" type="password" value={values.access_key_secret} onChange={(event) => update("access_key_secret", event.target.value)} required={!connector?.credentials_configured} /></label>
+              <label className="field"><span>{tx("源时区")}</span><Input size="md" value={values.source_timezone} onChange={(event) => update("source_timezone", event.target.value)} /></label>
+              <label className="field"><span>{tx("产品代码")}</span><Input size="md" value={values.product_code} onChange={(event) => update("product_code", event.target.value)} /></label>
             </>
           ) : (
             <>
-              <label className="field billing-wide-field"><span>API Token *</span><input autoComplete="new-password" type="password" value={values.api_token} onChange={(event) => update("api_token", event.target.value)} required={!connector?.credentials_configured} /></label>
-              {isNewAPI ? <label className="field"><span>{tx("NewAPI 用户 ID")} *</span><input inputMode="numeric" min="1" type="number" value={values.user_id} onChange={(event) => update("user_id", event.target.value)} required /></label> : null}
-              {!isNewAPI ? <label className="field"><span>{tx("日志路径")}</span><input value={values.endpoint} onChange={(event) => update("endpoint", event.target.value)} /></label> : null}
-              <label className="field"><span>{tx("每币种单位 Quota")}</span><input min="1" type="number" value={values.quota_per_unit} onChange={(event) => update("quota_per_unit", event.target.value)} /></label>
+              <label className="field billing-wide-field"><span>API Token{(!connector?.credentials_configured) && <RequiredMark />}</span><Input size="md" autoComplete="new-password" type="password" value={values.api_token} onChange={(event) => update("api_token", event.target.value)} required={!connector?.credentials_configured} /></label>
+              {isNewAPI ? <label className="field"><span>{tx("NewAPI 用户 ID")}<RequiredMark /></span><Input size="md" inputMode="numeric" min="1" type="number" value={values.user_id} onChange={(event) => update("user_id", event.target.value)} required /></label> : null}
+              {!isNewAPI ? <label className="field"><span>{tx("日志路径")}</span><Input size="md" value={values.endpoint} onChange={(event) => update("endpoint", event.target.value)} /></label> : null}
+              <label className="field"><span>{tx("每币种单位 Quota")}</span><Input size="md" min="1" type="number" value={values.quota_per_unit} onChange={(event) => update("quota_per_unit", event.target.value)} /></label>
             </>
           )}
-          {error ? <div className="billing-inline-error billing-wide-field" role="alert">{error}</div> : null}
+          {error ? <Alert className="billing-wide-field">{error}</Alert> : null}
         </div>
-        <div className="modal-actions"><button className="secondary-button" disabled={busy} onClick={onClose} type="button">{tx("取消")}</button><button className="button" disabled={busy} type="submit">{busy ? tx("保存中") : tx("保存")}</button></div>
-      </form>
+        <ModalFooter><Button variant="secondary" disabled={busy} onClick={onClose} type="button">{tx("取消")}</Button><Button variant="primary" disabled={busy} type="submit">{busy ? tx("保存中") : tx("保存")}</Button></ModalFooter>
+      </ModalFrame>
     </div>
   );
 }

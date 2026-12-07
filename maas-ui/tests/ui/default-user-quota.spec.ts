@@ -32,7 +32,7 @@ for (const scenario of ["save", "failed-save"] as const) {
     await capture(page, testInfo, target.locator(".."), `default-user-${scenario}-target`, "默认用户额度：独立额度与严格合并说明");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     if (scenario === "failed-save") {
-      await expect(page.getByRole("alert").getByText("Policy could not be saved", { exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog").getByRole("alert").getByText("Policy could not be saved", { exact: true })).toBeVisible();
       await expect(target).toHaveValue("all_users");
       await expect(page.getByRole("spinbutton", { name: "月成本 $", exact: true })).toHaveValue("50");
       return;
@@ -87,7 +87,24 @@ test.describe("quota default-user permissions", () => {
     api.respond("GET", "/api/admin/usage/timeseries", { data: [] });
     api.respond("GET", "/api/admin/resources/announcements", { data: [] });
 
-    api.respond("GET", "/api/admin/resources/quota-policies", { data: [] });
+    let policies: AdminResource[] = [];
+    const endpoint = "/api/admin/resources/quota-policies";
+    api.define("GET", endpoint, () => ({ json: { data: policies } }));
+    api.define("POST", endpoint, ({ body }) => {
+      expect(body).toMatchObject({ name: "Member quota patrol", fields: { scope: "user", scope_id: teamMember.id, monthly_cost_usd: 15 } });
+      const policy = { ...(body as AdminResource), id: "member-patrol-quota" };
+      policies = [policy];
+      return { status: 201, json: policy };
+    });
+    api.define("PATCH", `${endpoint}/member-patrol-quota`, ({ body }) => {
+      expect(body).toMatchObject({ fields: { scope_id: teamMember.id, monthly_cost_usd: 25 } });
+      policies = [{ ...policies[0], ...(body as AdminResource) }];
+      return { json: policies[0] };
+    });
+    api.define("DELETE", `${endpoint}/member-patrol-quota`, () => {
+      policies = [];
+      return { status: 204, json: null };
+    });
     await page.goto("/quota-policies");
     await expect(page).toHaveURL(/\/quota-policies\/?$/);
     await page.getByRole("button", { name: "新增额度策略", exact: true }).first().click();
@@ -99,5 +116,20 @@ test.describe("quota default-user permissions", () => {
     await expect(target.locator('option[value="all_users"]')).toHaveCount(0);
     await expect(target.locator(`option[value="${teamMember.id}"]`)).toHaveCount(1);
     await capture(page, testInfo, page.locator("form.modal"), "team-leader-member-quota", "Team leaders manage member quotas without platform scopes", "viewport");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "名称", exact: true }).fill("Member quota patrol");
+    await target.selectOption(teamMember.id);
+    const budget = dialog.getByRole("spinbutton", { name: "月成本 $", exact: true });
+    await budget.fill("15");
+    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    const row = page.getByRole("row").filter({ hasText: "Member quota patrol" });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "编辑", exact: true }).click();
+    await expect(budget).toHaveValue("15");
+    await budget.fill("25");
+    await dialog.getByRole("button", { name: "保存", exact: true }).click();
+    await row.getByRole("button", { name: "删除", exact: true }).click();
+    await dialog.getByRole("button", { name: "删除", exact: true }).click();
+    await expect(row).toHaveCount(0);
   });
 });

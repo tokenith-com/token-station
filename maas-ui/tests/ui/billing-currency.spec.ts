@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, section, openBilling, capture } from "./harness";
+import { test, expect, openBilling, capture } from "./harness";
 import { readStatementQuery, statementResponse } from "./fixtures/billing";
 
 const conversions = [
@@ -21,7 +21,7 @@ for (const scenario of conversions) {
       return { json: response };
     });
     await openBilling(page);
-    const form = section(page, "费用对账单");
+    const form = page.getByRole("region", { name: "费用对账单", exact: true });
     await form.getByLabel("对账单类型").selectOption("provider");
     await form.getByLabel("对账单币种").selectOption(scenario.currency);
     await expect(form.getByLabel("手动汇率：1 USD 兑目标币种")).toHaveValue("");
@@ -30,7 +30,7 @@ for (const scenario of conversions) {
     await expect(form.getByText(`换算金额：${scenario.formatted}`, { exact: true })).toBeVisible();
     await expect(form.getByText("换算金额：未知", { exact: true })).toBeVisible();
     await expect(form.locator(".statement-amount > span").filter({ hasText: /^US\$1\.08$/ })).toBeVisible();
-    await expect(form.getByRole("status")).toContainText("未知金额: 1");
+    await expect(form.getByRole("alert")).toContainText("未知金额: 1");
     await form.evaluate(element => element.scrollIntoView({ block: "start" }));
     await capture(page, testInfo, form, `currency-${scenario.currency}-form`, `${scenario.currency}：币种与手动汇率`, "viewport");
     await form.locator(".statement-conversion").evaluate(element => element.scrollIntoView({ block: "start" }));
@@ -51,7 +51,7 @@ for (const scenario of conversions) {
 
 test("billing currency rejects missing or invalid manual rates without a request", async ({ page, api }, testInfo) => {
   await openBilling(page);
-  const form = section(page, "费用对账单");
+  const form = page.getByRole("region", { name: "费用对账单", exact: true });
   await form.getByLabel("对账单类型").selectOption("provider");
   await form.getByLabel("对账单币种").selectOption("CNY");
   for (const rate of ["", "0", "-7.25", "1e2"]) {
@@ -66,7 +66,7 @@ test("billing currency rejects missing or invalid manual rates without a request
 test("billing currency remembers each manual rate and supports mobile controls", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openBilling(page);
-  const form = section(page, "费用对账单");
+  const form = page.getByRole("region", { name: "费用对账单", exact: true });
   await form.getByLabel("对账单币种").selectOption("CNY");
   await form.getByLabel("手动汇率：1 USD 兑目标币种").fill("7.25");
   await form.getByLabel("对账单币种").selectOption("JPY");
@@ -100,7 +100,7 @@ test("billing currency long exact amounts remain readable on mobile", async ({ p
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await openBilling(page);
-  const form = section(page, "费用对账单");
+  const form = page.getByRole("region", { name: "费用对账单", exact: true });
   await form.getByLabel("对账单类型").selectOption("provider");
   await form.getByLabel("对账单币种").selectOption("CNY");
   await form.getByLabel("手动汇率：1 USD 兑目标币种").fill(rate);

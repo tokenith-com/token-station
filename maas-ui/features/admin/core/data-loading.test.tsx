@@ -6,10 +6,10 @@ function user(role: string): AdminUser {
   return { id: "test-user", username: "test", name: "Test", email: "test@example.com", role, team_id: "team", status: "active" };
 }
 
-it("loads the team leader's authorized models through overview instead of the forbidden admin models endpoint", () => {
+it("loads the team leader's authorized catalog separately from overview", () => {
   const plan = loadPlanForView(user("team_leader"), "models");
   expect(plan.overview).toBe(true);
-  expect(plan.models).toBe(false);
+  expect(plan.models).toBe(true);
   expect(plan.providers).toBe(false);
   expect(plan.routes).toBe(false);
   expect(plan.providerModels).toBe(false);

@@ -782,10 +782,7 @@ func TestSavedResourceTestAndModelDiscoveryUseEffectiveHeaders(t *testing.T) {
 }
 
 func TestAdminProviderSensitiveHeadersAreEncryptedMaskedAndPreserved(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
 		"id":                "prv_sensitive_headers",
@@ -1072,10 +1069,7 @@ func TestRouteCandidatesRecomputeCaseInsensitiveHeadersPerResource(t *testing.T)
 }
 
 func TestAdminProviderResourceSensitiveHeadersRoundTrip(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 	created := doJSON(t, app, http.MethodPost, "/api/admin/provider-resources", map[string]any{
 		"id":                "rsrc_sensitive_headers",

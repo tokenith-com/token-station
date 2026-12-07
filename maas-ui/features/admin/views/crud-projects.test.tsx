@@ -15,12 +15,12 @@ it("waits for Provider catalog data before enabling creation", async () => {
   };
   const view = render(<CrudView {...props} loading />);
   const user = userEvent.setup();
-  const button = screen.getByRole("button", { name: "添加供应商" });
+  const [button] = screen.getAllByRole("button", { name: "添加供应商" });
   expect(button).toBeDisabled();
   await user.click(button);
   expect(onCreate).not.toHaveBeenCalled();
   view.rerender(<CrudView {...props} loading={false} />);
-  await user.click(screen.getByRole("button", { name: "添加供应商" }));
+  await user.click(screen.getAllByRole("button", { name: "添加供应商" })[0]);
   expect(onCreate).toHaveBeenCalledOnce();
 });
 

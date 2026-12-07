@@ -9,7 +9,6 @@ test.beforeEach(async ({ context, api }) => {
 });
 
 async function enterConsole(page: Page, path: string) {
-  await page.route("**/icons/sprite.svg", route => route.continue());
   await page.route("**/*", route => route.request().method() === "HEAD" && ["/users/", "/api-keys/"].includes(new URL(route.request().url()).pathname) ? route.fulfill({ status: 200, body: "" }) : route.fallback());
   await page.goto(path);
   await expect(page.locator(".app-shell")).toBeVisible();
@@ -46,6 +45,9 @@ test("administrator-key-list resolves secrets only when requested", async ({ pag
   await reveal.click();
   await expect(page.getByText("sk_synthetic_ui_secret_only", { exact: true })).toBeVisible();
   expect(api.calls.filter(call => call.path === secretPath)).toHaveLength(1);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "复制 Key", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("sk_synthetic_ui_secret_only");
   await page.getByRole("button", { name: "隐藏 Key", exact: true }).click();
   await expect(page.getByText("sk_synthetic_ui_secret_only", { exact: true })).not.toBeVisible();
   await capture(page, testInfo, page.locator(".app-shell"), "administrator-key-actions", "Key 列表查看与复制按钮", "viewport");

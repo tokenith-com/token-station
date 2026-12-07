@@ -479,10 +479,7 @@ func TestGatewayRoutesChatCompletionsToDifyWorkflow(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	// The demo key is allowlisted to its demo models, so the caller gets its
 	// own key the way a real service would.
 	if _, _, err := store.CreateAPIKey("prj_demo", APIKey{
@@ -547,10 +544,7 @@ func TestGatewayRoutesChatCompletionsToDifyWorkflow(t *testing.T) {
 // setup path: POST /api/admin/providers with an explicit dify type keeps the
 // type, the dify options, and imports the declared custom model inventory.
 func TestAdminAPICreatesDifyProviderWithWorkflowOptions(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	created := doJSON(t, app, http.MethodPost, "/api/admin/providers", map[string]any{
@@ -610,10 +604,7 @@ func TestAdminProviderTestProbesDifyWithoutResources(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	added := store.AddProvider(Provider{
 		ID:      "prv_dify_probe",
 		Name:    "Dify Chat App",
@@ -655,10 +646,7 @@ func TestAdminProviderCatalogDifyPreviewProbesAppKey(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	app := newManagedTestServer(t, store).Handler()
 
 	preview := doJSON(t, app, http.MethodPost, "/api/admin/provider-catalog/dify", map[string]any{
@@ -707,10 +695,7 @@ func TestAdminProviderCatalogDifyCreationRoundTrip(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	if _, _, err := store.CreateAPIKey("prj_demo", APIKey{ID: "key_dify_editor", Name: "Editor Key", Status: StatusActive}, "thk_editor"); err != nil {
 		t.Fatal(err)
 	}

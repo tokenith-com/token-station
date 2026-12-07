@@ -35,3 +35,9 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 /ui-test-results/
+
+# Keep the UI rule gate visible under the repository's scripts/ ignore.
+!/scripts/
+/scripts/*
+!/scripts/check-ui-rules.mjs
+!/scripts/check-ui-rules.test.mjs

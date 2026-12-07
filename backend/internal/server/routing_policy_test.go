@@ -188,10 +188,7 @@ func TestRoutePolicyValidatesProjectScope(t *testing.T) {
 }
 
 func TestAdminUpdatesWholeModelRoutingPolicyAtomically(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	modelName := "gpt-4.1-mini"
 	var primaryRoute ModelRoute
 	for _, route := range store.ListRoutes() {

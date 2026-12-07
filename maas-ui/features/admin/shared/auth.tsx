@@ -1,6 +1,7 @@
+import { RequiredMark, Alert, InputShell, UnstyledButton, Input, Button } from "@/components/ui";
 import { deploymentPath } from "@/lib/deployment-path";
 import { Eye, EyeOff, Fingerprint, KeyRound, Lock, LockKeyhole, LogIn, Mail, Moon, ShieldCheck, Sun, UserRoundCheck, Users } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ConsumerActivation, readActivationToken } from "./consumer-activation";
 import { ConsumerRegistration } from "./consumer-registration";
 import { LoginOTPPreview } from "./login-otp-preview";
@@ -567,10 +568,10 @@ export function identityProviderTemplateHelp(template: IdentityProviderTemplate)
 export function GoogleBrandIcon({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      <path fill="#4285f4" d="M22.6 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h5.9c-.3 1.4-1.1 2.6-2.3 3.4v2.8h3.7c2.1-2 3.3-4.8 3.3-8.3z" />
-      <path fill="#34a853" d="M12 23c3 0 5.5-1 7.3-2.6l-3.7-2.8c-1 .7-2.2 1.1-3.6 1.1-2.8 0-5.2-1.9-6.1-4.5H2.1V17C3.9 20.6 7.6 23 12 23z" />
-      <path fill="#fbbc05" d="M5.9 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.8-2.8z" />
-      <path fill="#ea4335" d="M12 5.3c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2 15 1 12 1 7.6 1 3.9 3.4 2.1 7l3.8 2.8C6.8 7.2 9.2 5.3 12 5.3z" />
+      <path fill="var(--brand-google-blue)" d="M22.6 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h5.9c-.3 1.4-1.1 2.6-2.3 3.4v2.8h3.7c2.1-2 3.3-4.8 3.3-8.3z" />
+      <path fill="var(--brand-google-green)" d="M12 23c3 0 5.5-1 7.3-2.6l-3.7-2.8c-1 .7-2.2 1.1-3.6 1.1-2.8 0-5.2-1.9-6.1-4.5H2.1V17C3.9 20.6 7.6 23 12 23z" />
+      <path fill="var(--brand-google-yellow)" d="M5.9 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.8-2.8z" />
+      <path fill="var(--brand-google-red)" d="M12 5.3c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2 15 1 12 1 7.6 1 3.9 3.4 2.1 7l3.8 2.8C6.8 7.2 9.2 5.3 12 5.3z" />
     </svg>
   );
 }
@@ -578,11 +579,11 @@ export function GoogleBrandIcon({ size = 15 }: { size?: number }) {
 export function GitLabBrandIcon({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      <path fill="#fc6d26" d="M12 22 3.2 8.7h5.3L12 22z" />
-      <path fill="#e24329" d="M3.2 8.7 4.8 3.9c.2-.6 1-.6 1.2 0l2.5 4.8H3.2z" />
-      <path fill="#fca326" d="M12 22 20.8 8.7h-5.3L12 22z" />
-      <path fill="#e24329" d="m20.8 8.7-1.6-4.8c-.2-.6-1-.6-1.2 0l-2.5 4.8h5.3z" />
-      <path fill="#fc6d26" d="M8.5 8.7h7L12 22 8.5 8.7z" />
+      <path fill="var(--brand-gitlab-orange)" d="M12 22 3.2 8.7h5.3L12 22z" />
+      <path fill="var(--brand-gitlab-red)" d="M3.2 8.7 4.8 3.9c.2-.6 1-.6 1.2 0l2.5 4.8H3.2z" />
+      <path fill="var(--brand-gitlab-gold)" d="M12 22 20.8 8.7h-5.3L12 22z" />
+      <path fill="var(--brand-gitlab-red)" d="m20.8 8.7-1.6-4.8c-.2-.6-1-.6-1.2 0l-2.5 4.8h5.3z" />
+      <path fill="var(--brand-gitlab-orange)" d="M8.5 8.7h7L12 22 8.5 8.7z" />
     </svg>
   );
 }
@@ -603,10 +604,10 @@ export function MicrosoftBrandIcon({ size = 15 }: { size?: number }) {
   const cell = (24 - gap) / 2;
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      <rect x="0" y="0" width={cell} height={cell} fill="#f25022" />
-      <rect x={cell + gap} y="0" width={cell} height={cell} fill="#7fba00" />
-      <rect x="0" y={cell + gap} width={cell} height={cell} fill="#00a4ef" />
-      <rect x={cell + gap} y={cell + gap} width={cell} height={cell} fill="#ffb900" />
+      <rect x="0" y="0" width={cell} height={cell} fill="var(--brand-microsoft-red)" />
+      <rect x={cell + gap} y="0" width={cell} height={cell} fill="var(--brand-microsoft-green)" />
+      <rect x="0" y={cell + gap} width={cell} height={cell} fill="var(--brand-microsoft-blue)" />
+      <rect x={cell + gap} y={cell + gap} width={cell} height={cell} fill="var(--brand-microsoft-yellow)" />
     </svg>
   );
 }
@@ -615,7 +616,7 @@ export function DingTalkBrandIcon({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 1024 1024" width={size} height={size} aria-hidden="true">
       <path
-        fill="#59adf8"
+        fill="var(--brand-dingtalk-blue)"
         d="M717.6192 682.1376h116.5824l-212.0192 296.3968-5.12-1.792 46.08-194.816h-91.136c10.24-47.2576 20.0704-91.648 30.72-140.1856-25.9072 7.7824-48.5376 12.288-69.1712 21.2992-44.6976 19.456-84.8896 11.1616-121.1392-17.6128a455.68 455.68 0 0 1-66.9696-63.232c-20.48-24.4736-13.9776-38.4512 17.0496-43.6736 65.6896-11.0592 131.584-20.7872 197.5808-33.0752h-41.4208c-56.7808-.5632-113.6128-1.4848-170.3936-1.6896-34.8672 0-59.4432-18.176-80.4864-43.4688a272.5888 272.5888 0 0 1-54.9888-110.848c-6.4512-26.0096.6656-33.1776 27.4944-26.9312 67.84 15.7696 135.5776 32.1024 203.4176 47.9744a1030.1952 1030.1952 0 0 0 105.1648 20.1728c-40.96-13.6192-82.7392-26.112-123.3408-40.96-61.952-22.9376-122.88-47.9232-184.832-71.68A66.56 66.56 0 0 1 201.728 240.64c-24.1152-54.9888-42.1376-111.5648-42.5472-172.288 0-22.1184 7.2192-27.5456 26.2144-18.3296C378.88 143.36 578.9184 222.3104 779.5712 299.3152A288.6656 288.6656 0 0 1 834.56 329.0624c33.3312 22.1696 44.1856 50.1248 26.9312 85.248-35.4304 72.0896-74.3936 142.4384-112.2304 213.3504-9.472 17.4592-20.0192 34.4064-31.6416 54.4768Z"
       />
     </svg>
@@ -626,15 +627,15 @@ export function FeishuBrandIcon({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 1024 1024" width={size} height={size} aria-hidden="true">
       <path
-        fill="#133c9a"
+        fill="var(--brand-feishu-navy)"
         d="M832.032 367.2048c4.1232.024 8.2432.2656 12.3392.7232a345.9104 345.9104 0 0 1 91.8656 25.368c8.5232 3.8176 10.6288 6.9104 3.2912 14.608a296.456 296.456 0 0 0-51.4608 75.9424c-14.1488 29.776-29.6128 58.928-44.0896 88.576a190.048 190.048 0 0 1-43.992 58.5664c-45.2752 40.9632-98.0512 58.2384-158.264 49.88-69.096-9.5744-134.5408-32.9024-196.3648-63.6672-3.8496-1.9072-6.5808-3.2896-8.8512-4.672a4.4832 4.4832 0 0 1-2.096-3.9424 4.4832 4.4832 0 0 1 2.3584-3.7904l4.2784-2.304c50.0784-26.7488 91.8656-64.0272 132.1376-103.216 17.0112-16.4512 33.3312-33.7248 50.5072-50.0448a291.1264 291.1264 0 0 1 135.2-72.3872c11.12-2.6656 22.3392-4.8368 33.5264-7.2384h.528l23.8208-2.2048"
       />
       <path
-        fill="#3370ff"
+        fill="var(--brand-feishu-blue)"
         d="M348.0288 850.6816c-7.6-.4272-26.3216-2.9936-28.56-3.2896a452.6144 452.6144 0 0 1-139.312-40.7344c-25.4656-11.9104-49.9792-25.96-74.5584-39.648-16.1552-9.016-23.4928-23.032-23.328-42.0496.528-70.3472.528-140.704 0-211.0736-.2624-45.2752-1.5792-90.5488-2.2704-135.792a36.6016 36.6016 0 0 1 1.8752-11.744c2.7312-8.16 8.3584-8.656 13.92-3.2912 6.416 6.1856 11.5152 13.6864 17.8656 19.7408 56.856 56 117.1008 107.296 184.6512 149.5456a1017.56 1017.56 0 0 0 118.4512 65.2464c65.6416 29.8096 132.928 56.0992 203.44 72.7808 62.2848 14.7408 122.8608 5.4624 173.3328-34.0864 15.4-13.1616 23.0336-22.8032 41.2944-47.1184a303.6624 303.6624 0 0 1-31.5552 61.464c-11.7456 18.4912-38.2 43.168-58.368 62.5152-30.6336 29.6128-70.6768 53.632-108.2528 73.9008-40.9632 22.0784-83.5408 39.7136-129.0448 49.3536-23.328 5.824-57.0224 12.504-68.6368 13.1616-2.04-.1648-8.9824 1.4144-12.536 1.12-29.9744 2.2688-48.4656 3.1248-78.408 0Z"
       />
       <path
-        fill="#00d6b9"
+        fill="var(--brand-feishu-teal)"
         d="M219.28 172.912a44.256 44.256 0 0 1 6.2832 0c128.848 0 256.6448 2.072 385.328 2.072.224 0 .4432.0688.6256.1984a303.4976 303.4976 0 0 1 33.1328 33.856c29.0544 28.8896 50.704 78.968 65.5104 109.5024 7.3712 21.0912 18.4912 41.2608 23.7568 64.752v.4288a281.552 281.552 0 0 0-38.2992 15.5968c-37.2144 18.8864-54.1264 32.672-85.0224 63.1072-16.8128 16.4512-31.192 31.2912-53.5328 52.3488-7.008 6.5808-24.8416 23.264-25.1376 22.736-5.9232-10.464-106.08-206.4-307.2832-360.552"
       />
     </svg>
@@ -645,23 +646,23 @@ export function WeComBrandIcon({ size = 15 }: { size?: number }) {
   return (
     <svg viewBox="0 0 1229 1024" width={size} height={size} aria-hidden="true">
       <path
-        fill="#0082ef"
+        fill="var(--brand-wecom-blue)"
         d="M690.8 828.8c-72 28.8-148.8 33.6-225.6 28.8-33.6-4.8-67.2-9.6-100.8-19.2-4.8 0-9.6 0-14.4 4.8-43.2 19.2-86.4 43.2-124.8 62.4-14.4 9.6-28.8 9.6-43.2 0s-14.4-24-14.4-43.2c9.6-33.6 9.6-67.2 14.4-100.8 0-4.8-4.8-9.6-4.8-14.4-48-48-86.4-96-115.2-158.4-48-115.2-38.4-230.4 28.8-336C158 137.6 263.6 75.2 388.4 46.4S633.2 32 748.4 89.6c105.6 52.8 182.4 134.4 216 249.6 14.4 43.2 19.2 86.4 14.4 129.6-24-24-52.8-28.8-81.6-14.4 0-28.8 0-57.6-9.6-86.4-19.2-67.2-57.6-120-105.6-163.2-81.6-67.2-182.4-96-288-96-110.4 9.6-206.4 48-283.2 124.8-62.4 62.4-96 139.2-91.2 230.4 4.8 76.8 38.4 139.2 86.4 192l38.4 38.4c19.2 14.4 24 28.8 14.4 48-4.8 19.2-9.6 43.2-14.4 62.4 0 4.8-4.8 9.6 0 9.6 4.8 4.8 9.6 0 9.6 0 24-14.4 52.8-28.8 76.8-48 14.4-9.6 28.8-9.6 48-4.8 81.6 24 168 24 249.6 0 4.8 0 9.6-4.8 9.6 4.8 9.6 28.8 24 48 52.8 62.4Z"
       />
       <path
-        fill="#0081ee"
+        fill="var(--brand-wecom-cyan)"
         d="M1170.8 732.8c0 33.6-24 57.6-52.8 62.4-48 9.6-86.4 28.8-120 62.4-9.6 9.6-14.4 9.6-24 4.8-4.8-4.8-4.8-14.4 0-24 33.6-33.6 52.8-76.8 62.4-120 4.8-33.6 38.4-52.8 72-52.8 38.4 4.8 62.4 33.6 62.4 67.2Z"
       />
       <path
-        fill="#fa6202"
+        fill="var(--brand-wecom-orange)"
         d="M926 992c-33.6 0-62.4-24-67.2-52.8-4.8-48-28.8-86.4-62.4-115.2-4.8-4.8-9.6-9.6-4.8-19.2 4.8-14.4 14.4-14.4 24-9.6 9.6 4.8 14.4 14.4 19.2 19.2 28.8 24 62.4 38.4 96 43.2 33.6 4.8 57.6 38.4 52.8 72 4.8 33.6-24 62.4-57.6 62.4Z"
       />
       <path
-        fill="#fecd00"
+        fill="var(--brand-wecom-yellow)"
         d="M671.6 742.4c0-33.6 19.2-57.6 52.8-67.2 48-9.6 86.4-28.8 120-62.4 9.6-9.6 19.2-9.6 24 0 4.8 4.8 4.8 14.4-4.8 24-28.8 28.8-48 62.4-57.6 105.6 0 4.8 0 14.4-4.8 19.2-9.6 33.6-38.4 52.8-72 48-33.6-4.8-57.6-33.6-57.6-67.2Z"
       />
       <path
-        fill="#2cbd00"
+        fill="var(--brand-wecom-green)"
         d="M1002.8 574.4c14.4 28.8 28.8 52.8 48 72 9.6 9.6 9.6 19.2 4.8 24-4.8 9.6-14.4 9.6-24 0-24-28.8-57.6-48-91.2-57.6-9.6-4.8-19.2-4.8-28.8-4.8-19.2-4.8-38.4-14.4-43.2-38.4-9.6-24-9.6-48 9.6-67.2 19.2-24 43.2-28.8 67.2-24 24 9.6 43.2 24 48 52.8 0 14.4 4.8 28.8 9.6 43.2Z"
       />
     </svg>
@@ -719,21 +720,19 @@ export function LoginUtilityActions({
       {showBrand ? (
         <div className="login-brand-lockup">
           <span className="login-brand-mark" aria-hidden="true">
-            <img src={deploymentPath("/brand/tokenstation-logo.png")} alt="" />
+            <img src={deploymentPath("/brand/tokencube-logo.svg")} alt="" />
           </span>
           <span className="login-brand-copy">
-            <strong>
-              Token<span>Hub</span>
-            </strong>
+            <strong>TokenStation</strong>
             <small>{tx("企业 AI 网关")}</small>
           </span>
         </div>
       ) : null}
       <div className="login-utility-controls">
         <LanguageSelect className="login-language-select" language={language} onChange={onLanguageChange} />
-        <button className="login-theme-toggle" onClick={onThemeToggle} title={tx("切换主题")} type="button">
+        <UnstyledButton className="login-theme-toggle" onClick={onThemeToggle} title={tx("切换主题")} type="button">
           {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-        </button>
+        </UnstyledButton>
       </div>
     </div>
   );
@@ -744,6 +743,7 @@ const rememberedAccountKey = "tokenstation.remembered-account";
 export function LoginView({
   loading,
   error,
+  notice,
   baseURL,
   identityProviders,
   oauthReturnURL,
@@ -757,6 +757,7 @@ export function LoginView({
   embedded?: boolean;
   loading: boolean;
   error: string;
+  notice?: string;
   baseURL: string;
   identityProviders: LoginIdentityProvider[];
   oauthReturnURL: string;
@@ -782,10 +783,14 @@ export function LoginView({
     setActivationToken(readActivationToken());
   }, []);
   const [registrationNotice, setRegistrationNotice] = useState("");
+  const [ssoLoading, setSSOLoading] = useState(false);
+  const [ssoError, setSSOError] = useState("");
+  const ssoStarting = useRef(false);
   const [remember, setRemember] = useState(() => Boolean(identity));
   function startRegistration() {
     setRegistering(true);
     setRegistrationNotice("");
+    setSSOError("");
     onLoginModeChange?.();
   }
 
@@ -813,6 +818,7 @@ export function LoginView({
     } catch {
       /* Login remains available when persistent storage is disabled. */
     }
+    setSSOError("");
     onLogin(identity, password);
   }
 
@@ -832,23 +838,25 @@ export function LoginView({
           const displayName = loginIdentityProviderDisplayName(provider);
           return (
             <a
-              aria-disabled={loading}
+              aria-disabled={loading || ssoLoading}
               aria-label={`${tx("使用")} ${displayName} ${tx("登录")}`}
               className="login-sso-button"
               href={identityProviderLoginURL(baseURL, provider, oauthReturnURL)}
               key={provider.id}
               onClick={async event => {
                 event.preventDefault();
-                if (loading) {
-                  event.preventDefault();
-                  return;
-                }
+                if (loading || ssoStarting.current) return;
+                ssoStarting.current = true;
+                setSSOLoading(true);
+                setSSOError("");
                 try {
                   const pkce = await createOAuthLoginPKCE();
                   savePendingOAuthLogin(baseURL, pkce.codeVerifier);
                   window.location.assign(identityProviderLoginURL(baseURL, provider, oauthReturnURL, pkce.codeChallenge));
                 } catch {
-                  window.dispatchEvent(new CustomEvent("tokenhub-login-error", { detail: tx("OAuth 登录失败") }));
+                  ssoStarting.current = false;
+                  setSSOLoading(false);
+                  setSSOError(tx("OAuth 登录失败"));
                 }
               }}>
               <LoginIdentityProviderIcon provider={provider} />
@@ -860,8 +868,9 @@ export function LoginView({
     </>
   ) : null;
 
+  const Container = embedded ? "div" : "main";
   return (
-      <main className={embedded ? "tc-login embedded" : "tc-login"} data-theme={theme}>
+      <Container className={embedded ? "tc-login embedded" : "tc-login"} data-theme={theme}>
         {embedded ? null : (
           <div className="tc-login-bg" aria-hidden="true">
             <span className="tc-login-orb one" />
@@ -871,13 +880,15 @@ export function LoginView({
           </div>
         )}
         <div className="tc-login-container">
-          <div className="tc-login-brand">
-            <span className="tc-login-logo">
-              <img alt="Logo" src={deploymentPath("/brand/tokencube-logo.svg")} />
-            </span>
-            <h1 className="tc-login-title">TokenStation</h1>
-            <p>MaaS Platform</p>
-          </div>
+          {embedded ? null : (
+            <div className="tc-login-brand">
+              <span className="tc-login-logo">
+                <img alt="Logo" src={deploymentPath("/brand/tokencube-logo.svg")} />
+              </span>
+              <h1 className="tc-login-title">TokenStation</h1>
+              <p>MaaS Platform</p>
+            </div>
+          )}
           <div className="tc-login-card">
             {otpLogin ? (
               <LoginOTPPreview identity={otpLogin.identity} error={error} onBack={closeOTPLogin} onVerify={otpLogin.onVerify} />
@@ -897,17 +908,17 @@ export function LoginView({
                 </div>
                 <form className="tc-login-form" onSubmit={submit}>
                   <label className="tc-login-field">
-                    <span className="tc-login-label">{tx("账号 / 邮箱")}</span>
-                    <span className="tc-login-input-wrap">
+                    <span className="tc-login-label">{tx("账号 / 邮箱")}<RequiredMark /></span>
+                    <InputShell as="span" className="tc-login-input-wrap">
                       <Mail className="tc-login-input-icon" aria-hidden="true" size={20} />
-                      <input aria-label={tx("账号")} autoComplete="username" autoFocus className="tc-login-input" onChange={event => setIdentity(event.target.value)} placeholder={tx("请输入账号或邮箱")} required value={identity} />
-                    </span>
+                      <Input size="md" aria-label={tx("账号")} autoComplete="username" autoFocus className="tc-login-input" onChange={event => setIdentity(event.target.value)} placeholder={tx("请输入账号或邮箱")} required value={identity} />
+                    </InputShell>
                   </label>
                   <label className="tc-login-field">
-                    <span className="tc-login-label">{tx("密码")}</span>
-                    <span className="tc-login-input-wrap">
+                    <span className="tc-login-label">{tx("密码")}<RequiredMark /></span>
+                    <InputShell as="span" className="tc-login-input-wrap">
                       <Lock className="tc-login-input-icon" aria-hidden="true" size={20} />
-                      <input
+                      <Input size="md"
                         aria-label={tx("密码")}
                         autoComplete="current-password"
                         className="tc-login-input with-toggle"
@@ -917,10 +928,10 @@ export function LoginView({
                         type={passwordVisible ? "text" : "password"}
                         value={password}
                       />
-                      <button aria-label={passwordVisible ? tx("隐藏密码") : tx("显示密码")} className="tc-login-eye" onClick={() => setPasswordVisible(value => !value)} type="button">
+                      <UnstyledButton aria-label={passwordVisible ? tx("隐藏密码") : tx("显示密码")} className="tc-login-eye" onClick={() => setPasswordVisible(value => !value)} type="button">
                         {passwordVisible ? <EyeOff size={20} /> : <Eye size={20} />}
-                      </button>
-                    </span>
+                      </UnstyledButton>
+                    </InputShell>
                   </label>
                   <label className="tc-login-remember">
                     <input
@@ -939,26 +950,22 @@ export function LoginView({
                     />
                     <span>{tx("记住账号")}</span>
                   </label>
-                  {registrationNotice ? (
+                  {registrationNotice || notice ? (
                     <p className="consumer-form-note" role="status">
-                      {registrationNotice}
+                      {registrationNotice || notice}
                     </p>
                   ) : null}
-                  {error ? (
-                    <div className="login-error" role="alert">
-                      {error}
-                    </div>
-                  ) : null}
-                  <button className="tc-login-submit" disabled={loading} type="submit">
+                  {error || ssoError ? <Alert>{error || ssoError}</Alert> : null}
+                  <Button variant="primary" size="md" className="tc-login-submit" disabled={loading} type="submit">
                     {loading ? <span className="tc-login-spinner" aria-hidden="true" /> : <LogIn aria-hidden="true" size={20} />}
                     {loading ? tx("登录中...") : tx("登录")}
-                  </button>
+                  </Button>
                   <div className="tc-login-register">
                     <p className="login-divider"><span />{tx("还没有账号？")}<span /></p>
-                    <button className="tc-login-register-button" type="button" disabled={loading} onClick={startRegistration}>
+                    <UnstyledButton className="tc-login-register-button" type="button" disabled={loading} onClick={startRegistration}>
                       <Mail aria-hidden="true" size={18} />
                       {tx("邮箱注册")}
-                    </button>
+                    </UnstyledButton>
                   </div>
                   {ssoSection}
                 </form>
@@ -967,7 +974,7 @@ export function LoginView({
           </div>
           {embedded ? null : <div className="tc-login-copyright"><LoginAccountFooter /></div>}
         </div>
-      </main>
+      </Container>
   );
 }
 
@@ -975,14 +982,12 @@ export function ResetPasswordView({
   loading,
   error,
   theme,
-  onThemeToggle,
   token,
   onReset,
 }: {
   loading: boolean;
   error: string;
   theme: "light" | "dark";
-  onThemeToggle: () => void;
   token: string;
   onReset: (token: string, password: string) => void;
 }) {
@@ -998,37 +1003,34 @@ export function ResetPasswordView({
   }
 
   return (
-    <main className="login-shell" data-theme={theme}>
-      <button className="login-theme-toggle" onClick={onThemeToggle} title={tx("切换主题")} type="button">
-        {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-      </button>
-      <section className="login-stage">
-        <form className="login-card" onSubmit={submit}>
-          <div className="login-card-head">
-            <h1>{tx("重置密码")}</h1>
+    <section className="tc-login embedded" data-theme={theme}>
+      <div className="tc-login-container">
+        <form className="tc-login-card tc-login-form" onSubmit={submit}>
+          <div className="tc-login-head">
+            <h2>{tx("重置密码")}</h2>
             <p>{tx("请设置新的控制台登录密码。")}</p>
           </div>
           <label className="field">
-            <span>{tx("新密码")}</span>
-            <span className="password-field">
-              <input minLength={8} value={password} type={passwordVisible ? "text" : "password"} onChange={event => setPassword(event.target.value)} required />
-              <button aria-label={passwordVisible ? tx("隐藏密码") : tx("显示密码")} className="password-toggle" onClick={() => setPasswordVisible(value => !value)} type="button">
+            <span>{tx("新密码")}<RequiredMark /></span>
+            <InputShell as="span" className="password-field">
+              <Input size="md" minLength={8} value={password} type={passwordVisible ? "text" : "password"} onChange={event => setPassword(event.target.value)} required />
+              <UnstyledButton aria-label={passwordVisible ? tx("隐藏密码") : tx("显示密码")} className="password-toggle" onClick={() => setPasswordVisible(value => !value)} type="button">
                 {passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </span>
+              </UnstyledButton>
+            </InputShell>
           </label>
           <label className="field">
-            <span>{tx("确认新密码")}</span>
-            <input minLength={8} value={confirmPassword} type={passwordVisible ? "text" : "password"} onChange={event => setConfirmPassword(event.target.value)} required />
+            <span>{tx("确认新密码")}<RequiredMark /></span>
+            <Input size="md" minLength={8} value={confirmPassword} type={passwordVisible ? "text" : "password"} onChange={event => setConfirmPassword(event.target.value)} required />
           </label>
-          {password !== "" && password.length < 8 ? <div className="login-error">{tx("密码至少 8 位")}</div> : null}
-          {mismatch ? <div className="login-error">{tx("两次输入的密码不一致")}</div> : null}
-          {error ? <div className="login-error">{error}</div> : null}
-          <button className="button login-submit" disabled={loading || mismatch || password.length < 8} type="submit">
+          {password !== "" && password.length < 8 ? <Alert>{tx("密码至少 8 位")}</Alert> : null}
+          {mismatch ? <Alert>{tx("两次输入的密码不一致")}</Alert> : null}
+          {error ? <Alert>{error}</Alert> : null}
+          <Button variant="primary" size="md" className="tc-login-submit" disabled={loading || mismatch || password.length < 8} type="submit">
             {loading ? tx("提交中") : tx("重置密码")}
-          </button>
+          </Button>
         </form>
-      </section>
-    </main>
+      </div>
+    </section>
   );
 }

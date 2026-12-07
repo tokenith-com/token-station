@@ -17,9 +17,9 @@ function setup(snapshot?: ProviderMonitoringSnapshot, readOnly = false, configur
   if (readOnly) { config.update = undefined; config.remove = undefined; config.actions = []; }
   const onEdit = vi.fn();
   const onDelete = vi.fn();
-  const table = (currentProvider: Provider) => <ProviderChannelTable config={config} currentUser={null} data={{ ...data, providers: [currentProvider] }} loading={false} providers={[currentProvider]} summaryProviders={[currentProvider]} query="Example" onAction={vi.fn()} onEdit={onEdit} onDelete={onDelete} />;
+  const table = (currentProvider: Provider, mode?: "manage" | "monitoring") => <ProviderChannelTable view={mode} config={config} currentUser={null} data={{ ...data, providers: [currentProvider] }} loading={false} providers={[currentProvider]} summaryProviders={[currentProvider]} query="Example" onAction={vi.fn()} onEdit={onEdit} onDelete={onDelete} />;
   const view = render(table(configuredProvider));
-  return { onEdit, onDelete, rerenderProvider: (nextProvider: Provider) => view.rerender(table(nextProvider)) };
+  return { onEdit, onDelete, switchView: (mode: "manage" | "monitoring") => view.rerender(table(configuredProvider, mode)), rerenderProvider: (nextProvider: Provider) => view.rerender(table(nextProvider)) };
 }
 
 describe("Provider management view", () => {
@@ -81,16 +81,15 @@ describe("Provider management view", () => {
     expect(within(row).getByText("启用", { exact: true })).toBeVisible();
   });
 
-  it.each([{ ...provider, status: "disabled" }, { ...provider, healthy: false }])("keeps unobserved health neutral without a monitoring snapshot (%j)", async (configuredProvider) => {
-    setup(undefined, false, configuredProvider);
+  it.each([{ ...provider, status: "disabled" }, { ...provider, healthy: false }])("keeps unobserved health neutral without a monitoring snapshot (%j)", (configuredProvider) => {
+    const { switchView } = setup(undefined, false, configuredProvider);
     expect(within(screen.getByRole("row", { name: /Example Provider/ })).getByText("待观测", { exact: true })).toBeVisible();
-    await userEvent.setup().click(screen.getByRole("button", { name: "可用性监控" }));
+    switchView("monitoring");
     expect(within(screen.getByRole("row", { name: /Example Provider/ })).getByText("待观测", { exact: true })).toBeVisible();
   });
 
-  it.each(["down", "degraded"] as const)("keeps health awaiting observation when only configuration is %s", async (configurationState) => {
-    const user = userEvent.setup();
-    setup({
+  it.each(["down", "degraded"] as const)("keeps health awaiting observation when only configuration is %s", (configurationState) => {
+    const { switchView } = setup({
       provider, adapter: { type: provider.type, capabilities: ["chat"] },
       route_count: 0, active_route_count: 0, resource_count: 0, active_resource_count: 0, healthy_resource_count: 0,
       state: configurationState, status_label: configurationState === "down" ? "Functional Down" : "Degraded", status_detail: "configuration:provider_unhealthy",
@@ -104,18 +103,17 @@ describe("Provider management view", () => {
     let row = screen.getByRole("row", { name: /Example Provider/ });
     expect(within(row).getByText("待观测", { exact: true })).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "可用性监控" }));
+    switchView("monitoring");
     row = screen.getByRole("row", { name: /Example Provider/ });
     expect(within(row).getByText("待观测", { exact: true })).toBeVisible();
   });
 
-  it("keeps the same filtered providers when opening monitoring and returning", async () => {
-    const user = userEvent.setup();
-    setup();
-    await user.click(screen.getByRole("button", { name: "可用性监控" }));
+  it("keeps the same filtered providers when opening monitoring and returning", () => {
+    const { switchView } = setup();
+    switchView("monitoring");
     expect(screen.getByRole("columnheader", { name: "账号配额" })).toBeVisible();
     expect(screen.getByRole("row", { name: /Example Provider/ })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: /^供应商列表$/ }));
+    switchView("manage");
     expect(screen.getByRole("row", { name: /Example Provider/ })).toBeVisible();
     expect(screen.queryByRole("columnheader", { name: "账号配额" })).not.toBeInTheDocument();
   });

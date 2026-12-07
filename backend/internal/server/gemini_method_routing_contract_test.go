@@ -28,10 +28,7 @@ var geminiMethodRoutes = []geminiMethodRoute{
 }
 
 func TestGeminiMethodRoutesRejectWrongMethods(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := New(store)
 	t.Cleanup(func() { _ = server.Shutdown(context.Background()) })
 	app := server.Handler()
@@ -232,10 +229,7 @@ func TestGeminiDynamicRoutesPreserveMultiSegmentModelNames(t *testing.T) {
 }
 
 func TestGeminiMethodRoutesRejectEmptyModelActionsBeforeAuthentication(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := NewWithConfig(store, Config{AdminToken: "dev_admin_token", MetricsEnabled: true})
 	t.Cleanup(func() { _ = server.Shutdown(context.Background()) })
 	spy := &incrementCountingGauge{Gauge: server.metrics.inFlight}
@@ -343,10 +337,7 @@ func TestGeminiDynamicRoutesPreserveTrailingSlashSuccess(t *testing.T) {
 }
 
 func TestGeminiMethodRoutesPreserveMetricsScope(t *testing.T) {
-	store := newTestMemoryStore(t)
-	if err := SeedDemoData(store); err != nil {
-		t.Fatal(err)
-	}
+	store := newDemoTestMemoryStore(t)
 	server := NewWithConfig(store, Config{AdminToken: "dev_admin_token", MetricsEnabled: true})
 	t.Cleanup(func() { _ = server.Shutdown(context.Background()) })
 	spy := &incrementCountingGauge{Gauge: server.metrics.inFlight}

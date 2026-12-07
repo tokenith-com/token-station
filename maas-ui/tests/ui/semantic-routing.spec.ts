@@ -15,6 +15,8 @@ for (const state of ["save", "failure", "mobile"] as const) {
     const saved: ModelRoutePolicy[] = [];
     let candidateOrder = [0, 1];
     let confidence = 0.8;
+    let completePolicySave!: () => void;
+    const blockedPolicySave = new Promise<void>(resolve => { completePolicySave = resolve; });
     const criteria = ["Simple extraction and translation", "Complex analysis and code changes"];
     if (state === "save") {
       const providerModels: ProviderModel[] = routes.map(route => ({ id: `catalog-${route.id}`, provider_id: route.provider_id, upstream_model: route.provider_model, status: "active" }));
@@ -27,7 +29,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
         return { json: routes[1] };
       });
     }
-    api.define("PATCH", `/api/admin/model-routing-policies/${model.name}`, input => {
+    api.define("PATCH", `/api/admin/model-routing-policies/${model.name}`, async input => {
       const policy = input.body as ModelRoutePolicy;
       expect(policy.routes).toEqual(routes.map(route => ({ route_id: route.id, weight: 100, quality_score: 50, cost_score: 50 })));
       if (policy.strategy === "jev") {
@@ -37,6 +39,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
         expect(policy.semantic_routing?.candidates).toEqual(candidateOrder.map(index => ({ id: routes[index].id, provider_id: routes[index].provider_id, provider_model: routes[index].provider_model, criteria: criteria[index] })));
       } else expect(policy.semantic_routing?.mode).toBe("off");
       saved.push(policy);
+      if (state === "save" && policy.semantic_routing?.min_confidence === 0.75) await blockedPolicySave;
       if (state === "failure") return { status: 500, json: { error: { message: "Synthetic save failure" } } };
       const models = [{ ...model, metadata: { tokenhub_semantic_routing: JSON.stringify(policy.semantic_routing) } }];
       api.replaceResponse("GET", "/api/admin/overview", { ...overview, providers, models });
@@ -46,16 +49,19 @@ for (const state of ["save", "failure", "mobile"] as const) {
       return { json: { strategy: policy.strategy, data: updated, semantic_routing: policy.semantic_routing } };
     });
     await page.goto("/routes");
-    await expect(page.getByRole("tab", { name: /已配置/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Jev 智能路由" })).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "路由显示范围" })).toHaveValue("configured");
+    await expect(page.getByRole("option", { name: "Jev 智能路由" })).toHaveCount(0);
     if (state === "mobile") {
-      await expect(page.getByRole("button", { name: `配置路由：${model.name}`, exact: true })).toBeInViewport({ ratio: 1 });
-      expect(await page.locator(".route-summary-scroll").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const configure = page.getByRole("button", { name: `配置路由：${model.name}`, exact: true });
+      await configure.scrollIntoViewIfNeeded();
+      await expect(configure).toBeInViewport({ ratio: 1 });
+      await expect(configure.locator('xpath=ancestor::td[1]')).toHaveAttribute("data-column", "actions");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
-    await capture(page, testInfo, page.locator(".route-summary-table"), `semantic-routing-${state}-summary`, "路由摘要：按模型查看已配置策略");
+    await capture(page, testInfo, page.getByRole("table", { name: /路由策略|Routing|ルーティング/ }), `semantic-routing-${state}-summary`, "路由摘要：按模型查看已配置策略");
     await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
     await expect(page.getByLabel("模型选择指令")).toHaveCount(0);
-    await page.getByRole("tab", { name: "Jev 智能路由" }).click();
+    await page.getByRole("combobox", { name: "模型路由策略" }).selectOption("jev");
     const panel = page.getByRole("group", { name: "Jev 智能路由设置" });
     await expect(page.getByRole("button", { name: "应用策略" })).toBeDisabled();
     await panel.getByLabel("upstream-0 · UI Provider 0 的适用条件").fill("Simple extraction and translation");
@@ -75,7 +81,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await expect(page.getByRole("button", { name: "应用策略" })).toBeDisabled();
       await page.reload();
       await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
-      await expect(page.getByRole("tab", { name: "Jev 智能路由" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("combobox", { name: "模型路由策略" })).toHaveValue("jev");
       await expect(panel.getByLabel("默认模型")).toHaveValue("route_ui_1");
       await expect(panel.getByLabel("upstream-1 · UI Provider 1 的适用条件")).toHaveValue("Complex analysis and code changes");
     }
@@ -85,7 +91,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await panel.getByLabel("upstream-1 · UI Provider 1 的适用条件").scrollIntoViewIfNeeded();
       await capture(page, testInfo, panel.getByLabel("upstream-1 · UI Provider 1 的适用条件"), "semantic-routing-mobile-candidates", "Jev 智能路由：候选模型", "viewport");
     } else {
-      await capture(page, testInfo, page.getByRole("tablist", { name: "模型路由策略" }), `semantic-routing-${state}-strategies`, "模型路由策略选项");
+      await capture(page, testInfo, page.getByRole("combobox", { name: "模型路由策略" }), `semantic-routing-${state}-strategies`, "模型路由策略选项");
       await capture(page, testInfo, panel, `semantic-routing-${state}`, "Jev 智能路由设置");
     }
     if (state === "save") {
@@ -99,10 +105,20 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
       confidence = 0.75;
       await panel.getByLabel("最低置信度").fill("0.75");
-      await page.getByRole("button", { name: "应用策略" }).click();
+      const row = page.locator(".route-provider-row").filter({ hasText: "upstream-1" });
+      const edit = row.getByRole("button", { name: "编辑", exact: true });
+      try {
+        await page.getByRole("button", { name: "应用策略" }).click();
+        await expect.poll(() => saved.at(-1)?.semantic_routing?.min_confidence).toBe(0.75);
+        await expect(edit).toBeDisabled({ timeout: 3000 });
+        await expect(row.getByRole("button", { name: "删除", exact: true })).toBeDisabled();
+      } finally {
+        completePolicySave();
+      }
+      await expect(edit).toBeEnabled();
       await expect(page.getByRole("button", { name: "应用策略" })).toBeDisabled();
-      await page.locator(".route-provider-row").filter({ hasText: "upstream-1" }).getByRole("button", { name: "编辑", exact: true }).click();
-      const dialog = page.locator(".modal").filter({ has: page.getByRole("heading", { name: "路由策略", exact: true }) });
+      await edit.click();
+      const dialog = page.getByRole("dialog", { name: "路由策略", exact: true });
       await dialog.getByRole("combobox", { name: /^Provider 模型/ }).selectOption("replacement");
       await dialog.getByRole("combobox", { name: /^客户项目作用域/ }).selectOption("all");
       await dialog.getByRole("button", { name: "保存", exact: true }).click();
@@ -117,7 +133,7 @@ for (const state of ["save", "failure", "mobile"] as const) {
       await page.reload();
       await page.getByRole("button", { name: `配置路由：${model.name}`, exact: true }).click();
       await expect(panel.getByLabel("replacement · UI Provider 1 的适用条件")).toHaveValue("Replacement model tasks");
-      await page.getByRole("tab", { name: "固定比例" }).click();
+      await page.getByRole("combobox", { name: "模型路由策略" }).selectOption("priority_weighted");
       await page.getByRole("button", { name: "应用策略" }).click();
       await expect(page.getByRole("button", { name: "应用策略" })).toBeDisabled();
       await page.reload();

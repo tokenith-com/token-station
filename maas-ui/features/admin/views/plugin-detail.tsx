@@ -1,5 +1,6 @@
-import { ArrowLeft, Boxes, File, FileCode2, FolderOpen, LockKeyhole, PackageOpen, Settings } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Alert, Button, UnstyledButton, FilterBar, Select } from "@/components/ui";
+import { ArrowLeft, File, FileCode2, LockKeyhole, PackageOpen } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { type ApiContext, type AppData, type PluginDescriptor } from "../core/types";
 import { formatBytes } from "../domain/formatting";
 import { type PluginDetailSection } from "../domain/plugin-detail-route";
@@ -8,6 +9,7 @@ import { type PluginThemeOverrides } from "../domain/plugin-theme-overrides";
 import { simRegistryFromPlugins } from "../domain/sim-registry";
 import { tx } from "../i18n/runtime";
 import { adminFetch, isAuthExpiredError, readAdminError } from "../resources/payloads";
+import { AdminUISettingsPanels, adminUISettingsPanels } from "./admin-ui-settings-panels";
 import { PluginTemplateSettings } from "./plugin-template-settings";
 import { PluginManagerHeader } from "./plugin-manager-header";
 import { PluginOverview, type PluginPackageInspection } from "./plugin-detail-overview";
@@ -32,12 +34,14 @@ export function PluginDetailView({
   api,
   activeThemeKey,
   data,
+  loadingRegistry = false,
   pluginID,
   section,
   themeOverrides = {},
   onBack,
   onNavigate,
   onOpenProviders,
+  onLocalInstall,
   managerTab = "installed",
   themeMode = "light",
   onSelectManagerTab,
@@ -46,12 +50,14 @@ export function PluginDetailView({
   api: ApiContext;
   activeThemeKey?: string;
   data: AppData;
+  loadingRegistry?: boolean;
   pluginID: string;
   section: PluginDetailSection;
   themeOverrides?: PluginThemeOverrides;
   onBack: () => void;
   onNavigate: (pluginID: string, section: PluginDetailSection) => void;
   onOpenProviders?: () => void;
+  onLocalInstall?: () => void;
   managerTab?: PluginManagerTabKey;
   themeMode?: "light" | "dark";
   onSelectManagerTab?: (tab: PluginManagerTabKey) => void;
@@ -78,14 +84,17 @@ export function PluginDetailView({
     const hasPluginDescriptor = data.plugins.some((item) => item.id === pluginID);
     return simRegistryFromPlugins(hasPluginDescriptor || !detail?.plugin ? data.plugins : [...data.plugins, detail.plugin]);
   }, [data.plugins, detail?.plugin, pluginID]);
-  const hasSettings = Boolean(plugin?.has_settings) || simRegistry.themeTokens.some((theme) => theme.pluginID === pluginID);
+  const settingsPanels = adminUISettingsPanels(contributions);
+  const hasSettings = Boolean(plugin?.has_settings) || settingsPanels.length > 0
+    || simRegistry.themeTokens.some((theme) => theme.pluginID === pluginID);
   const hasPackage = Boolean(detail?.package);
+  const showingDetail = !loading && !(section === "settings" && !hasSettings && loadingRegistry);
   const pluginAvailable = Boolean(plugin);
   const visibleSection = (section === "settings" && !hasSettings) || (section === "files" && detail && !hasPackage) ? "overview" : section;
 
   useEffect(() => {
-    if (pluginAvailable && section === "settings" && !hasSettings) onNavigate(pluginID, "overview");
-  }, [hasSettings, onNavigate, pluginAvailable, pluginID, section]);
+    if (pluginAvailable && section === "settings" && !hasSettings && !loadingRegistry) onNavigate(pluginID, "overview");
+  }, [hasSettings, loadingRegistry, onNavigate, pluginAvailable, pluginID, section]);
 
   useEffect(() => {
     if (pluginAvailable && detail && section === "files" && !hasPackage) onNavigate(pluginID, "overview");
@@ -170,14 +179,15 @@ export function PluginDetailView({
       <PluginManagerHeader
         activeTab={managerTab}
         marketplaceWebsiteURL={marketplaceWebsiteURL}
+        onLocalInstall={onLocalInstall}
         onTabChange={(tab) => tab === managerTab ? onBack() : onSelectManagerTab?.(tab)}
       />
       <section className="plugin-detail-surface">
         <header className="plugin-detail-header">
-          <button className="plugin-detail-back compact-button secondary" type="button" onClick={onBack}>
+          <Button variant="secondary" size="sm" className="plugin-detail-back compact-button secondary" type="button" onClick={onBack}>
             <ArrowLeft size={15} aria-hidden="true" />
             {tx("返回插件列表")}
-          </button>
+          </Button>
           <div className="plugin-detail-heading">
             <div className="plugin-detail-icon" aria-hidden="true"><PackageOpen size={21} /></div>
             <div>
@@ -188,19 +198,21 @@ export function PluginDetailView({
           </div>
         </header>
 
-        <nav className="plugin-detail-tabs settings-tabs" role="tablist" aria-label={tx("插件详情页面")}>
-          <DetailTab active={visibleSection === "overview"} icon={<Boxes size={15} />} label={tx("概览")} onClick={() => onNavigate(pluginID, "overview")} />
-          {hasPackage ? <DetailTab active={visibleSection === "files"} icon={<FolderOpen size={15} />} label={tx("文件")} onClick={() => onNavigate(pluginID, "files")} /> : null}
-          {hasSettings ? <DetailTab active={visibleSection === "settings"} icon={<Settings size={15} />} label={tx("设置")} onClick={() => onNavigate(pluginID, "settings")} /> : null}
-        </nav>
+        <FilterBar className="plugin-detail-navigation">
+          <Select aria-label={tx("插件详情页面")} value={visibleSection} onChange={event => onNavigate(pluginID, event.target.value as PluginDetailSection)}>
+            <option value="overview">{tx("概览")}</option>
+            {hasPackage && <option value="files">{tx("文件")}</option>}
+            {hasSettings && <option value="settings">{tx("设置")}</option>}
+          </Select>
+        </FilterBar>
 
         <div className="plugin-detail-body">
-          {loading ? <p className="plugin-detail-state">{tx("正在读取插件详情")}</p> : null}
-          {error ? <div className="inline-error" role="alert">{error}</div> : null}
-          {!loading && !error && !plugin ? (
+          {!showingDetail ? <p className="plugin-detail-state">{tx("正在读取插件详情")}</p> : null}
+          {error ? <Alert>{error}</Alert> : null}
+          {showingDetail && !error && !plugin ? (
             <div className="plugin-detail-empty"><PackageOpen size={30} aria-hidden="true" /><strong>{tx("未找到插件")}</strong></div>
           ) : null}
-          {!loading && plugin && visibleSection === "overview" ? (
+          {showingDetail && plugin && visibleSection === "overview" ? (
             <PluginOverview
               actions={actions}
               contributions={contributions}
@@ -212,7 +224,7 @@ export function PluginDetailView({
               plugin={plugin}
             />
           ) : null}
-          {!loading && plugin && visibleSection === "files" && detail?.package ? (
+          {showingDetail && plugin && visibleSection === "files" && detail?.package ? (
             <PluginFiles
               content={fileContent}
               error={fileError}
@@ -222,27 +234,22 @@ export function PluginDetailView({
               onSelect={setSelectedPath}
             />
           ) : null}
-          {!loading && plugin && visibleSection === "settings" ? (
-            <PluginSettings
-              activeThemeKey={activeThemeKey}
-              pluginID={pluginID}
-              registry={simRegistry}
-              themeMode={themeMode}
-              themeOverrides={themeOverrides}
-              onThemeTokenOverridesChange={onThemeTokenOverridesChange}
-            />
+          {showingDetail && plugin && visibleSection === "settings" ? (
+            <div className="plugin-detail-content">
+              <PluginTemplateSettings
+                activeThemeKey={activeThemeKey}
+                overrides={themeOverrides}
+                pluginID={pluginID}
+                registry={simRegistry}
+                themeMode={themeMode}
+                onThemeTokenOverridesChange={onThemeTokenOverridesChange}
+              />
+              <AdminUISettingsPanels api={api} data={data} panels={settingsPanels} />
+            </div>
           ) : null}
         </div>
       </section>
     </div>
-  );
-}
-
-function DetailTab({ active, icon, label, onClick }: { active: boolean; icon: ReactNode; label: string; onClick: () => void }) {
-  return (
-    <button className={active ? "active" : ""} type="button" role="tab" aria-selected={active} onClick={onClick}>
-      {icon}{label}
-    </button>
   );
 }
 
@@ -256,7 +263,7 @@ function PluginFiles({ content, error, loading, packageInspection, selectedPath,
         </div>
         <div className="plugin-file-items">
           {packageInspection.files.map((file) => (
-            <button
+            <UnstyledButton
               className={selectedPath === file.path ? "active" : ""}
               type="button"
               key={file.path}
@@ -266,7 +273,7 @@ function PluginFiles({ content, error, loading, packageInspection, selectedPath,
             >
               {file.viewable ? <FileCode2 size={15} aria-hidden="true" /> : <LockKeyhole size={15} aria-hidden="true" />}
               <span><strong>{file.path}</strong><small>{file.kind} · {formatBytes(file.size)}</small></span>
-            </button>
+            </UnstyledButton>
           ))}
         </div>
       </aside>
@@ -276,39 +283,10 @@ function PluginFiles({ content, error, loading, packageInspection, selectedPath,
           {content ? <span>{content.kind} · {formatBytes(content.size)}</span> : null}
         </header>
         {loading ? <p className="plugin-detail-state">{tx("正在读取插件文件")}</p> : null}
-        {error ? <div className="inline-error" role="alert">{error}</div> : null}
+        {error ? <Alert>{error}</Alert> : null}
         {!loading && !error && content ? <pre><code>{content.content}</code></pre> : null}
         {!loading && !error && !content ? <p className="plugin-file-placeholder">{tx("选择一个文件查看内容")}</p> : null}
       </section>
-    </div>
-  );
-}
-
-function PluginSettings({
-  activeThemeKey,
-  pluginID,
-  registry,
-  themeMode,
-  themeOverrides,
-  onThemeTokenOverridesChange,
-}: {
-  activeThemeKey?: string;
-  pluginID: string;
-  registry: ReturnType<typeof simRegistryFromPlugins>;
-  themeMode: "light" | "dark";
-  themeOverrides: PluginThemeOverrides;
-  onThemeTokenOverridesChange?: (themeKey: string, values: Record<string, string>) => void;
-}) {
-  return (
-    <div className="plugin-detail-content">
-      <PluginTemplateSettings
-        activeThemeKey={activeThemeKey}
-        overrides={themeOverrides}
-        pluginID={pluginID}
-        registry={registry}
-        themeMode={themeMode}
-        onThemeTokenOverridesChange={onThemeTokenOverridesChange}
-      />
     </div>
   );
 }

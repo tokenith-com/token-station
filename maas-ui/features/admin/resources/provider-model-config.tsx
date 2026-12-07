@@ -594,7 +594,7 @@ export function routeConfig(): ResourceConfig<ModelRoute> {
       { key: "project_scope", label: "项目作用域", render: (item, ctx) => <CustomerStaticSummary render={ui => routeProjectScopeSummary(item, ctx, ui)} /> },
       { key: "score", label: "评分", render: (item) => routeScoreSummary(item) },
       { key: "strategy", label: "策略", render: (item) => routeStrategyLabel(item.strategy) },
-      { key: "sticky_session", label: "粘性", render: (item) => item.sticky_session ? tx("开启") : tx("关闭开关") },
+      { key: "sticky_session", label: "粘性", render: (item) => item.sticky_session ? tx("开启") : tx("关闭") },
       { key: "last_used_at", label: "最近命中", render: (item) => formatTime(item.last_used_at ?? "") },
       { key: "status", label: "状态", render: (item) => <StatusPill status={item.status} /> },
     ],

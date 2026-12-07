@@ -1,19 +1,16 @@
 import { languageStorageKey } from "../core/types";
 import { type AppLanguage, languageFromLocales, languageOptions, preferredLanguage } from "./language-preference";
 import { translations } from "./translations";
+import { activeLanguage } from "../../i18n/runtime";
+
+export { activeLanguage, setActiveLanguage } from "../../i18n/runtime";
 
 export { type AppLanguage, languageFromLocales, languageOptions, preferredLanguage };
-
-export let activeLanguage: AppLanguage = "en";
 
 export function readSavedLanguage(): AppLanguage {
   if (typeof window === "undefined") return "en";
   const saved = window.localStorage.getItem(languageStorageKey);
   return preferredLanguage(saved, navigator.languages?.length ? navigator.languages : [navigator.language]);
-}
-
-export function setActiveLanguage(language: AppLanguage) {
-  activeLanguage = language;
 }
 
 export function tx(value: string | undefined | null) {

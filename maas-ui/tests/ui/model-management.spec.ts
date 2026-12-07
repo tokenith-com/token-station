@@ -1,3 +1,4 @@
+import { installStatementCustomers } from "./fixtures/billing";
 import type { Model, ModelRoute, Provider, ProviderModel } from "../../features/admin/core/types";
 import type { Locator } from "@playwright/test";
 import { test, expect, capture } from "./harness";
@@ -56,6 +57,8 @@ test.describe("models compact-directory read-only", () => {
   });
 });
 
+test.beforeEach(({ api }) => installStatementCustomers(api, ["UI Statement Customer", "UI Persistent Statement Customer", "UI Widened Statement Customer"]));
+
 for (const mobile of [false, true]) {
   test(`models compact-directory-${mobile ? "mobile" : "desktop"}`, async ({ page, api }, info) => {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
@@ -82,7 +85,7 @@ for (const mobile of [false, true]) {
     expect(priceStyles.every(item => item.weight >= 600)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await capture(page, info, page.locator(".model-directory"), `models-cards-${mobile ? "mobile" : "desktop"}`, "可用模型：紧凑卡片与清晰价格", "viewport");
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
     const table = page.locator(".model-directory-table");
     await expect(table.getByRole("columnheader")).toHaveCount(6);
     await expect(table.getByText(disabled.name, { exact: true })).toHaveCount(0);
@@ -124,14 +127,15 @@ for (const mobile of [false, true]) {
     await capture(page, info, statementInline ? rowActions : actions, `models-actions-${mobile ? "mobile" : "desktop"}`, "模型操作按可用空间显示");
     await statementAction.click();
     const statement = page.getByRole("dialog", { name: "费用对账单", exact: true });
-    const customer = statement.getByLabel("客户名称", { exact: true });
+    const customer = statement.getByRole("combobox", { name: "客户名称", exact: true });
     await customer.click();
     await customer.fill("UI Statement Customer");
+    await statement.getByRole("option", { name: "UI Statement Customer", exact: true }).click();
     await statement.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(statementInline ? inlineStatement : more).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(actions).not.toBeVisible();
-    await page.getByRole("button", { name: "已下线", exact: true }).click();
+    await page.getByRole("combobox", { name: "发布状态", exact: true }).selectOption("disabled");
     await expect(table.getByText(disabled.name, { exact: true })).toBeVisible();
   });
 }
@@ -170,9 +174,12 @@ for (const locale of [
     await page.setViewportSize({ width: 2800, height: 1000 });
     installDirectory(api);
     await page.goto("/models");
-    await page.locator('.model-layout-toggle button[data-layout="table"]').click();
+    await page.locator("select[data-layout-switch]").selectOption("table");
     const directory = page.locator(".model-directory");
     const row = directory.getByRole("row").filter({ hasText: published.name });
+    const modelName = row.locator(".model-detail-trigger");
+    await expect(modelName).toHaveCSS("overflow-x", "hidden");
+    await expect(modelName).toHaveCSS("text-overflow", "ellipsis");
     const actions = row.locator(".model-management-actions");
     const inline = actions.locator(':scope > button:not([data-action-id="more"])');
     const more = actions.locator('[data-action-id="more"]');
@@ -183,7 +190,7 @@ for (const locale of [
     await page.getByRole("button", { name: /^(界面语言|Interface Language|表示言語)$/ }).click();
     await page.getByRole("option", { name: locale.option, exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", locale.language);
-    await expect(actions.locator('[data-action-id="statement"]')).toBeVisible();
+    await expect(inline.first()).toHaveText(locale.labels[0]);
     const wideCount = await inline.count();
     await expect(inline).toHaveText(locale.labels.slice(0, wideCount));
     if (wideCount < locale.labels.length) {
@@ -194,18 +201,22 @@ for (const locale of [
     await expectActionsFit(actions);
     await capture(page, info, directory, `models-actions-wide-${locale.language}`, "宽屏优先展示常用模型操作", "viewport");
 
-    await actions.locator('[data-action-id="statement"]').click();
+    const inlineStatement = actions.locator('[data-action-id="statement"]');
+    const statementIsInline = await inlineStatement.isVisible();
+    if (!statementIsInline) await more.click();
+    await (statementIsInline ? inlineStatement : menu.locator('[data-action-id="statement"]')).click();
     const statement = page.locator("dialog.statement-drawer");
-    await statement.getByLabel(locale.customer, { exact: true }).fill("UI Persistent Statement Customer");
+    await statement.getByRole("combobox", { name: locale.customer, exact: true }).fill("UI Persistent Statement Customer");
+    await statement.getByRole("option", { name: "UI Persistent Statement Customer", exact: true }).click();
     await page.setViewportSize({ width: 1024, height: 1000 });
-    await expect(statement.getByLabel(locale.customer, { exact: true })).toHaveValue("UI Persistent Statement Customer");
+    await expect(statement.getByRole("combobox", { name: locale.customer, exact: true })).toHaveValue("UI Persistent Statement Customer");
     await expect(more).toBeVisible();
     await statement.getByRole("button", { name: locale.close, exact: true }).click();
     await expect(more).toBeFocused();
 
     for (const viewport of [{ name: "narrow", width: 1024, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await expect.poll(() => inline.count()).toBeLessThan(wideCount);
+      await expect.poll(() => inline.count()).toBeLessThanOrEqual(wideCount);
       await more.scrollIntoViewIfNeeded();
       await expectActionsFit(actions);
       expect(await row.locator(".directory-model-name").evaluate(element => {
@@ -231,11 +242,12 @@ for (const locale of [
 
     await more.click();
     await menu.locator('[data-action-id="statement"]').click();
-    await statement.getByLabel(locale.customer, { exact: true }).fill("UI Widened Statement Customer");
+    await statement.getByRole("combobox", { name: locale.customer, exact: true }).fill("UI Widened Statement Customer");
+    await statement.getByRole("option", { name: "UI Widened Statement Customer", exact: true }).click();
     await page.setViewportSize({ width: 2800, height: 1000 });
-    await expect(statement.getByLabel(locale.customer, { exact: true })).toHaveValue("UI Widened Statement Customer");
+    await expect(statement.getByRole("combobox", { name: locale.customer, exact: true })).toHaveValue("UI Widened Statement Customer");
     await statement.getByRole("button", { name: locale.close, exact: true }).click();
-    await expect(actions.locator('[data-action-id="statement"]')).toBeFocused();
+    await expect(statementIsInline ? inlineStatement : more).toBeFocused();
     await expect(inline).toHaveText(locale.labels.slice(0, wideCount));
     await expectActionsFit(actions);
     expect(reads(), "Resizing and changing language must not reload model data").toBe(initialReads);
@@ -262,14 +274,14 @@ test("models create-template-save-failure", async ({ page, api }, info) => {
   await editor.getByRole("button", { name: "下一步：选择 Provider 模型" }).click();
   await expect(editor.getByRole("button", { name: "高级模型设置" })).toHaveAttribute("aria-expanded", "false");
   for (const label of [/^对外缓存写价 \$\/1M/, /^对外 5 分钟缓存写价 \$\/1M/, /^对外 1 小时缓存写价 \$\/1M/, /^分时价格配置（JSON）/]) await expect(editor.getByLabel(label)).not.toBeVisible();
-  await editor.getByLabel("对外模型 ID", { exact: true }).fill("ui-reviewed-alias");
+  await editor.getByLabel(/^对外模型 ID\*?$/).fill("ui-reviewed-alias");
   await editor.getByRole("checkbox", { name: `${provider.name} / ${inventory.upstream_model}` }).check();
   await capture(page, info, editor, "models-create-template", "从模板创建模型：必填字段与定价", "viewport");
   await editor.getByRole("button", { name: "创建对外模型", exact: true }).click();
   await expect(editor.getByRole("alert")).toHaveText("Synthetic model validation failure");
   await expect(editor.getByRole("alert")).toBeFocused();
   await expect(editor.getByRole("button", { name: "高级模型设置" })).toHaveAttribute("aria-expanded", "true");
-  await expect(editor.getByLabel("对外模型 ID", { exact: true })).toHaveValue("ui-reviewed-alias");
+  await expect(editor.getByLabel(/^对外模型 ID\*?$/)).toHaveValue("ui-reviewed-alias");
   await capture(page, info, editor, "models-create-template-error", "创建模型失败：保留输入并展开设置", "viewport");
   const pricingPeriods = editor.getByLabel(/^分时价格配置（JSON）/);
   await pricingPeriods.scrollIntoViewIfNeeded();

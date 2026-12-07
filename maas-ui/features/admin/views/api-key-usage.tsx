@@ -1,3 +1,4 @@
+import { Alert, Button, Input, InputShell, Select, UnstyledButton, FilterBar } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ArrowLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -6,7 +7,7 @@ import { type AdminUser, type ApiContext, type APIKeyUsageMetrics, type APIKeyUs
 import { apiKeyCustomUsageRange, apiKeyUsageRangeForDays, type APIKeyUsageRange, utcDateInputValue } from "../domain/api-key-usage-range";
 import { auditRequestPagePath, type AuditRequestStatus } from "../domain/audit-request-page";
 import { findProvider, projectName, providerResourceAuditLabel, usageMemberLabel } from "../domain/entities";
-import { compactNumber, formatNumber, formatTime } from "../domain/formatting";
+import { formatPercentOrDash, formatLatencyOrDash, compactNumber, formatNumber, formatTime } from "../domain/formatting";
 import { formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
 import { adminFetch, isAuthExpiredError, readAdminError } from "../resources/payloads";
 import { PaginationControls, type PaginationState } from "../shared/pagination";
@@ -76,7 +77,7 @@ export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiCo
   return (
     <div className="api-key-usage-page">
       <header className="api-key-usage-head">
-        <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={16} />{tx("返回 Key 管理")}</button>
+        <Button variant="secondary" type="button" onClick={onBack}><ArrowLeft size={16} />{tx("返回 Key 管理")}</Button>
         <div>
           <p className="eyebrow">{tx("API Key 用量")}</p>
           <h1>{key?.name || tx("Key 用量详情")}</h1>
@@ -98,28 +99,28 @@ export function APIKeyUsageView({ api, data, user, keyID, onBack }: { api: ApiCo
       />
 
       {loading && !usage ? <div className="compact-empty">{tx("正在加载 Key 用量...")}</div> : null}
-      {error ? <div className="status-line error">{error}</div> : null}
+      {error ? <Alert>{error}</Alert> : null}
       {usage ? (
         <>
           <UsageSummary metrics={usage.summary} />
           <QuotaOverview usage={usage} />
           <DataSection title="用量趋势">
-            <div className="api-key-chart-tools">
-              {(["request_count", "total_tokens", "estimated_cost_usd"] as UsageMetricKey[]).map((metric) => (
-                <button className={chartMetric === metric ? "active" : ""} key={metric} onClick={() => setChartMetric(metric)} type="button">
-                  {tx(metric === "request_count" ? "请求" : metric === "total_tokens" ? "Token" : "预估成本")}
-                </button>
-              ))}
-            </div>
+            <FilterBar>
+              <Select aria-label={tx("趋势指标")} value={chartMetric} onChange={event => setChartMetric(event.target.value as UsageMetricKey)}>
+                <option value="request_count">{tx("请求")}</option>
+                <option value="total_tokens">{tx("Token")}</option>
+                <option value="estimated_cost_usd">{tx("预估成本")}</option>
+              </Select>
+            </FilterBar>
             <UsageTrend points={usage.timeseries} metric={chartMetric} />
           </DataSection>
           <div className="two-column api-key-usage-breakdowns">
-            <DataSection title="模型明细">
+            <DataSection list title="模型明细">
               <SimpleTable columns={["模型", "请求", "错误率", "平均延迟", "Token", "预估成本"]} rows={usage.models.map((row) => [
-                row.id || tx("未知"), formatNumber(row.request_count), formatPercent(row.error_count, row.request_count), formatDuration(row.average_latency_ms), compactNumber(row.total_tokens), formatUSD(row.estimated_cost_usd),
+                row.id || tx("未知"), formatNumber(row.request_count), formatPercent(row.error_count, row.request_count), formatLatencyOrDash(row.average_latency_ms, row.request_count), compactNumber(row.total_tokens), formatUSD(row.estimated_cost_usd),
               ])} paginationKey="api-key-usage-models" />
             </DataSection>
-            <DataSection title="错误分布">
+            <DataSection list title="错误分布">
               <SimpleTable columns={["错误码", "HTTP 状态", "次数", "最近发生"]} rows={usage.errors.map((row) => [
                 row.error_code || row.id, row.status_code || "-", formatNumber(row.request_count), row.last_occurred_at ? formatTime(row.last_occurred_at) : "-",
               ])} paginationKey="api-key-usage-errors" />
@@ -168,16 +169,19 @@ function UsageRangeToolbar({ rangeOption, customFrom, customTo, error, onPreset,
 }) {
   return (
     <div className="api-key-range-toolbar">
-      <div className="api-key-range-presets">
-        {([1, 7, 30, 90] as const).map((days) => <button className={rangeOption === String(days) ? "active" : ""} key={days} onClick={() => onPreset(days)} type="button">{formatUsageDays(days)}</button>)}
-      </div>
+      <Select aria-label={tx("用量时间范围")} value={rangeOption} onChange={event => {
+        if (event.target.value !== "custom") onPreset(Number(event.target.value) as 1 | 7 | 30 | 90);
+      }}>
+        {rangeOption === "custom" && <option value="custom">{tx("自定义时间")}</option>}
+        {([1, 7, 30, 90] as const).map(days => <option key={days} value={days}>{formatUsageDays(days)}</option>)}
+      </Select>
       <div className="api-key-custom-range">
-        <label><span>{tx("开始日期")}</span><input aria-label={tx("开始日期")} type="date" value={customFrom} onChange={(event) => onCustomFrom(event.target.value)} /></label>
+        <label><span>{tx("开始日期")}</span><Input size="md" aria-label={tx("开始日期")} type="date" value={customFrom} onChange={(event) => onCustomFrom(event.target.value)} /></label>
         <span className="api-key-custom-range-sep" aria-hidden="true">—</span>
-        <label><span>{tx("结束日期")}</span><input aria-label={tx("结束日期")} type="date" value={customTo} onChange={(event) => onCustomTo(event.target.value)} /></label>
-        <button className="secondary-button" type="button" onClick={onApply}>{tx("应用")}</button>
+        <label><span>{tx("结束日期")}</span><Input size="md" aria-label={tx("结束日期")} type="date" value={customTo} onChange={(event) => onCustomTo(event.target.value)} /></label>
+        <Button variant="secondary" type="button" onClick={onApply}>{tx("应用")}</Button>
       </div>
-      {error ? <span className="status-line error">{error}</span> : <small>{rangeOption === "1" ? tx("今日按系统统计时区计算；自定义日期以 UTC 为准") : tx("统计日期以 UTC 为准，额度周期使用系统配置的配额时区")}</small>}
+      {error ? <Alert compact>{error}</Alert> : <small>{rangeOption === "1" ? tx("今日按系统统计时区计算；自定义日期以 UTC 为准") : tx("统计日期以 UTC 为准，额度周期使用系统配置的配额时区")}</small>}
     </div>
   );
 }
@@ -187,7 +191,7 @@ function UsageSummary({ metrics }: { metrics: APIKeyUsageMetrics }) {
   return (
     <section className="api-key-usage-kpis">
       <UsageKPI label="请求总数" value={formatNumber(metrics.request_count)} detail={formatTranslationTemplate(tx("成功 {success} · 失败 {failure}"), { success: formatNumber(successCount), failure: formatNumber(metrics.error_count) })} />
-      <UsageKPI label="成功率" value={formatPercent(successCount, metrics.request_count)} detail={formatTranslationTemplate(tx("平均延迟 {latency}"), { latency: formatDuration(metrics.average_latency_ms) })} />
+      <UsageKPI label="成功率" value={formatPercent(successCount, metrics.request_count)} detail={formatTranslationTemplate(tx("平均延迟 {latency}"), { latency: formatLatencyOrDash(metrics.average_latency_ms, metrics.request_count) })} />
       <UsageKPI label="总 Token" value={compactNumber(metrics.total_tokens)} detail={formatTranslationTemplate(tx("输入 {input} · 输出 {output}"), { input: compactNumber(metrics.input_tokens), output: compactNumber(metrics.output_tokens) })} />
       <UsageKPI label="缓存 Token" value={compactNumber(metrics.cached_input_tokens + metrics.cache_write_input_tokens)} detail={formatTranslationTemplate(tx("缓存读 {read} · 缓存写 {write}"), { read: compactNumber(metrics.cached_input_tokens), write: compactNumber(metrics.cache_write_input_tokens) })} />
       <UsageKPI label="推理 Token" value={compactNumber(metrics.reasoning_output_tokens)} detail={tx("包含在输出和总 Token 中")} />
@@ -321,9 +325,9 @@ export function UsageTrend({ points, metric }: { points: APIKeyUsageResponse["ti
 
 function ProviderUsage({ data, rows }: { data: AppData; rows: APIKeyUsageResponse["models"] }) {
   return (
-    <DataSection title="Provider 路由表现">
+    <DataSection list title="Provider 路由表现">
       <SimpleTable columns={["Provider", "资源", "请求", "错误率", "平均延迟", "Token", "预估成本"]} rows={rows.map((row) => [
-        findProvider(data, row.id)?.name || row.id || tx("未路由"), providerResourceAuditLabel(data, row.resource_id), formatNumber(row.request_count), formatPercent(row.error_count, row.request_count), formatDuration(row.average_latency_ms), compactNumber(row.total_tokens), formatUSD(row.estimated_cost_usd),
+        findProvider(data, row.id)?.name || row.id || tx("未路由"), providerResourceAuditLabel(data, row.resource_id), formatNumber(row.request_count), formatPercent(row.error_count, row.request_count), formatLatencyOrDash(row.average_latency_ms, row.request_count), compactNumber(row.total_tokens), formatUSD(row.estimated_cost_usd),
       ])} paginationKey="api-key-usage-providers" />
     </DataSection>
   );
@@ -406,33 +410,33 @@ function APIKeyRequestExplorer({ api, data, user, keyID, range, modelOptions }: 
   }), [page, pageSize, payload]);
 
   return (
-    <DataSection title="请求明细">
+    <DataSection list title="请求明细">
       <div className="api-key-request-filters">
-        <label className="search-box"><Search size={16} /><input aria-label={tx("搜索请求")} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索请求 ID、模型或错误码")} /></label>
-        <select aria-label={tx("请求状态")} value={status} onChange={(event) => setStatus(event.target.value as AuditRequestStatus)}>
+        <InputShell as="label" className="search-box"><Search size={16} /><Input size="md" aria-label={tx("搜索请求")} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索请求 ID、模型或错误码")} /></InputShell>
+        <Select aria-label={tx("请求状态")} value={status} onChange={(event) => setStatus(event.target.value as AuditRequestStatus)}>
           <option value="all">{tx("全部状态")}</option><option value="ok">{tx("成功")}</option><option value="error">{tx("失败")}</option>
-        </select>
-        <select aria-label={tx("模型筛选")} value={model} onChange={(event) => setModel(event.target.value)}>
+        </Select>
+        <Select aria-label={tx("模型筛选")} value={model} onChange={(event) => setModel(event.target.value)}>
           <option value="">{tx("全部模型")}</option>{modelOptions.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
+        </Select>
       </div>
       <div className="request-history-layout">
         <div className="request-list-panel">
           <div className="request-list-summary">
             <span>{formatTranslationTemplate(tx("请求 {count}"), { count: formatNumber(payload.summary.all) })}</span>
             <span>{formatTranslationTemplate(tx("失败 {count}"), { count: formatNumber(payload.summary.error) })}</span>
-            <span>{formatTranslationTemplate(tx("平均延迟 {latency}"), { latency: formatDuration(payload.summary.average_latency_ms) })}</span>
+            <span>{formatTranslationTemplate(tx("平均延迟 {latency}"), { latency: formatLatencyOrDash(payload.summary.average_latency_ms, payload.summary.all) })}</span>
           </div>
-          {error ? <div className="status-line error">{error}</div> : null}
+          {error ? <Alert>{error}</Alert> : null}
           {loading && !payload.data.length ? <div className="compact-empty">{tx("正在加载请求明细...")}</div> : null}
           {!loading && !payload.data.length ? <div className="compact-empty">{tx("所选条件下暂无请求")}</div> : null}
           <div className="request-list" role="list">
             {payload.data.map((log) => (
-              <button className={`request-list-row ${selectedRequestID === log.request_id ? "active" : ""}`} key={log.request_id} onClick={() => setSelectedRequestID(log.request_id)} type="button">
+              <UnstyledButton className={`request-list-row ${selectedRequestID === log.request_id ? "active" : ""}`} key={log.request_id} onClick={() => setSelectedRequestID(log.request_id)} type="button">
                 <span className="request-row-main"><strong>{log.model || "-"}</strong><span>{log.request_id}</span></span>
                 <span className="request-row-meta"><span>{formatTime(log.created_at)}</span><span>{compactNumber(log.total_tokens ?? 0)} Token</span><span>{formatUSD(log.estimated_cost_usd ?? 0)}</span></span>
                 <span className="request-row-tail"><StatusPill status={log.status_code >= 400 ? "error" : "ok"} label={String(log.status_code || "-")} /><span>{formatDuration(log.latency_ms)}</span></span>
-              </button>
+              </UnstyledButton>
             ))}
           </div>
           <PaginationControls pagination={pagination} totalItems={payload.pagination.total} />
@@ -455,7 +459,7 @@ function keyLimitText(value: number | undefined, tokens = false) {
 function formatUsageDays(days: number) { return days === 1 ? tx("今日") : formatTranslationTemplate(tx("最近 {days} 天"), { days: formatNumber(days) }); }
 function formatDuration(value: number) { return new Intl.NumberFormat(languageLocale(), { maximumFractionDigits: 0 }).format(value || 0) + " ms"; }
 function formatUSD(value: number) { return new Intl.NumberFormat(languageLocale(), { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: value >= 1 ? 2 : 4, maximumFractionDigits: value >= 1 ? 2 : 6 }).format(value || 0); }
-function formatPercent(numerator: number, denominator: number) { return formatStandalonePercent(denominator > 0 ? numerator / denominator * 100 : 0); }
+function formatPercent(numerator: number, denominator: number) { return formatPercentOrDash((numerator / denominator) * 100, denominator, 1); }
 function formatStandalonePercent(value: number) { return new Intl.NumberFormat(languageLocale(), { style: "percent", maximumFractionDigits: 1 }).format((value || 0) / 100); }
 function formatUTCDate(value: string, compact = false) { return new Intl.DateTimeFormat(languageLocale(), compact ? { month: "2-digit", day: "2-digit", timeZone: "UTC" } : { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)); }
 function formatMetric(value: number, metric: UsageMetricKey) {

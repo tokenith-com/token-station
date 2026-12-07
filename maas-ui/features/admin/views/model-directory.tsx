@@ -1,15 +1,18 @@
 "use client";
+import { Alert, DataTableFrame, EmptyState, EmptyTableRow, FilterBar, InputShell, Button, RefreshButton, Select, Input, UnstyledButton } from "@/components/ui";
 
-import { AlertTriangle, Boxes, CircleCheck, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { Boxes, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type ApiContext, type AppData, type AppRole, type Model, type ResourceConfig } from "../core/types";
 import { modelCategory, modelCategoryLabel } from "../domain/catalog";
 import { findProvider, modelRoutesFor } from "../domain/entities";
 import { modelDirectorySubtitle, modelDisplayName } from "../domain/model-display-name";
 import { externalModels, filterExternalModels, isCustomModelAlias, modelPublicationState, modelRuntimeState, type ModelPublicationState } from "../domain/model-directory";
+import { availableProviderModelSelectOptions } from "../domain/provider-model-selection";
 import { compactNumber } from "../domain/formatting";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
 import { adminFetch, readAdminError } from "../resources/payloads";
+import { PaginationControls, usePagination } from "../shared/pagination";
 import { DataSection, StatusPill } from "../shared/ui";
 import { ModelBrandIcon } from "./model-catalog";
 import { ModelGovernanceEmptyState } from "./model-governance-empty-state";
@@ -35,6 +38,7 @@ function NativeModelDirectoryView({
   config,
   data,
   loading,
+  initialLoad = "ready",
   readOnly = false,
   onReload,
   onCreateModel,
@@ -47,6 +51,7 @@ function NativeModelDirectoryView({
   config: ResourceConfig<Model>;
   data: AppData;
   loading: boolean;
+  initialLoad?: "pending" | "ready" | "error";
   readOnly?: boolean;
   onReload: () => Promise<void> | void;
   onCreateModel: () => void;
@@ -71,7 +76,6 @@ function NativeModelDirectoryView({
     () => filterExternalModels(publishedModels, data, publication, query, providerID),
     [data, providerID, publication, publishedModels, query],
   );
-  const hasImportedProviderModels = data.providers.length > 0 && data.providerModels.length > 0;
   const detailModel = publishedModels.find((model) => model.name === detailName);
 
   async function setPublished(model: Model, published: boolean) {
@@ -92,110 +96,101 @@ function NativeModelDirectoryView({
     }
   }
 
-  if (!loading && publishedModels.length === 0) {
-    if (readOnly) {
-      return (
-        <DataSection title={config.eyebrow}>
-          <ModelGovernanceEmptyState
-            stage="models"
-            title="当前没有可见模型"
-            description="请联系管理员发布模型并授予 API Key 访问范围。"
-          />
-        </DataSection>
-      );
-    }
+  const pagination = usePagination(filteredExternal.length, JSON.stringify([publication, query, providerID]));
+
+  if (initialLoad !== "ready") {
     return (
-      <DataSection title={config.eyebrow}>
-        <ModelGovernanceEmptyState
-          stage={hasImportedProviderModels ? "models" : "providers"}
-          title={hasImportedProviderModels ? "还没有对外模型" : "先引入可用的 Provider 模型"}
-          description={hasImportedProviderModels
-            ? "从内置模型目录中挑选对外模型，再选择已引入的 Provider 模型并设置统一对外价格。"
-            : "先在供应商添加上游服务并选择要引入的模型；Provider 模型价格用于记录真实成本与审计。"}
-          actionLabel={hasImportedProviderModels ? "新建对外模型" : "前往供应商"}
-          onAction={hasImportedProviderModels ? onCreateModel : onOpenProviders}
-        />
+      <DataSection list label={config.eyebrow}>
+        <div className="empty">
+          {initialLoad === "pending"
+            ? <span role="status">{tx("正在加载模型列表...")}</span>
+            : <Button variant="secondary" onClick={onReload}>{tx("重试")}</Button>}
+        </div>
       </DataSection>
     );
   }
 
+  const hasAvailableProviderModels = availableProviderModelSelectOptions(data).length > 0;
+  const needsOnboarding = !loading && publishedModels.length === 0 && !readOnly;
+  const showTable = layout === "table" || filteredExternal.length === 0;
   return (
-    <DataSection title={config.eyebrow}>
+    <DataSection list label={readOnly ? "可用模型" : "对外模型目录"}>
       <div className="model-directory">
-        <header className="model-management-header">
-          <div>
-            <h2>{tx(readOnly ? "可用模型" : "对外模型目录")}</h2>
-            <span>{tx("这里的模型和价格面向客户端统一生效，不随实际命中的 Provider 改变。")}</span>
-          </div>
-          {!readOnly ? (
-              <button className="button" onClick={onCreateModel} type="button">
-                <Plus size={16} />
-                {tx("新建对外模型")}
-              </button>
-          ) : null}
-        </header>
+        {notice ? <Alert variant="success">{notice}</Alert> : null}
+        {error ? <Alert>{error}</Alert> : null}
 
-        {notice ? <div className="inline-notice success"><CircleCheck size={15} />{notice}</div> : null}
-        {error ? <div className="inline-notice error"><AlertTriangle size={15} />{error}</div> : null}
+        <div className={showTable ? "list-card" : undefined}>
+          <FilterBar className={showTable ? "model-directory-toolbar list-card-toolbar" : "model-directory-toolbar"}>
+            <InputShell className="search-box model-directory-search">
+              <Search size={16} />
+              <Input size="md" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索对外模型、Provider 或上游模型")} />
+            </InputShell>
+            {!readOnly ? (
+              <Select aria-label={tx("筛选 Provider")} value={providerID} onChange={(event) => setProviderID(event.target.value)}>
+                <option value="">{tx("全部 Provider")}</option>
+                {data.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+              </Select>
+            ) : null}
+            {!readOnly ? (
+              <Select aria-label={tx("发布状态")} value={publication} onChange={(event) => setPublication(event.target.value as "all" | ModelPublicationState)}>
+                {(["published", "draft", "disabled", "all"] as const).map((state) => (
+                  <option key={state} value={state}>{tx(publicationLabel(state))}</option>
+                ))}
+              </Select>
+            ) : null}
+            <Select data-layout-switch aria-label={tx("展示方式")} value={layout} onChange={event => setLayout(event.target.value as "cards" | "table")}>
+              <option value="cards">{tx("卡片")}</option>
+              <option value="table">{tx("列表")}</option>
+            </Select>
+            {!readOnly && (!needsOnboarding || hasAvailableProviderModels) ? (
+              <Button variant="primary" onClick={onCreateModel} type="button">
+                <Plus size={16} aria-hidden="true" />{tx("新建对外模型")}
+              </Button>
+            ) : null}
+            <RefreshButton onClick={() => void onReload()} refreshing={loading} disabled={busy} />
+          </FilterBar>
 
-        <div className="model-directory-toolbar">
-          <div className="search-box model-directory-search">
-            <Search size={16} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("搜索对外模型、Provider 或上游模型")} />
-          </div>
-          {!readOnly ? (
-            <select aria-label={tx("筛选 Provider")} value={providerID} onChange={(event) => setProviderID(event.target.value)}>
-              <option value="">{tx("全部 Provider")}</option>
-              {data.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-            </select>
-          ) : null}
-          {!readOnly ? (
-            <div className="model-publication-filter" role="group" aria-label={tx("发布状态")}>
-              {(["published", "draft", "disabled", "all"] as const).map((state) => (
-                <button className={publication === state ? "active" : ""} key={state} onClick={() => setPublication(state)} type="button">
-                  {tx(publicationLabel(state))}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="model-layout-toggle" role="group" aria-label={tx("展示方式")}>
-            <button aria-pressed={layout === "cards"} className={layout === "cards" ? "active" : ""} data-layout="cards" onClick={() => setLayout("cards")} title={tx("卡片展示")} type="button">
-              <LayoutGrid size={15} aria-hidden="true" />
-              <span>{tx("卡片")}</span>
-            </button>
-            <button aria-pressed={layout === "table"} className={layout === "table" ? "active" : ""} data-layout="table" onClick={() => setLayout("table")} title={tx("列表展示")} type="button">
-              <List size={15} aria-hidden="true" />
-              <span>{tx("列表")}</span>
-            </button>
-          </div>
+          {!showTable ? (
+            <ExternalModelsGrid data={data} models={filteredExternal} readOnly={readOnly} onOpenDetails={(model) => setDetailName(model.name)} />
+          ) : (
+            <ExternalModelsTable
+              api={api}
+              data={data}
+              models={filteredExternal.slice(pagination.startIndex, pagination.endIndex)}
+              footer={<PaginationControls pagination={pagination} totalItems={filteredExternal.length} alwaysVisible />}
+              empty={needsOnboarding && !query.trim() && !providerID ? (
+                <ModelGovernanceEmptyState
+                  stage={hasAvailableProviderModels ? "models" : "providers"}
+                  title={hasAvailableProviderModels ? "还没有对外模型" : "先引入可用的 Provider 模型"}
+                  description={hasAvailableProviderModels
+                    ? "从内置模型目录中挑选对外模型，再选择已引入的 Provider 模型并设置统一对外价格。"
+                    : "先在供应商添加上游服务并选择要引入的模型；Provider 模型价格用于记录真实成本与审计。"}
+                  actionLabel={hasAvailableProviderModels ? undefined : "前往供应商"}
+                  onAction={onOpenProviders}
+                />
+              ) : undefined}
+              readOnly={readOnly}
+              busy={busy || loading}
+              onOpenRoutes={onOpenRoutes}
+              onEdit={onEditModel}
+              onDelete={onDeleteModel}
+              onPublish={setPublished}
+              onOpenDetails={(model) => setDetailName(model.name)}
+            />
+          )}
         </div>
-
-        {layout === "cards" ? (
-          <ExternalModelsGrid data={data} models={filteredExternal} readOnly={readOnly} onOpenDetails={(model) => setDetailName(model.name)} />
-        ) : (
-          <ExternalModelsTable
-            api={api}
-            data={data}
-            models={filteredExternal}
-            readOnly={readOnly}
-            busy={busy || loading}
-            onOpenRoutes={onOpenRoutes}
-            onEdit={onEditModel}
-            onDelete={onDeleteModel}
-            onPublish={setPublished}
-            onOpenDetails={(model) => setDetailName(model.name)}
-          />
-        )}
         {detailModel ? <ModelDirectoryDetail model={detailModel} data={data} readOnly={readOnly} onClose={() => setDetailName("")} /> : null}
       </div>
     </DataSection>
   );
 }
 
-function ExternalModelsTable({ api, data, models, readOnly, busy, onOpenRoutes, onEdit, onDelete, onPublish, onOpenDetails }: {
+function ExternalModelsTable({ api, data, models, footer, empty, readOnly, busy, onOpenRoutes, onEdit, onDelete, onPublish, onOpenDetails }: {
   api: ApiContext;
   data: AppData;
   models: Model[];
+  footer: React.ReactNode;
+  empty?: React.ReactNode;
   readOnly: boolean;
   busy: boolean;
   onOpenRoutes: (model?: Model) => void;
@@ -204,20 +199,18 @@ function ExternalModelsTable({ api, data, models, readOnly, busy, onOpenRoutes, 
   onPublish: (model: Model, published: boolean) => void;
   onOpenDetails: (model: Model) => void;
 }) {
-  if (models.length === 0) {
-    return (
-      <div className="model-directory-empty">
-        <Boxes size={28} />
-        <strong>{tx(readOnly ? "当前没有可见模型" : "当前范围没有对外模型")}</strong>
-        <span>{tx(readOnly ? "请联系管理员发布模型并授予 API Key 访问范围。" : "请创建对外模型、选择已引入的 Provider 模型并设置统一价格；创建后可在路由策略中细调流量。")}</span>
-      </div>
-    );
-  }
   return (
-    <div className="model-directory-table-wrap">
+    <DataTableFrame label={tx("模型目录")} footer={footer}>
       <table className={`model-directory-table model-management-table${readOnly ? " is-read-only" : ""}`}>
         <thead><tr><th>{tx("对外模型")}</th><th>{tx("类型与能力")}</th>{!readOnly ? <><th>{tx("真实上游映射")}</th><th>{tx("状态")}</th></> : <th>{tx("可用状态")}</th>}<th>{tx("对外统一价")}</th>{!readOnly ? <th>{tx("操作")}</th> : null}</tr></thead>
         <tbody>
+          {models.length === 0 && (
+            <EmptyTableRow columns={readOnly ? 4 : 6}>
+              {empty ?? <EmptyState icon={<Boxes size={20} />}
+                title={tx(readOnly ? "当前没有可见模型" : "当前范围没有对外模型")}
+                description={tx(readOnly ? "请联系管理员发布模型并授予 API Key 访问范围。" : "请创建对外模型、选择已引入的 Provider 模型并设置统一价格；创建后可在路由策略中细调流量。")} />}
+            </EmptyTableRow>
+          )}
           {models.map((model) => {
             const routes = modelRoutesFor(model, data);
             const activeRoutes = routes.filter((route) => route.status === "active");
@@ -236,7 +229,7 @@ function ExternalModelsTable({ api, data, models, readOnly, busy, onOpenRoutes, 
                 <td>
                   <div className="directory-model-name">
                     <ModelBrandIcon category={category} label={categoryLabel} data={data} />
-                    <div><button className="text-button model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>{subtitle ? <span>{subtitle}</span> : null}</div>
+                    <div><UnstyledButton className="model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</UnstyledButton>{subtitle ? <span>{subtitle}</span> : null}</div>
                   </div>
                 </td>
                 <td><strong>{model.modality || "chat"}</strong><span>{model.context_window ? `${compactNumber(model.context_window)} ctx` : capabilities.slice(0, 2).join(" / ") || model.family || "-"}</span></td>
@@ -255,7 +248,7 @@ function ExternalModelsTable({ api, data, models, readOnly, busy, onOpenRoutes, 
           })}
         </tbody>
       </table>
-    </div>
+    </DataTableFrame>
   );
 }
 
@@ -267,15 +260,6 @@ function ExternalModelsGrid({ data, models, readOnly, onOpenDetails }: {
   readOnly: boolean;
   onOpenDetails: (model: Model) => void;
 }) {
-  if (models.length === 0) {
-    return (
-      <div className="model-directory-empty">
-        <Boxes size={28} />
-        <strong>{tx(readOnly ? "当前没有可见模型" : "当前范围没有对外模型")}</strong>
-        <span>{tx(readOnly ? "请联系管理员发布模型并授予 API Key 访问范围。" : "请创建对外模型、选择已引入的 Provider 模型并设置统一价格；创建后可在路由策略中细调流量。")}</span>
-      </div>
-    );
-  }
   return (
     <div className={`model-directory-grid${readOnly ? " is-read-only" : ""}`}>
       {models.map((model) => {
@@ -296,7 +280,7 @@ function ExternalModelsGrid({ data, models, readOnly, onOpenDetails }: {
             <header className="model-directory-card-head">
               <ModelBrandIcon category={category} label={categoryLabel} data={data} />
               <div className="model-directory-card-title">
-                <button className="text-button model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</button>
+                <UnstyledButton className="model-detail-trigger" title={title} aria-label={formatTranslationTemplate(tx("查看模型详情：{name}"), { name: title })} onClick={() => onOpenDetails(model)} type="button">{title}</UnstyledButton>
                 {subtitle ? <span>{subtitle}</span> : null}
               </div>
             </header>

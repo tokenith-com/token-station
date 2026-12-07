@@ -1,3 +1,4 @@
+import { Input, InputShell, UnstyledButton, Select } from "@/components/ui";
 import { FileText, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { appRole } from "../../core/navigation";
@@ -86,24 +87,9 @@ function GatewayDocsView({
         <GatewayDocNav groups={docBundle.groups} activeID={activeDoc.id} onSelect={setActiveDocID} ui={docBundle.nav} />
         <section className="api-doc-main">
           <header className="api-doc-main-head">
-            <div>
-              <p className="eyebrow">{docBundle.eyebrow}</p>
-              <h2>{docBundle.title}</h2>
-              <p>{docBundle.description}</p>
-            </div>
-            <div className="api-doc-language-switcher" aria-label={docBundle.languageLabel}>
-              {languageOptions.map((option) => (
-                <button
-                  aria-pressed={language === option.value}
-                  className={language === option.value ? "active" : ""}
-                  key={option.value}
-                  onClick={() => onLanguageChange(option.value)}
-                  type="button"
-                >
-                  {gatewayLanguageLabel(option.value)}
-                </button>
-              ))}
-            </div>
+            <Select aria-label={docBundle.languageLabel} value={language} onChange={event => onLanguageChange(event.target.value as AppLanguage)}>
+              {languageOptions.map(option => <option key={option.value} value={option.value}>{gatewayLanguageLabel(option.value)}</option>)}
+            </Select>
           </header>
 
           <section className="api-doc-quick-grid" aria-label={docBundle.quickInfoLabel}>
@@ -216,20 +202,20 @@ export function GatewayDocNav({
           <span>{ui.subtitle}</span>
         </div>
       </div>
-      <label className="api-doc-search">
+      <InputShell as="label" className="api-doc-search">
         <Search size={15} />
-        <input
+        <Input size="md"
           value={searchText}
           onChange={(event) => setSearchText(event.target.value)}
           placeholder={ui.searchPlaceholder}
         />
-      </label>
+      </InputShell>
       <div className="api-doc-nav-list">
         {visibleGroups.length ? visibleGroups.map((group) => (
           <section className="api-doc-nav-group" key={group.title}>
             <h3>{group.title}</h3>
             {group.items.map((item) => (
-              <button
+              <UnstyledButton
                 aria-selected={activeID === item.id}
                 className={activeID === item.id ? "api-doc-nav-item active" : "api-doc-nav-item"}
                 key={item.id}
@@ -241,7 +227,7 @@ export function GatewayDocNav({
                   <strong>{item.title}</strong>
                   {item.path ? <em>{item.path}</em> : <em>{item.description}</em>}
                 </span>
-              </button>
+              </UnstyledButton>
             ))}
           </section>
         )) : <div className="api-doc-empty">{ui.noResults}</div>}

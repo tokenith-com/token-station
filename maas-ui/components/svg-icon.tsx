@@ -16,7 +16,6 @@ export function SvgIcon({
   color = "inherit",
   title,
   className,
-  style,
   ...props
 }: SvgIconProps) {
   const iconName = name.trim().replace(/\.svg$/i, "");
@@ -28,18 +27,11 @@ export function SvgIcon({
       aria-hidden={title ? undefined : true}
       aria-label={title}
       className={classes}
+      color={color}
       fill="currentColor"
       focusable="false"
       height={size}
       role={title ? "img" : undefined}
-      style={{
-        color,
-        display: "inline-block",
-        flexShrink: 0,
-        overflow: "hidden",
-        verticalAlign: "middle",
-        ...style,
-      }}
       width={size}
       xmlns="http://www.w3.org/2000/svg"
     >

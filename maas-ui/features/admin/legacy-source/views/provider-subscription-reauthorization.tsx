@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { useState } from "react";
 import type { ProviderAccountOAuthResult } from "../core/session";
 import type { ApiContext, PluginActionDescriptor, ProviderResource } from "../core/types";
@@ -50,23 +51,23 @@ export function ProviderSubscriptionReauthorization({ api, actions, providerType
     {!resource ? <>
       <p>{tx("请选择要重新登录的订阅账号。")}</p>
       {resources.map(account => <div className="provider-subscription-login-account" key={account.id}>
-        <div><strong>{account.name}</strong>{subscriptionAccountNeedsLogin(account) ? <p className="provider-quota-error">{tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。")}</p> : null}</div>
-        <button className="button" type="button" disabled={!onSelectAccount} aria-label={formatTranslationTemplate(tx("重新登录：{name}"), { name: account.name })} onClick={() => onSelectAccount?.(account.id)}>{tx("重新登录")}</button>
+        <div><strong>{account.name}</strong>{subscriptionAccountNeedsLogin(account) ? <Alert compact>{tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。")}</Alert> : null}</div>
+        <Button variant="primary" type="button" disabled={!onSelectAccount} aria-label={formatTranslationTemplate(tx("重新登录：{name}"), { name: account.name })} onClick={() => onSelectAccount?.(account.id)}>{tx("重新登录")}</Button>
       </div>)}
     </> : <>
       <p>{resource.name}</p>
-      {!saved && subscriptionAccountNeedsLogin(resource) ? <p className="provider-quota-error">{tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。")}</p> : null}
-      {!open ? <button className="button provider-authorization-button" type="button" disabled={busy} onClick={() => { setOpen(true); setSaved(false); setError(""); }}>{tx("重新登录")}</button> : <>
-        {credentials ? <p role="status">{tx("新凭据已准备好，请保存以完成更新。")}</p> : <ProviderSubscriptionAuth key={resource.id} api={api} actions={actions} providerType={providerType} resourceID={resource.id} disabled={busy} onCredentials={result => {
+      {!saved && subscriptionAccountNeedsLogin(resource) ? <Alert compact>{tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。")}</Alert> : null}
+      {!open ? <Button variant="primary" className="button provider-authorization-button" type="button" disabled={busy} onClick={() => { setOpen(true); setSaved(false); setError(""); }}>{tx("重新登录")}</Button> : <>
+        {credentials ? <Alert variant="info">{tx("新凭据已准备好，请保存以完成更新。")}</Alert> : <ProviderSubscriptionAuth key={resource.id} api={api} actions={actions} providerType={providerType} resourceID={resource.id} disabled={busy} onCredentials={result => {
           if (!result.access_token?.trim() && !result.session_json?.trim()) throw new Error(tx("未在回调结果中识别到 Token。"));
           setCredentials(result); setError("");
         }} />}
-        <div className="provider-form-actions"><button className="button" type="button" disabled={busy || !credentials} onClick={() => { void save(); }}>{tx(busy ? "保存中" : "保存新账号凭据")}</button>
-        <button className="secondary-button" type="button" disabled={busy} onClick={() => { setOpen(false); setCredentials(null); setError(""); }}>{tx("取消")}</button>
+        <div className="provider-form-actions"><Button variant="primary" type="button" disabled={busy || !credentials} onClick={() => { void save(); }}>{tx(busy ? "保存中" : "保存新账号凭据")}</Button>
+        <Button variant="secondary" type="button" disabled={busy} onClick={() => { setOpen(false); setCredentials(null); setError(""); }}>{tx("取消")}</Button>
         </div>
       </>}
     </>}
-    {saved ? <><p role="status">{tx("账号凭据已更新。")}</p>{onTest ? <div className="provider-form-actions"><p>{tx("可测试此账号，确认新 Token 可用并恢复账号健康状态。")}</p><button className="secondary-button" type="button" onClick={onTest}>{tx("测试账号")}</button></div> : null}</> : null}
-    {error ? <p className="provider-quota-error" role="alert">{error}</p> : null}
+    {saved ? <><Alert variant="success">{tx("账号凭据已更新。")}</Alert>{onTest ? <div className="provider-form-actions"><p>{tx("可测试此账号，确认新 Token 可用并恢复账号健康状态。")}</p><Button variant="secondary" type="button" onClick={onTest}>{tx("测试账号")}</Button></div> : null}</> : null}
+    {error ? <Alert compact>{error}</Alert> : null}
   </section>;
 }

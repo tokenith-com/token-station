@@ -1,3 +1,4 @@
+import { Textarea, Button, ModalFrame } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { activeLanguage, tx } from "../i18n/runtime";
@@ -22,33 +23,34 @@ export function IssuedKeyModal({ value, onClose }: { value: string; onClose: () 
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <div className="confirm-modal issued-key-modal" role="dialog" aria-modal="true" aria-labelledby="issued-key-title">
-        <div className="issued-key-icon" aria-hidden="true">
-          <KeyRound size={18} />
+      <ModalFrame onDismiss={closeCountdown > 0 ? undefined : onClose} className="confirm-modal issued-key-modal" aria-labelledby="issued-key-title">
+        <div className="modal-scroll-body">
+          <div className="issued-key-icon" aria-hidden="true">
+            <KeyRound size={18} />
+          </div>
+          <div>
+            <h2 id="issued-key-title">{tx("新 Key 已生成")}</h2>
+            <p>{tx("请现在复制并保存这个 Key。关闭弹窗后将无法再次查看完整 Key，只能通过轮换生成新的 Key。")}</p>
+          </div>
+          <label className="issued-key-field">
+            <span>{tx("完整 Key")}</span>
+            <Textarea
+              readOnly
+              value={value}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
         </div>
-        <div>
-          <p className="eyebrow">{tx("新 Key 仅展示一次：")}</p>
-          <h2 id="issued-key-title">{tx("新 Key 已生成")}</h2>
-          <p>{tx("请现在复制并保存这个 Key。关闭弹窗后将无法再次查看完整 Key，只能通过轮换生成新的 Key。")}</p>
-        </div>
-        <label className="issued-key-field">
-          <span>{tx("完整 Key")}</span>
-          <textarea
-            readOnly
-            value={value}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </label>
         <div className="modal-actions">
-          <button className="secondary-button" onClick={() => void copyKey()} type="button">
+          <Button onClick={() => void copyKey()} type="button">
             {copied ? <Check size={16} /> : <Copy size={16} />}
             {copied ? tx("已复制") : tx("复制 Key")}
-          </button>
-          <button className="button" disabled={closeCountdown > 0} onClick={onClose} type="button">
+          </Button>
+          <Button variant="primary" disabled={closeCountdown > 0} onClick={onClose} type="button">
             {closeCountdown > 0 ? issuedKeyCloseCountdownLabel(closeCountdown) : tx("我已保存，关闭")}
-          </button>
+          </Button>
         </div>
-      </div>
+      </ModalFrame>
     </div>
   );
 }

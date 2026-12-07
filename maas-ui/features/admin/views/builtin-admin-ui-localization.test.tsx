@@ -29,7 +29,7 @@ describe("Built-in Admin UI localization", () => {
     ]) {
       setActiveLanguage(language as AppLanguage);
       view.rerender(<PluginPageView {...props} />);
-      expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: title })).toBeInTheDocument();
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(data.pluginUI[0]).toBe(contribution);

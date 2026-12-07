@@ -263,7 +263,7 @@ describe("Provider API Key pool", () => {
     const entry = { id: "subscription", name: "Subscription", display_name: "Subscription", type: accountProvider.type, models_count: 0, source: "plugin" };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: entry }))));
     render(<ProviderUpsertModal api={{ baseURL: "http://localhost:8080", adminToken: "synthetic-session" }} provider={accountProvider} mode="edit" catalog={[entry]} loading={false} onClose={vi.fn()} onSaved={vi.fn()} setLoading={vi.fn()} setError={vi.fn()} setNotice={vi.fn()} providerAdapters={[{ type: accountProvider.type, capabilities: ["chat"], provider_policy: { credentials_scope: "resource", supports_custom_headers: false } }]} />);
-    await waitFor(() => expect(screen.getByRole("tab", { name: "连接" })).toBeVisible());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Provider 编辑区" })).toBeVisible());
     expect(screen.queryByRole("region", { name: "API Key 资源池" })).not.toBeInTheDocument();
   });
 });

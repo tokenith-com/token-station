@@ -21,7 +21,7 @@ function mockStatements() {
   vi.stubGlobal("fetch", fetch);
   return fetch;
 }
-function submit() { fireEvent.submit(screen.getByRole("button", { name: "预览对账单" }).closest("form")!); }
+function submit() { fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "预览对账单" }).form!); }
 
 describe.each([["admin", ReconciliationManager], ["source-admin", SourceReconciliationManager]] as const)("%s reconciliation currency", (_name, Manager) => {
   function renderManager(onError = vi.fn()) {
@@ -37,7 +37,7 @@ describe.each([["admin", ReconciliationManager], ["source-admin", SourceReconcil
     vi.stubGlobal("fetch", fetch);
     renderManager();
     expect(screen.getByPlaceholderText("USD")).toHaveValue("USD");
-    expect(screen.getByLabelText("USD 汇率（1 USD = 目标币种）")).toHaveValue("1");
+    expect(screen.getByLabelText(/^USD 汇率（1 USD = 目标币种）\*?$/)).toHaveValue("1");
     fireEvent.submit(screen.getByRole("button", { name: "保存" }).closest("form")!);
     await screen.findByText("对账规则已保存");
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ currency: "USD", usd_exchange_rate: "1" });
@@ -49,7 +49,7 @@ describe.each([["admin", ReconciliationManager], ["source-admin", SourceReconcil
     const onError = vi.fn();
     renderManager(onError);
     fireEvent.change(screen.getByPlaceholderText("USD"), { target: { value: "CNY" } });
-    fireEvent.change(screen.getByLabelText("USD 汇率（1 USD = 目标币种）"), { target: { value: "7.25" } });
+    fireEvent.change(screen.getByLabelText(/^USD 汇率（1 USD = 目标币种）\*?$/), { target: { value: "7.25" } });
     fireEvent.submit(screen.getByRole("button", { name: "保存" }).closest("form")!);
     if (_name === "admin") await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "USD 汇率必须是有效的正数" }), "保存失败"));
     else expect(await screen.findByRole("alert")).toHaveTextContent("USD 汇率必须是有效的正数");
@@ -141,7 +141,7 @@ describe("Statement currency preferences", () => {
     render(<BillingStatements api={api} side="provider" />);
     fireEvent.change(screen.getByLabelText("Валюта выписки"), { target: { value: "JPY" } });
     fireEvent.change(screen.getByLabelText("Ручной курс: единиц целевой валюты за 1 USD"), { target: { value: "7,250000000001" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Предпросмотр акта сверки" }).closest("form")!);
+    fireEvent.submit(screen.getByRole<HTMLButtonElement>("button", { name: "Предпросмотр акта сверки" }).form!);
     await screen.findByRole("button", { name: "Экспорт текущего предпросмотра в CSV" });
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ display_currency: "JPY", display_exchange_rate: "7.250000000001" });
     expect(JSON.parse(window.localStorage.getItem(statementCurrencyStorageKey)!)).toEqual({ currency: "JPY", rates: { JPY: "7.250000000001" } });

@@ -40,18 +40,17 @@ for (const role of ["team_leader", "user", "consumer"] as const) {
       await expect(page.getByText("最近失败请求", { exact: true })).toHaveCount(0);
 
       // The Token mix moved out of the chart row, which now holds two panels.
-      const chartGrid = page.locator(".usage-monitor-grid");
-      await expect(chartGrid.locator(":scope > .usage-monitor-panel")).toHaveCount(2);
-      expect(await chartGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(2);
+      const chartGrid = page.locator(".role-overview [data-ui=summary-grid]").first();
+      await expect(chartGrid.locator(":scope > [data-ui=summary-panel]")).toHaveCount(2);
+      expect(await chartGrid.evaluate(element => new Set(Array.from(element.children, child => child.getBoundingClientRect().x)).size)).toBe(2);
 
       // The third row holds three equal-width cards on a wide desktop.
-      const bottom = page.locator(".usage-monitor-bottom-grid");
-      await expect(bottom.locator(":scope > .usage-monitor-panel")).toHaveCount(3);
+      const bottom = page.locator(".role-overview [data-ui=summary-grid]").nth(1);
+      await expect(bottom.locator(":scope > [data-ui=summary-panel]")).toHaveCount(3);
       await page.setViewportSize({ width: 1440, height: 900 });
-      const columns = await bottom.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").map(Number.parseFloat));
-      expect(columns).toHaveLength(3);
-      const [widest, narrowest] = [Math.max(...columns), Math.min(...columns)];
-      expect(widest - narrowest).toBeLessThanOrEqual(1);
+      const widths = await bottom.locator(":scope > [data-ui=summary-panel]").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+      expect(widths).toHaveLength(3);
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await chartGrid.scrollIntoViewIfNeeded();
       await capture(page, info, chartGrid, `member-overview-chart-${role}`, "成员总览：第二行两张卡片", "section");
@@ -60,7 +59,7 @@ for (const role of ["team_leader", "user", "consumer"] as const) {
 
       // Below 760px the same row stacks into one column without overflow.
       await page.setViewportSize({ width: 390, height: 844 });
-      expect(await bottom.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(1);
+      expect(await bottom.evaluate(element => new Set(Array.from(element.children, child => child.getBoundingClientRect().x)).size)).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   });

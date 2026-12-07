@@ -1,17 +1,16 @@
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { SidebarNavItem } from "./sidebar-nav-item";
 import { describe, expect, it, vi } from "vitest";
-import { pageHeaderChips, Sidebar } from "./navigation-ui";
+import { PageHeader, Sidebar } from "./navigation-ui";
 import { expectedMenus } from "../core/navigation.test";
 import { navGroupsForUser, isNavParentItem } from "../core/navigation";
 import type { AdminUser, AppRole } from "../core/types";
-import { emptyData } from "../domain/catalog";
 describe("current sidebar after 0.9 merge", () => {
   it.each([false, true])("handles focus scrolling and pending Escape cancellation: %s", escape => {
     let frame: FrameRequestCallback | undefined;
     const request = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { frame = callback; return 42; });
     const cancel = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => { frame = undefined; });
-    const { unmount } = render(<SidebarNavItem active={false} collapsed label="Overview" onSelect={vi.fn()}>Icon</SidebarNavItem>);
+    const { unmount } = render(<SidebarNavItem active={false} collapsed label="Overview" view="overview" onSelect={vi.fn()}>Icon</SidebarNavItem>);
     const button = screen.getByRole("button", { name: "Overview" });
     const matches = vi.spyOn(button, "matches").mockReturnValue(true);
     act(() => button.focus());
@@ -37,7 +36,7 @@ describe("current sidebar after 0.9 merge", () => {
     vi.stubGlobal("fetch", fetch);
     const user: AdminUser = { id: role, username: role, name: role, email: "", role, status: "active" };
     const onSelect = vi.fn();
-    render(<Sidebar activeView="overview" user={user} onSelect={onSelect} collapsed={false} onToggleCollapse={vi.fn()} openGroups={{}} onToggleGroup={vi.fn()} />);
+    render(<Sidebar activeView="overview" language="en" user={user} onSelect={onSelect} collapsed={false} onToggleCollapse={vi.fn()} openGroups={{}} onToggleGroup={vi.fn()} />);
     expect(screen.getByText("TokenStation")).toBeInTheDocument();
     const items = navGroupsForUser(user).flatMap(g => g.items.flatMap(i => isNavParentItem(i) ? i.children : [i]));
     for (const item of items) {
@@ -49,14 +48,17 @@ describe("current sidebar after 0.9 merge", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("counts enabled providers without treating configuration health as an observation", () => {
-    const data = emptyData();
-    data.providers = [
-      { id: "enabled", name: "Enabled provider", type: "mock", priority: 1, status: "active", healthy: false },
-      { id: "disabled", name: "Disabled provider", type: "mock", priority: 2, status: "disabled", healthy: true },
-    ];
-    const admin: AdminUser = { id: "admin", username: "admin", name: "Admin", email: "", role: "admin", status: "active" };
-    expect(pageHeaderChips("providers", data, admin)).toContainEqual({ label: "已启用供应商", value: "1/2" });
-    expect(pageHeaderChips("providers", data, admin).some(chip => chip.label === "健康 Provider")).toBe(false);
+  it.each([
+    ["models", "模型目录"],
+    ["providers", "供应商"],
+  ] as const)("renders only the breadcrumb in the %s header", (view, label) => {
+    const user: AdminUser = { id: "admin", username: "admin", name: "Admin", email: "", role: "admin", status: "active" };
+    const onSelect = vi.fn();
+    const { container } = render(<PageHeader activeView={view} language="zh-CN" meta={{ title: label, description: "" }} user={user} onSelect={onSelect} />);
+    const breadcrumb = screen.getByRole("navigation", { name: "当前位置" });
+    expect(breadcrumb.querySelector('[aria-current="page"]')).toHaveTextContent(label);
+    expect(Array.from(container.querySelector("header")!.children)).toEqual([breadcrumb]);
+    fireEvent.click(screen.getByRole("button", { name: "TokenStation" }));
+    expect(onSelect).toHaveBeenCalledWith("overview");
   });
 });

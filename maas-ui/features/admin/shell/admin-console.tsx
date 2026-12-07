@@ -1,13 +1,12 @@
 "use client";
-import { CustomerReconciliationView } from "../views/customer-reconciliation";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { exchangeOAuthLoginCode, resolvePendingOAuthLoginResult, safeOAuthLoginErrorCode } from "../domain/oauth-login";
 import { modelRoutePolicyPayload } from "../views/model-routing-policy";
 import { type ModelRoutePolicy } from "../core/types";
 import { IssuedKeyModal } from "../shared/issued-key-modal";
 import { ModalErrorProvider } from "../shared/modal-error";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LoadedData, loadPlanForView, mergeLoadedData } from "../core/data-loading";
 import { backendRequest, configureBackendBaseURL, loginWithPassword, resetLoginPassword } from "../core/api-client";
 import { allNavGroupTitles, appRole, canAccessView, defaultViewForRole, rememberRecentView, standaloneViewMeta } from "../core/navigation";
@@ -35,6 +34,7 @@ import {
   type AlertDelivery,
   type AlertEvent,
   type APIKey,
+  type ApiContext,
   type AppData,
   type ApprovalRequest,
   type AuditEvent,
@@ -55,7 +55,6 @@ import {
   type RequestLog,
   type ResourceAction,
   type ResourceConfig,
-  type SettingsTabKey,
   type SQLiteBackup,
   type UsageBreakdown,
   type UsagePoint,
@@ -105,7 +104,7 @@ import { PageHeader, Sidebar, StatusStack, TopNav } from "./navigation-ui";
 import { AuditView } from "../views/audit";
 import { ProviderChannelView } from "../views/provider-channel-view";
 import { CrudView, ReportsView } from "../views/crud-projects";
-import { DatabaseStatusView } from "../views/database-model-pricing";
+import { DatabaseStatusView } from "../views/database-status";
 import { GatewayView } from "../views/gateway-view";
 import { ModelDirectoryView } from "../views/model-directory";
 import { RouteStrategyView } from "../views/model-catalog";
@@ -130,14 +129,10 @@ import { BillingView, UsageView } from "../views/usage-billing";
 import { scopeSupportedAccounts } from "../core/account-roles";
 import { CustomerCopyProvider, customerResourceConfig } from "../i18n/customer-copy";
 import { SourceAdminContent } from "../legacy-source/shell/source-admin-content";
+import { cacheAdminReads } from "./admin-view-reads";
+import { navigateConsole, selectView } from "./console-location";
 import { useLoginIdentityProviders } from "./use-login-identity-providers";
 const themeStorageKey = "tokenhub.theme";
-// Keep account onboarding and role-shared views here; other admin views reuse the source console.
-const maasOnlyViews = new Set<ViewKey>(["customer-reconciliation", "balance-recharge", "usage", "models", "playground"]);
-function usesSourceAdminContent(user: AdminUser, view: ViewKey) {
-  if (appRole(user.role) !== "admin") return false;
-  return !maasOnlyViews.has(view);
-}
 const apiKeyPageSize = 1000;
 type ConsoleProps = { defaultBaseURL: string };
 export function AdminConsole(props: ConsoleProps) {
@@ -152,8 +147,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const apiKeyUsageID = pathname.replace(/\/+$/, "") === "/api-keys" ? searchParams?.get("usage_key") || "" : "";
-  const router = useRouter();
-  const routeView = viewFromPath(pathname);
+  const activeView = viewFromPath(pathname);
   const [language, setLanguage] = useState<AppLanguage>(() => readSavedLanguage());
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [baseURL, setBaseURL] = useState(defaultBaseURL);
@@ -162,6 +156,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   currentToken.current = adminToken;
   const loadGeneration = useRef(0);
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
+  const isAdministrator = appRole(currentUser?.role ?? "") === "admin";
   const ui = useCustomerTerminology(Boolean(currentUser && appRole(currentUser.role) === "admin"));
   const [pendingLoginOTP, setPendingLoginOTP] = useState<{ identity: string; payload: Awaited<ReturnType<typeof loginWithPassword>> } | null>(null);
   const [oauthReturnURL, setOAuthReturnURL] = useState(() => currentOAuthReturnURL());
@@ -169,17 +164,18 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const loginIdentityProviders = useLoginIdentityProviders(bootstrapped && !currentUser, defaultBaseURL);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>(() => Object.fromEntries(allNavGroupTitles.map(title => [title, true])));
-  const [activeView, setActiveView] = useState<ViewKey>(routeView);
   const [data, setData] = useState<AppData>(emptyData());
   const [error, setError] = useState("");
   const [loginError, setLoginError] = useState("");
   const [routingPolicyError, setRoutingPolicyError] = useState("");
   const [notice, setNotice] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [actionLoading, setLoading] = useState(false);
+  const [loadingView, setLoadingView] = useState<ViewKey>();
+  const loading = actionLoading || loadingView === activeView;
+  const [modelDirectoryLoad, setModelDirectoryLoad] = useState<{ api: ApiContext; status: "ready" | "error" }>();
   const [query, setQuery] = useState("");
   const [modelCategoryFilter, setModelCategoryFilter] = useState("all");
   const routeModelQuery = searchParams?.get("model") ?? "";
-  const [settingsTab, setSettingsTab] = useState<SettingsTabKey>("role-configs");
   const [modal, setModal] = useState<ModalState<any> | null>(null);
   const [modalSaveError, setModalSaveError] = useState<{ state: ModalState<any>; message: string } | null>(null);
   const [projectWorkspace, setProjectWorkspace] = useState<{ mode: ProjectWorkspaceMode; projectID?: string } | null>(null);
@@ -191,6 +187,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const [userImportOpen, setUserImportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<ConfirmState<any> | null>(null);
   const [confirmRestoreModels, setConfirmRestoreModels] = useState(false);
+  const [catalogSyncedAt, setCatalogSyncedAt] = useState<Date>();
   const [issuedKey, setIssuedKey] = useState("");
   const [pendingAction, setPendingAction] = useState<{ action: ResourceAction<any>; item: any } | null>(null);
 
@@ -198,6 +195,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const [resetToken, setResetToken] = useState("");
 
   const api = useMemo(() => ({ baseURL, adminToken }), [baseURL, adminToken]);
+  const readCache = useMemo(() => cacheAdminReads(path => adminFetch(api, path)), [api]);
   const providerTypeOptions = providerTypeOptionsFromData(data);
   const activeConfig = useMemo(() => customerResourceConfig(resourceConfigFor(activeView), Boolean(currentUser && appRole(currentUser.role) === "admin")), [activeView, currentUser]);
   const activeMeta = activeConfig ?? standaloneViewMeta[activeView] ?? standaloneViewMeta.overview!;
@@ -217,9 +215,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     };
   }, []);
 
-  function changeLanguage(nextLanguage: AppLanguage) {
-    setLanguage(nextLanguage);
-  }
+  const toggleSidebar = useCallback(() => setSidebarCollapsed(value => !value), []);
+  const toggleNavGroup = useCallback((title: string) => setOpenNavGroups(current => ({ ...current, [title]: current[title] === false })), []);
 
   useEffect(() => {
     if (window.localStorage.getItem(themeStorageKey) === "dark") setTheme("dark");
@@ -229,41 +226,13 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  function toggleTheme() {
+  const toggleTheme = useCallback(() => {
     setTheme(value => {
       const next = value === "light" ? "dark" : "light";
       window.localStorage.setItem(themeStorageKey, next);
       return next;
     });
-  }
-
-  function selectView(view: ViewKey, options: { replace?: boolean; routeModelQuery?: string } = {}) {
-    if (view !== "projects") setProjectWorkspace(null);
-    if (view === "settings" && currentUser && appRole(currentUser.role) === "admin") {
-      setSettingsTab("role-configs");
-    }
-    if (view !== activeView) {
-      setPendingAction(null);
-      setNotice("");
-      setError("");
-      setIssuedKey("");
-      setModelCategoryFilter(view === "notification-channels" ? "webhook" : "all");
-    }
-    setActiveView(view);
-    const nextPath = viewRoutes[view];
-    if (pathname === nextPath && !apiKeyUsageID && view !== "routes") return;
-    const nextParams = new URLSearchParams(searchParams?.toString());
-    nextParams.delete("usage_key");
-    if (view === "routes" && options.routeModelQuery) nextParams.set("model", options.routeModelQuery);
-    else if (activeView === "routes" || view === "routes") nextParams.delete("model");
-    const suffix = `${nextParams.size ? `?${nextParams}` : ""}${typeof window === "undefined" ? "" : window.location.hash}`;
-    const nextURL = `${nextPath}${suffix}`;
-    if (options.replace) {
-      router.replace(nextURL);
-    } else {
-      router.push(nextURL);
-    }
-  }
+  }, []);
 
   function openRoutes(model?: Model) {
     selectView("routes", { routeModelQuery: model?.name ?? "" });
@@ -374,7 +343,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   }, []);
 
   useEffect(() => {
-    if (!currentUser || !hasPendingProviderAccountOAuthResult()) return;
+    if (!currentUser || isAdministrator || !hasPendingProviderAccountOAuthResult()) return;
     selectView("providers", { replace: true });
     setProviderCreateOpen(true);
     setNotice(tx("收到账号授权回调，已打开账号池创建向导。"));
@@ -392,8 +361,9 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   useEffect(() => {
     if (!bootstrapped || !adminToken || !currentUser) return;
     if (!canAccessView(currentUser, activeView)) return;
-    if (usesSourceAdminContent(currentUser, activeView)) return;
-    void load(activeView);
+    if (isAdministrator) return;
+    void loadView(activeView);
+    return () => { loadGeneration.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bootstrapped, adminToken, currentUser, activeView]);
 
@@ -408,7 +378,6 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     if (!canAccessView(currentUser, activeView)) {
       selectView(defaultViewForRole(currentUser), { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, activeView]);
 
   useEffect(() => {
@@ -421,9 +390,11 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     if (readOAuthLoginResult()) return;
     setNotice("");
     setError("");
-    setModelCategoryFilter(routeView === "notification-channels" ? "webhook" : "all");
-    setActiveView(routeView);
-  }, [routeView]);
+    setPendingAction(null);
+    setIssuedKey("");
+    if (activeView !== "projects") setProjectWorkspace(null);
+    setModelCategoryFilter(activeView === "notification-channels" ? "webhook" : "all");
+  }, [activeView, apiKeyUsageID]);
 
   useEffect(() => {
     function onAuthExpired(event: Event) {
@@ -434,6 +405,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       setAdminToken("");
       setCurrentUser(null);
       setData(emptyData());
+      setReportHistory([]);
       setModal(null);
       setProjectWorkspace(null);
       setPendingAction(null);
@@ -448,19 +420,18 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       setIssuedKey("");
       setNotice("");
       setError("");
-      setActiveView("overview");
       setModelCategoryFilter("all");
-      router.replace(viewRoutes.overview);
+      navigateConsole(viewRoutes.overview, true);
       setLoading(false);
+      setLoadingView(undefined);
     }
     window.addEventListener(authExpiredEventName, onAuthExpired);
     return () => window.removeEventListener(authExpiredEventName, onAuthExpired);
-  }, [router]);
+  }, []);
 
   useEffect(() => {
-    if (currentUser && usesSourceAdminContent(currentUser, activeView)) return;
+    if (isAdministrator) return;
     function onIssuedKey(event: Event) {
-      if (currentUser && usesSourceAdminContent(currentUser, activeView)) return;
       const detail = (event as CustomEvent<string>).detail;
       if (!detail) return;
       if (isIssuedAPIKey(detail)) {
@@ -473,21 +444,27 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     }
     window.addEventListener("tokenhub-issued-key", onIssuedKey);
     return () => window.removeEventListener("tokenhub-issued-key", onIssuedKey);
-  }, [currentUser, activeView]);
+  }, [isAdministrator]);
 
   useEffect(() => configureAPIKeySecretContext(api), [api]);
 
-  async function load(view: ViewKey = activeView) {
+  function load(view: ViewKey = activeView) {
+    readCache.invalidate();
+    return loadView(view, "fresh");
+  }
+
+  async function loadView(view: ViewKey, mode: "stale" | "fresh" | "snapshot" = "stale") {
+    const background = mode === "snapshot";
     if (!adminToken || !currentUser) return;
     if (!canAccessView(currentUser, view)) return;
     const generation = ++loadGeneration.current;
-    setLoading(true);
-    setError("");
+    if (view === "models" && !background) setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : undefined);
+    const batch = readCache.batch(() => { if (!background) setLoadingView(view); }, mode);
     try {
       const plan = loadPlanForView(currentUser, view);
       const requests: Array<{ name: string; request: Promise<Response>; optional?: boolean }> = [];
       const queue = (enabled: boolean, name: string, path: string) => {
-        if (enabled) requests.push({ name, request: adminFetch(api, path) });
+        if (enabled) requests.push({ name, request: batch.read(path) });
       };
       const metadataOnly = ["team_leader", "user", "consumer"].includes(appRole(currentUser.role)) && ["usage", "audit", "billing"].includes(view);
       queue(plan.overview, "overview", metadataOnly ? "/api/admin/overview?metadata_only=true" : "/api/admin/overview");
@@ -527,14 +504,14 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       ];
       for (const [enabled, name, path] of extensions) {
         if (enabled && (name === "dailyUsage" || appRole(currentUser.role) === "admin")) {
-          requests.push({ name: `extension:${name}`, request: adminFetch(api, path), optional: view !== "providers" });
+          requests.push({ name: `extension:${name}`, request: batch.read(path), optional: view !== "providers" });
         }
       }
       if (plan.providerMonitoring) {
-        requests.push({ name: "provider-monitoring", request: adminFetch(api, "/api/admin/providers/monitoring"), optional: view !== "providers" });
+        requests.push({ name: "provider-monitoring", request: batch.read("/api/admin/providers/monitoring"), optional: view !== "providers" });
       }
       for (const kind of plan.resources) {
-        requests.push({ name: `resource:${kind}`, request: adminFetch(api, `/api/admin/resources/${kind}`), optional: true });
+        requests.push({ name: `resource:${kind}`, request: batch.read(`/api/admin/resources/${kind}`), optional: true });
       }
 
       const responses = await Promise.all(requests.map(item => item.request));
@@ -578,9 +555,9 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           const payload = await resp.json();
           if (field === "pluginMarketplace") {
             loaded.pluginMarketplace = payload.data?.plugins ?? [];
-            loaded.pluginMarketplaceSourceURL = payload.data?.source_url;
+            loaded.pluginMarketplaceSourceURL = payload.data?.source_url ?? "";
             loaded.pluginMarketplaceAvailable = payload.data?.available;
-            loaded.pluginMarketplaceError = payload.data?.error;
+            loaded.pluginMarketplaceError = payload.data?.error ?? "";
           } else if (field === "pluginChain") {
             loaded.pluginChain = payload.data ? { ...payload.data, hooks: payload.data.hooks ?? [] } : { hooks: [] };
           } else if (field === "plugins") {
@@ -597,7 +574,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           loaded.projects = overview.projects ?? [];
           loaded.providers = overview.providers ?? [];
           loaded.providerResources = overview.provider_resources ?? [];
-          loaded.models = overview.models ?? [];
+          if (overview.models) loaded.models = overview.models;
           loaded.alerts = overview.alerts ?? [];
         } else if (name === "models") {
           const payload = (await resp.json()) as { data: Model[] };
@@ -616,7 +593,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           const keys = [...(payload.data ?? [])];
           const totalPages = Math.min(payload.pagination?.total_pages ?? 1, 50);
           for (let page = 2; page <= totalPages; page += 1) {
-            const next = await adminFetch(api, `/api/admin/api-keys?page=${page}&page_size=${apiKeyPageSize}&limit=${apiKeyPageSize}`);
+            const next = await batch.read(`/api/admin/api-keys?page=${page}&page_size=${apiKeyPageSize}&limit=${apiKeyPageSize}`);
             if (!next.ok) throw new Error(await readLoadError(next, name));
             keys.push(...(((await next.json()) as { data?: APIKey[] }).data ?? []));
           }
@@ -664,7 +641,12 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       }
 
       if (generation !== loadGeneration.current) return;
-      setData(current => scopeSupportedAccounts(mergeLoadedData(current, loaded)));
+      const applyData = () => {
+        setData(current => generation === loadGeneration.current ? scopeSupportedAccounts(mergeLoadedData(current, loaded)) : current);
+        if (view === "models") setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : { api, status: "ready" });
+      };
+      if (background) startTransition(applyData);
+      else applyData();
       if (skippedResources.length > 0) {
         setNotice(permissionPartialLoadMessage(skippedResources));
       } else if (monitoringUnavailable) {
@@ -672,10 +654,14 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       }
     } catch (err) {
       if (generation !== loadGeneration.current || isAuthExpiredError(err)) return;
+      if (view === "models") {
+        setModelDirectoryLoad(current => current?.api === api && current.status === "ready" ? current : { api, status: "error" });
+      }
       setError(err instanceof Error ? err.message : tx("连接失败"));
     } finally {
-      if (generation === loadGeneration.current) setLoading(false);
+      if (generation === loadGeneration.current && !background) setLoadingView(undefined);
     }
+    if (!background && await batch.changed() && generation === loadGeneration.current) await loadView(view, "snapshot");
   }
 
   function completeLogin(payload: Awaited<ReturnType<typeof loginWithPassword>>) {
@@ -731,6 +717,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     try {
       await resetLoginPassword(token, password);
       window.history.replaceState(null, "", window.location.pathname);
+      setResetToken("");
       setNotice(tx("密码已重置，请使用新密码登录"));
     } catch (err) {
       setError(err instanceof Error ? tx(err.message) : tx("密码重置失败"));
@@ -739,7 +726,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     }
   }
 
-  async function logout() {
+  const logout = useCallback(async () => {
     setPendingLoginOTP(null);
     setLoginError("");
     setIssuedKey("");
@@ -750,6 +737,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     setAdminToken("");
     setCurrentUser(null);
     setData(emptyData());
+    setReportHistory([]);
     setModal(null);
     setProjectWorkspace(null);
     setPendingAction(null);
@@ -761,13 +749,14 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     setError("");
     setNotice("");
     setLoading(false);
+    setLoadingView(undefined);
     setUserImportOpen(false);
     setApiKeyWizardOpen(false);
     setApiKeyWizardInitialValues({});
     setConfirmRestoreModels(false);
     selectView("overview", { replace: true });
     await revokeSession;
-  }
+  }, [adminToken, api]);
 
   async function saveModal(values: Record<string, string>) {
     if (!modal) return;
@@ -798,7 +787,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const { saveProjectWorkspace, deleteItem, deleteItems, restoreModelsFromDefaultCatalog, runResourceAction, runToolbarAction, exportReportDataset } = consoleResourceActions({
     api, data, loading, projectWorkspace, load, selectView, setLoading, setError, setNotice,
     setIssuedKey, setProjectWorkspace, setPendingAction, setModal, setApiKeyWizardInitialValues,
-    setApiKeyWizardOpen, setConfirmDelete, setConfirmRestoreModels, setUserImportOpen, setReportHistory,
+    setApiKeyWizardOpen, setConfirmDelete, setConfirmRestoreModels, setCatalogSyncedAt, setUserImportOpen,
+    setReportHistory: update => { if (currentToken.current === api.adminToken) setReportHistory(update); },
   });
 
   async function importUsersFromCSV(content: string) {
@@ -942,16 +932,15 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     return <main className="login-shell" />;
   }
 
-  if (resetToken && !currentUser) {
-    return <ResetPasswordView loading={loading} error={error} theme={theme} onThemeToggle={toggleTheme} token={resetToken} onReset={(token, password) => void resetPassword(token, password)} />;
-  }
-
   if (!currentUser) {
-    const loginView = (
+    const loginView = resetToken ? (
+      <ResetPasswordView loading={loading} error={error} theme={theme} token={resetToken} onReset={(token, password) => void resetPassword(token, password)} />
+    ) : (
       <LoginView
         embedded
         loading={loading}
         error={loginError}
+        notice={notice}
         baseURL={baseURL}
         identityProviders={loginIdentityProviders}
         oauthReturnURL={oauthReturnURL}
@@ -975,7 +964,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       />
     );
     return (
-      <PortalHome language={language} onLanguageChange={changeLanguage} onThemeToggle={toggleTheme} theme={theme}>
+      <PortalHome language={language} onLanguageChange={setLanguage} onThemeToggle={toggleTheme} theme={theme}>
         {loginView}
       </PortalHome>
     );
@@ -1092,35 +1081,39 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           onSelect={selectView}
           user={currentUser}
           collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed(value => !value)}
+          language={language}
+          onToggleCollapse={toggleSidebar}
           openGroups={openNavGroups}
-          onToggleGroup={title => setOpenNavGroups(current => ({ ...current, [title]: current[title] === false }))}
+          onToggleGroup={toggleNavGroup}
         />
 
         <section className="workspace">
           <TopNav
             activeView={activeView}
             api={api}
-            data={data}
             user={currentUser}
             theme={theme}
             language={language}
-            onLanguageChange={changeLanguage}
+            onLanguageChange={setLanguage}
             sidebarCollapsed={sidebarCollapsed}
             onSelectView={selectView}
             onThemeToggle={toggleTheme}
-            onToggleSidebar={() => setSidebarCollapsed(value => !value)}
-            onLogout={() => void logout()}
+            onToggleSidebar={toggleSidebar}
+            onLogout={logout}
           />
 
-          {usesSourceAdminContent(currentUser, activeView) ? (
+          {isAdministrator ? (
             <SourceAdminContent
-              baseURL={baseURL}
-              adminToken={adminToken}
+              key={currentUser.id}
+              activeView={activeView}
+              api={api}
+              data={data}
+              setData={setData}
+              selectView={selectView}
               currentUser={currentUser}
               language={language}
               theme={theme}
-              onLanguageChange={changeLanguage}
+              onLanguageChange={setLanguage}
             />
           ) : (
           <div
@@ -1138,22 +1131,10 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                       : "content-panel"
             }>
             {activeView === "playground" ? null : (
-              <PageHeader activeView={activeView} data={data} meta={activeMeta} user={currentUser} onSelect={selectView} />
+              <PageHeader language={language} activeView={activeView} meta={activeMeta} user={currentUser} onSelect={selectView} />
             )}
 
             <StatusStack error={error} notice={notice} onClearError={() => setError("")} onClearNotice={() => setNotice("")} />
-
-            {activeView === "playground" ||
-            isAccountManagementView ||
-            isTeamGroupsView ||
-            isRoleManagementView ||
-            isMemberAuditView ||
-            isMemberGatewayView ||
-            isPersonalAPIKeysView ||
-            isPersonalUsageView ||
-            isGuestCostView ? null : (
-              <div className="divider" />
-            )}
 
             {activeView === "overview" ? (
               <OverviewView api={api} data={data} user={currentUser} onSelectView={selectView} />
@@ -1173,7 +1154,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 data={data}
                 user={currentUser}
                 language={language}
-                onLanguageChange={changeLanguage}
+                onLanguageChange={setLanguage}
                 loading={loading}
                 onQuickCreateKey={quickCreateAPIKey}
                 onManageKeys={() => selectView("api-keys")}
@@ -1187,23 +1168,16 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
             ) : activeView === "audit" ? (
               <AuditView api={api} data={data} user={currentUser} />
             ) : activeView === "database-status" ? (
-              <DatabaseStatusView api={api} isDark={theme === "dark"} />
+              <DatabaseStatusView api={api} />
             ) : isRoleManagementView ? (
-              <RoleManagementView data={data} loading={loading} onEdit={(config, item) => setModal({ config, item })} onDelete={(config, item) => setConfirmDelete({ config, item })} />
+              <RoleManagementView data={data} loading={loading} onReload={() => void load()} onEdit={(config, item) => setModal({ config, item })} onDelete={(config, item) => setConfirmDelete({ config, item })} />
             ) : activeView === "settings" ? (
               <SettingsView
-                api={api}
                 onRestoreModelCatalog={() => setConfirmRestoreModels(true)}
                 data={data}
-                activeTab={settingsTab}
-                language={language}
-                onTabChange={setSettingsTab}
-                onLanguageChange={changeLanguage}
-                onCreate={config => setModal({ config })}
+                catalogSyncing={confirmRestoreModels && loading}
+                catalogSyncedAt={catalogSyncedAt}
                 onEdit={(config, item) => setModal({ config, item })}
-                onDelete={(config, item) => setConfirmDelete({ config, item })}
-                onAction={(action, item) => void runResourceAction(action, item, data)}
-                onToolbarAction={(action, items) => void runToolbarAction(action, items)}
               />
             ) : activeView === "routes" && activeConfig ? (
               <RouteStrategyView
@@ -1219,6 +1193,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 onCreate={openCreateRoute}
                 onOpenModels={() => selectView("models")}
                 onOpenProviders={() => selectView("providers")}
+                onReload={() => void load("routes")}
                 onEdit={route => setModal({ config: activeConfig, item: route })}
                 onDelete={route => setConfirmDelete({ config: activeConfig, item: route })}
                 onReorder={(model, routes) => void reorderModelRoutes(model, routes)}
@@ -1230,6 +1205,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 config={activeConfig as ResourceConfig<Model>}
                 data={data}
                 loading={loading}
+                initialLoad={modelDirectoryLoad?.api === api ? modelDirectoryLoad.status : "pending"}
                 role={appRole(currentUser.role)}
                 readOnly={!canAccessView(currentUser, "routes")}
                 onReload={() => load("models")}
@@ -1239,8 +1215,6 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 onOpenProviders={() => selectView("providers")}
                 onOpenRoutes={openRoutes}
               />
-            ) : activeView === "customer-reconciliation" ? (
-              accountManagementRole === "admin" ? <CustomerReconciliationView api={api} user={currentUser} /> : null
             ) : activeView === "reports" && activeConfig ? (
               <ReportsView
                 config={activeConfig as ResourceConfig<AdminResource>}
@@ -1251,7 +1225,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 onEdit={item => setModal({ config: activeConfig, item })}
                 onDelete={item => setConfirmDelete({ config: activeConfig, item })}
                 onAction={(action, item) => void runResourceAction(action, item, data)}
-                onExport={dataset => void exportReportDataset(dataset)}
+                onExport={(dataset, period) => void exportReportDataset(dataset, period)}
               />
             ) : isProviderView && activeConfig ? (
               <ProviderChannelView
@@ -1272,6 +1246,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 onCreate={openCreateForCurrentView}
                 onDelete={item => setConfirmDelete({ config: activeConfig, item })}
                 onEdit={setProviderEditItem}
+                onReload={() => void load("providers")}
                 onQuery={setQuery}
                 onToolbarAction={action => void runToolbarAction(action, filteredItems)}
               />
@@ -1281,6 +1256,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 currentUser={currentUser}
                 data={data}
                 loading={loading}
+                onReload={() => void load()}
                 onCreate={values => accountManagementRole === "team_leader"
                   ? createTeamMemberAccount(values)
                   : savePlatformAccount(null, values, "用户新增成功")}
@@ -1305,6 +1281,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
               <TeamGroupsView
                 data={data}
                 loading={loading}
+                onReload={() => void load()}
                 onCreate={values => saveTeamGroup(null, values, "团队分组新增成功")}
                 onDelete={item => setConfirmDelete({ config: activeConfig, item })}
                 onEdit={(item, values) => saveTeamGroup(item, values, "团队分组已更新")}
@@ -1319,6 +1296,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
               <PersonalAPIKeysView
                 keys={data.keys}
                 loading={loading}
+                onReload={() => void load()}
                 onCreate={openCreateAPIKey}
                 onDelete={item => setConfirmDelete({ config: activeConfig, item })}
                 onToggleStatus={item => {
@@ -1342,6 +1320,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
                 categoryFilter={modelCategoryFilter}
                 onCategoryFilter={setModelCategoryFilter}
                 onQuery={setQuery}
+                onReload={() => void load()}
                 onCreate={openCreateForCurrentView}
                 onEdit={item => {
                   if (activeConfig.view === "projects") {
@@ -1537,9 +1516,9 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           onCancel={() => setPendingAction(null)}
           onConfirm={() => { const pending = pendingAction; setPendingAction(null); void runResourceAction(pending.action, pending.item, data, true); }}
         /> : null}
-        {usesSourceAdminContent(currentUser, activeView) ? null : accountManagementRole === "consumer"
+        {isAdministrator ? null : accountManagementRole === "consumer"
           ? issuedKey ? <IssuedKeyModal value={issuedKey} onClose={() => setIssuedKey("")} /> : null
-          : !usesSourceAdminContent(currentUser, activeView) && <APIKeyAccessDialogs key={currentUser.id} baseURL={api.baseURL} issuedKey={issuedKey} onCloseIssuedKey={() => setIssuedKey("")} />}
+          : <APIKeyAccessDialogs key={currentUser.id} baseURL={api.baseURL} issuedKey={issuedKey} onCloseIssuedKey={() => setIssuedKey("")} />}
       </main>
     </ModalErrorProvider></CustomerCopyProvider>
   );

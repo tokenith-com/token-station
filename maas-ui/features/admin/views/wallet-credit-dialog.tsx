@@ -1,8 +1,8 @@
+import { RequiredMark, Alert, Button, Select, Input, ModalFrame } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { useRef, useState } from "react";
 import type { ApiContext } from "../core/types";
 import { adminFetch } from "../resources/payloads";
-import { useModalFocus } from "../shared/modal-focus";
 import { loadWalletLedger, pendingWalletKey, readPendingCredit, walletMoney, walletPath, yuanFromMicros, yuanToMicros, type WalletCopy, type WalletCredit, type WalletEntry } from "./wallet-contract";
 
 export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balance, balanceError, onRetryBalance, copy, onClose, onSaved }: {
@@ -21,7 +21,6 @@ export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balan
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState(restored.failed ? tx("无法安全保存待确认操作，请恢复会话存储后重试") : restored.payload ? tx("结果尚未确认。请使用原请求重试，切勿重复入账。") : "");
-  const focus = useModalFocus(() => { if (!inFlight.current) onClose(); });
   const micros = yuanToMicros(amount);
   const balanceReady = !balanceError && balance !== undefined && Number.isSafeInteger(balance) && balance >= 0;
   const projected = micros !== undefined && balanceReady && Number.isSafeInteger(balance! + micros) ? balance! + micros : undefined;
@@ -77,23 +76,23 @@ export function WalletCreditDialog({ api, userID, teamID, teamName, owner, balan
       setError(tx(sent || pending ? "结果尚未确认。请使用原请求重试，切勿重复入账。" : payload ? "入账失败，请检查信息后重试" : "无法安全保存待确认操作，请恢复会话存储后重试"));
     } finally { inFlight.current = false; setBusy(false); }
   }
-  return <div className="modal-backdrop"><div {...focus} className="modal" role="dialog" aria-modal="true" aria-labelledby="wallet-credit-title"><form onSubmit={event => { event.preventDefault(); void submit(); }}>
-    <div className="modal-header"><h2 id="wallet-credit-title">{ui("团队入账")}</h2><button className="secondary-button" type="button" disabled={busy} onClick={onClose}>{tx("关闭")}</button></div>
+  return <div className="modal-backdrop"><ModalFrame as="form" onDismiss={() => { if (!inFlight.current) onClose(); }} className="modal" aria-labelledby="wallet-credit-title" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <div className="modal-header"><h2 id="wallet-credit-title">{ui("团队入账")}</h2><Button variant="secondary" type="button" disabled={busy} onClick={onClose}>{tx("关闭")}</Button></div>
     <div className="modal-body wallet-credit-body">
       <p className="wallet-full-row">{tx("仅记录线下收款或授信入账，不提供在线支付。")}</p>
-      <label className="field"><span>{ui("团队名称")}</span><input readOnly value={teamName} /></label>
-      <label className="field"><span>{tx("负责人")}</span><input readOnly value={owner} /></label>
+      <label className="field"><span>{ui("团队名称")}</span><Input size="md" readOnly value={teamName} /></label>
+      <label className="field"><span>{tx("负责人")}</span><Input size="md" readOnly value={owner} /></label>
       <p className="wallet-full-row wallet-balance-summary">{tx("当前余额")} <strong>{walletMoney(balance, locale)}</strong></p>
-      {balanceError ? <p role="alert"><button type="button" className="secondary-button" onClick={onRetryBalance}>{tx("余额加载失败，重试")}</button></p> : balance === undefined ? <p role="status">{tx("加载中")}</p> : null}
-      <label className="field"><span>{tx("入账金额（USD）")}</span><input inputMode="decimal" required value={amount} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setAmount(event.target.value); setConfirmed(false); }} /></label>
-      <label className="field"><span>{tx("入账类型")}</span><select value={creditType} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setCreditType(event.target.value as WalletCredit["credit_type"]); setConfirmed(false); }}><option value="offline_receipt">{tx("线下收款")}</option><option value="approved_credit">{tx("授信入账")}</option></select></label>
+      {balanceError ? <Alert actions={<Button type="button" variant="secondary" onClick={onRetryBalance}>{tx("余额加载失败，重试")}</Button>} /> : balance === undefined ? <p role="status">{tx("加载中")}</p> : null}
+      <label className="field"><span>{tx("入账金额（USD）")}<RequiredMark /></span><Input size="md" inputMode="decimal" required value={amount} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setAmount(event.target.value); setConfirmed(false); }} /></label>
+      <label className="field"><span>{tx("入账类型")}</span><Select value={creditType} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setCreditType(event.target.value as WalletCredit["credit_type"]); setConfirmed(false); }}><option value="offline_receipt">{tx("线下收款")}</option><option value="approved_credit">{tx("授信入账")}</option></Select></label>
       <p className="wallet-full-row">{tx("金额必须为正数，最多六位小数。")}</p>
-      <label className="field wallet-full-row"><span>{tx("备注（必填，最多1000字）")}</span><textarea required maxLength={1000} value={remark} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setRemark(event.target.value); setConfirmed(false); }} /></label>
+      <label className="field wallet-full-row"><span>{tx("备注（最多1000字）")}<RequiredMark /></span><Input size="md" required maxLength={1000} value={remark} disabled={Boolean(pending) || busy || restored.failed} onChange={event => { setRemark(event.target.value); setConfirmed(false); }} /></label>
       <p>{tx("预计入账后余额")} <strong>{walletMoney(projected, locale)}</strong></p>
-      {!pending ? <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tx("我已核实收款或授信信息，确认入账")}</label> : <p role="status">{tx("结果尚未确认。请使用原请求重试，切勿重复入账。")}<br />{tx("请求 ID")}: {pending.request_id}</p>}
-      {!pending && !restored.failed && prerequisite ? <p role="status" className="wallet-full-row">{prerequisite}</p> : null}
-      {error ? <p role="alert" className="billing-inline-error">{error}</p> : null}
-      {restored.failed ? <button type="button" className="secondary-button" onClick={retryStorage}>{tx("重新读取待确认操作")}</button> : null}
-    </div><div className="modal-actions"><button className="button" type="submit" disabled={busy || restored.failed || (!pending && (!valid || !confirmed))}>{busy ? tx("正在确认入账…") : pending ? tx("使用原请求重试") : tx("确认入账")}</button></div>
-  </form></div></div>;
+      {!pending ? <label><input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />{tx("我已核实收款或授信信息，确认入账")}</label> : <Alert variant="warning">{tx("结果尚未确认。请使用原请求重试，切勿重复入账。")}<br />{tx("请求 ID")}: {pending.request_id}</Alert>}
+      {!pending && !restored.failed && prerequisite ? <Alert variant="info" className="wallet-full-row">{prerequisite}</Alert> : null}
+      {error ? <Alert>{error}</Alert> : null}
+      {restored.failed ? <Button type="button" variant="secondary" onClick={retryStorage}>{tx("重新读取待确认操作")}</Button> : null}
+    </div><div className="modal-actions"><Button variant="primary" type="submit" disabled={busy || restored.failed || (!pending && (!valid || !confirmed))}>{busy ? tx("正在确认入账…") : pending ? tx("使用原请求重试") : tx("确认入账")}</Button></div>
+  </ModalFrame></div>;
 }

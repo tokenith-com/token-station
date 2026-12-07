@@ -1,34 +1,35 @@
-import { Database, ReceiptText, Route, ShieldCheck } from "lucide-react";
-import loginIllustration from "@/icons/login-img.svg";
+import { loginBrandTagline } from "../i18n/login-home";
 import { tx } from "../i18n/runtime";
 
+const models = [
+  { id: "openai", name: "OpenAI" },
+  { id: "anthropic", name: "Anthropic" },
+  { id: "deepseek", name: "DeepSeek" },
+  { id: "gemini", name: "Gemini" },
+  { id: "kimi", name: "Kimi" },
+  { id: "glm", name: "GLM" },
+  { id: "qwen", name: "Qwen" },
+  { id: "minimax", name: "MiniMax" },
+];
+
 export function LoginHero() {
-  const headline = tx("统一管理企业 {ai} Token").split("{ai}");
-  const features = [
-    { title: tx("智能路由"), detail: tx("选对模型，效果更优"), className: "route", icon: Route },
-    { title: tx("权限管控"), detail: tx("精细分配，安全可控"), className: "shield", icon: ShieldCheck },
-    { title: tx("成本优化"), detail: tx("缓存加速，节省开支"), className: "cost", icon: Database },
-    { title: tx("对账透明"), detail: tx("账单核对，清晰准确"), className: "ledger", icon: ReceiptText },
-  ];
+  const wordmark = <><span className="word-token">Token</span><span className="word-station">Station</span></>;
 
   return (
-    <aside className="login-hero-panel" aria-label="TokenStation">
-      <div className="login-hero-copy">
-        <h1><span>{headline[0]}</span><span className="login-headline-ai">AI</span><span>{headline.slice(1).join("{ai}")}</span></h1>
-        <p><strong>{tx("更可控")}</strong><span>·</span><strong>{tx("更节省")}</strong><span>·</span><strong>{tx("更透明")}</strong></p>
+    <div className="tc-login-preview-intro">
+      <div className="brand-display">
+        <h1 className="brand-wordmark" id="tc-login-preview-title">{wordmark}</h1>
+        <div className="brand-wordmark brand-reflection" aria-hidden="true">{wordmark}</div>
       </div>
-      <div className="login-feature-grid" aria-hidden="true">
-        {features.map(feature => (
-          <div className="login-feature-card" key={feature.className}>
-            <span className={`login-feature-icon ${feature.className}`}><feature.icon size={28} strokeWidth={2.2} /></span>
-            <strong>{feature.title}</strong>
-            <small>{feature.detail}</small>
-          </div>
+      <p className="tc-login-preview-subtitle" lang="en" title={tx("一个网关，连接所有模型。")}>{loginBrandTagline}</p>
+      <ul className="login-model-pills" role="list" aria-label={tx("支持的模型")}>
+        {models.map(model => (
+          <li className={`login-model-pill ${model.id}`} key={model.id}>
+            <span className="login-model-icon" aria-hidden="true" />
+            {model.name}
+          </li>
         ))}
-      </div>
-      <div className="login-dashboard-scene" aria-hidden="true">
-        <img className="login-dashboard-image" src={loginIllustration.src ?? loginIllustration} alt="" width={521} height={325} />
-      </div>
-    </aside>
+      </ul>
+    </div>
   );
 }

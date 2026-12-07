@@ -1,3 +1,4 @@
+import { RequiredMark, Alert, InputShell, UnstyledButton, Input, Button } from "@/components/ui";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { completeActivation, consumeActivationTokenFromURL, verifyActivation } from "../core/registration-api";
@@ -51,8 +52,8 @@ export function ConsumerActivation({ token, onDone }: { token: string; onDone: (
     return (
       <div className="login-card login-account-card consumer-registration">
         <div className="consumer-registration-heading"><h1>{tx("激活账号")}</h1></div>
-        {verifying ? <p className="consumer-form-note" role="status">{tx("正在校验激活链接…")}</p> : <div className="login-error" role="alert">{invalid}</div>}
-        {invalid ? <button className="consumer-auth-link consumer-back" type="button" onClick={() => onDone("", false)}>{tx("返回登录")}</button> : null}
+        {verifying ? <p className="consumer-form-note" role="status">{tx("正在校验激活链接…")}</p> : <Alert>{invalid}</Alert>}
+        {invalid ? <UnstyledButton className="consumer-auth-link consumer-back" type="button" onClick={() => onDone("", false)}>{tx("返回登录")}</UnstyledButton> : null}
       </div>
     );
   }
@@ -60,19 +61,19 @@ export function ConsumerActivation({ token, onDone }: { token: string; onDone: (
   return (
     <form className="login-card login-account-card consumer-registration" onSubmit={submit}>
       <div className="consumer-registration-heading"><h1>{tx("激活账号")}</h1><p>{tx("设置登录密码以完成注册")}</p></div>
-      <label className="login-account-field"><span>{tx("邮箱")}</span><input aria-label={tx("邮箱")} autoComplete="username" readOnly value={email} /></label>
+      <label className="login-account-field"><span>{tx("邮箱")}</span><Input size="md" aria-label={tx("邮箱")} autoComplete="username" readOnly value={email} /></label>
       <label className="login-account-field">
-        <span>{tx("设置密码")}</span>
-        <span className="password-field">
-          <input aria-label={tx("设置密码")} autoComplete="new-password" placeholder={tx("8-72 位，包含字母和数字")} required type={visible ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} disabled={submitting} />
-          <button aria-label={visible ? tx("隐藏密码") : tx("显示密码")} className="password-toggle" onClick={() => setVisible(value => !value)} type="button">
+        <span>{tx("设置密码")}<RequiredMark /></span>
+        <InputShell as="span" className="password-field">
+          <Input size="md" aria-label={tx("设置密码")} autoComplete="new-password" placeholder={tx("8-72 位，包含字母和数字")} required type={visible ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} disabled={submitting} />
+          <UnstyledButton aria-label={visible ? tx("隐藏密码") : tx("显示密码")} className="password-toggle" onClick={() => setVisible(value => !value)} type="button">
             {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
-        </span>
+          </UnstyledButton>
+        </InputShell>
       </label>
-      <label className="login-account-field"><span>{tx("确认密码")}</span><input aria-label={tx("确认密码")} autoComplete="new-password" placeholder={tx("确认密码")} required type={visible ? "text" : "password"} value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={submitting} /></label>
-      {error ? <div className="login-error" role="alert">{error}</div> : null}
-      <button className="button login-submit" type="submit" disabled={submitting}>{submitting ? tx("提交中") : tx("激活账号")}</button>
+      <label className="login-account-field"><span>{tx("确认密码")}<RequiredMark /></span><Input size="md" aria-label={tx("确认密码")} autoComplete="new-password" placeholder={tx("确认密码")} required type={visible ? "text" : "password"} value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={submitting} /></label>
+      {error ? <Alert>{error}</Alert> : null}
+      <Button variant="primary" size="md" className="button login-submit" type="submit" disabled={submitting}>{submitting ? tx("提交中") : tx("激活账号")}</Button>
     </form>
   );
 }

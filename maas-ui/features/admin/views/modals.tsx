@@ -1,5 +1,6 @@
+import { RequiredMark, Textarea, Button, UnstyledButton, ModalFrame, ModalFooter } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
-import { BookOpen, Boxes, Check, ExternalLink, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
+import { X, BookOpen, Boxes, Check, ExternalLink, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import { type Dispatch, type FormEvent, type SetStateAction, useEffect, useMemo, useState } from "react";
 import { type AdminResource, type AdminUser, type AppData, type FieldConfig, type ModalState } from "../core/types";
 import { findProject, ownerUserLabel, projectOwnerLabel, projectSelectOptions, projectTeamLabel } from "../domain/entities";
@@ -62,7 +63,7 @@ export function IdentityProviderEditModal({
     { title: "选择身份源", icon: Boxes },
     { title: "连接方式", icon: KeyRound },
     { title: "登录入口", icon: ShieldCheck },
-    { title: advancedRequired ? "高级设置（必填）" : "高级设置（可选）", icon: Sparkles },
+    { title: advancedRequired ? "高级设置" : "高级设置（可选）", icon: Sparkles },
   ];
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -113,7 +114,7 @@ export function IdentityProviderEditModal({
             const iconConfig = loginIdentityProviderIconConfig(item.iconKey);
             const Icon = iconConfig.icon;
             return (
-              <button
+              <UnstyledButton
                 className={template.key === item.key && (!creating || templateConfirmed) ? "identity-template-card active" : "identity-template-card"}
                 key={item.key}
                 onClick={() => {
@@ -126,7 +127,7 @@ export function IdentityProviderEditModal({
                 <strong>{tx(item.label)}</strong>
                 <em>{identityProviderTypeLabel(item.providerType)}</em>
                 <small>{tx(identityProviderTemplateHelp(item))}</small>
-              </button>
+              </UnstyledButton>
             );
           })}
         </div>
@@ -226,7 +227,7 @@ export function IdentityProviderEditModal({
       return (
         <section className="identity-provider-section">
           <div className="identity-provider-section-head">
-            <h3>{tx(advancedRequired ? "高级设置（必填）" : "高级设置（可选）")}</h3>
+            <h3>{tx(advancedRequired ? "高级设置" : "高级设置（可选）")}{advancedRequired && <RequiredMark />}</h3>
             <span>{tx("端点、Scope 与 Claim 映射")}</span>
           </div>
           {renderAdvancedFields()}
@@ -250,13 +251,12 @@ export function IdentityProviderEditModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <form className="modal identity-provider-modal" onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} className="modal identity-provider-modal" aria-label={tx("身份源")} onSubmit={submit}>
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{state.item ? tx("编辑") : tx("新增")}</p>
-            <h2>{tx("身份源")}</h2>
+            <h2>{tx(state.item ? "编辑身份源" : "新增身份源")}</h2>
           </div>
-          <button className="icon-button" disabled={loading} onClick={onClose} type="button" title={tx("关闭")}>×</button>
+          <Button variant="ghost" aria-label={tx("关闭")} disabled={loading} onClick={onClose} type="button" title={tx("关闭")}><X size={16} /></Button>
         </div>
 
         {creating ? (
@@ -264,7 +264,7 @@ export function IdentityProviderEditModal({
             {wizardSteps.map((item, index) => {
               const Icon = item.icon;
               return (
-                <button
+                <UnstyledButton
                   aria-current={wizardStep === index ? "step" : undefined}
                   className={wizardStep === index ? "wizard-step active" : index < wizardStep ? "wizard-step done" : "wizard-step"}
                   disabled={index > wizardStep || loading}
@@ -273,14 +273,14 @@ export function IdentityProviderEditModal({
                   type="button"
                 >
                   <span>{index < wizardStep ? <Check size={14} /> : <Icon size={14} />}</span>
-                  <strong>{tx(item.title)}</strong>
-                </button>
+                  <strong>{tx(item.title)}{index === wizardSteps.length - 1 && advancedRequired && <RequiredMark />}</strong>
+                </UnstyledButton>
               );
             })}
           </div>
         ) : null}
 
-        <div className={creating ? "identity-provider-body identity-provider-wizard-body" : "identity-provider-body"}>
+        <div className={creating ? "identity-provider-body modal-scroll-body identity-provider-wizard-body" : "identity-provider-body modal-scroll-body"}>
           {creating ? (
             <>
               {wizardStep === 0 ? renderTemplateSection() : null}
@@ -298,20 +298,19 @@ export function IdentityProviderEditModal({
           )}
         </div>
 
-        <div className="modal-actions identity-provider-wizard-actions">
-          <button className="secondary-button" disabled={loading} onClick={onClose} type="button">{tx("取消")}</button>
+        <ModalFooter auxiliary={<Button variant="secondary" disabled={loading} onClick={onClose} type="button">{tx("取消")}</Button>}>
           {creating && wizardStep > 0 ? (
-            <button className="secondary-button" disabled={loading} onClick={() => setWizardStep((current) => Math.max(current - 1, 0))} type="button">
+            <Button variant="secondary" disabled={loading} onClick={() => setWizardStep((current) => Math.max(current - 1, 0))} type="button">
               {tx("上一步")}
-            </button>
+            </Button>
           ) : null}
           {creating && wizardStep === 2 ? (
-            <button className="secondary-button" disabled={loading} onClick={() => setWizardStep(3)} type="button">
-              {tx(advancedRequired ? "高级设置（必填）" : "高级设置（可选）")}
-            </button>
+            <Button variant="secondary" disabled={loading} onClick={() => setWizardStep(3)} type="button">
+              {tx(advancedRequired ? "高级设置" : "高级设置（可选）")}{advancedRequired && <RequiredMark />}
+            </Button>
           ) : null}
-          <button
-            className="button"
+          <Button
+            variant="primary"
             disabled={loading || (creating && wizardStep === 0 && !templateConfirmed) || (creating && wizardStep >= 2 && !canFinish)}
             title={creating && wizardStep >= 2 && !canFinish ? tx("请先完成连接信息和高级设置中的必填端点") : undefined}
             type="submit"
@@ -323,9 +322,9 @@ export function IdentityProviderEditModal({
                 : creating && wizardStep === 2
                   ? tx("跳过并完成")
                   : tx("保存")}
-          </button>
-        </div>
-      </form>
+          </Button>
+        </ModalFooter>
+      </ModalFrame>
     </div>
   );
 }
@@ -439,35 +438,33 @@ export function APIKeyWizardModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <form className="modal api-key-wizard-modal" onSubmit={submit}>
-        <div className="modal-header">
-          <div>
-            <p className="eyebrow">{tx("发放 Key")}</p>
-            <h2>{tx("创建内部调用 Key")}</h2>
-          </div>
-          <button className="icon-button" onClick={onClose} type="button" title={tx("关闭")} disabled={loading}>×</button>
-        </div>
+      <ModalFrame as="form" onDismiss={loading ? undefined : onClose} className="modal api-key-wizard-modal" aria-label={tx("创建内部调用 Key")} onSubmit={submit}>
+        <header className="modal-header">
+          <h2>{tx("创建内部调用 Key")}</h2>
+          <Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button" disabled={loading} title={tx("关闭")}><X size={16} /></Button>
+        </header>
 
-        <div className="wizard-stepper" aria-label={tx("创建 Key 步骤")}>
+        <div className="wizard-stepper" role="group" aria-label={tx("创建 Key 步骤")}>
           {steps.map((item, index) => {
             const Icon = item.icon;
             return (
-              <button
+              <UnstyledButton
                 aria-current={step === index ? "step" : undefined}
+                aria-label={tx(item.title)}
                 className={step === index ? "wizard-step active" : index < step ? "wizard-step done" : "wizard-step"}
                 disabled={index > step || loading}
                 key={item.title}
                 onClick={() => setStep(index)}
                 type="button"
               >
-                <span><Icon size={14} /></span>
+                <span aria-hidden="true">{index < step ? <Check size={14} /> : <Icon size={14} />}</span>
                 <strong>{tx(item.title)}</strong>
-              </button>
+              </UnstyledButton>
             );
           })}
         </div>
 
-        <div className="api-key-wizard-body">
+        <div className="api-key-wizard-body modal-scroll-body">
           {step === 0 ? (
             <section className="wizard-panel">
               <div className="wizard-panel-head">
@@ -481,8 +478,9 @@ export function APIKeyWizardModal({
                   {projectOptions.map((option) => {
                     const project = findProject(data, option.value);
                     return (
-                      <button
-                        className={values.project_id === option.value ? "wizard-project-card active" : "wizard-project-card"}
+                      <UnstyledButton
+                        className="wizard-project-card"
+                        aria-pressed={values.project_id === option.value}
                         key={option.value}
                         onClick={() => update("project_id", option.value)}
                         type="button"
@@ -490,7 +488,7 @@ export function APIKeyWizardModal({
                         <strong>{project?.name || option.label}</strong>
                         <span>{ui("团队")}：{projectTeamLabel(data, option.value)}</span>
                         <span>{tx("负责人")}：{projectOwnerLabel(data, option.value)}</span>
-                      </button>
+                      </UnstyledButton>
                     );
                   })}
                 </div>
@@ -521,14 +519,14 @@ export function APIKeyWizardModal({
                 <p>{ui("留空表示不限制 Key 级模型白名单；实际可调用模型仍受模型目录、路由策略和项目权限约束。")}</p>
               </div>
               <div className="wizard-choice-row">
-                <button className={modelScope === "all" ? "wizard-choice active" : "wizard-choice"} onClick={() => setModelScope("all")} type="button">
+                <UnstyledButton className="wizard-choice" aria-pressed={modelScope === "all"} onClick={() => setModelScope("all")} type="button">
                   <strong>{tx("全部可路由模型")}</strong>
                   <span>{tx("由平台路由策略决定最终可调用范围")}</span>
-                </button>
-                <button className={modelScope === "selected" ? "wizard-choice active" : "wizard-choice"} onClick={() => setModelScope("selected")} type="button">
+                </UnstyledButton>
+                <UnstyledButton className="wizard-choice" aria-pressed={modelScope === "selected"} onClick={() => setModelScope("selected")} type="button">
                   <strong>{tx("指定模型白名单")}</strong>
                   <span>{tx("只允许这个 Key 调用已勾选的模型")}</span>
-                </button>
+                </UnstyledButton>
               </div>
               {modelScope === "selected" ? (
                 <div className="wizard-model-list">
@@ -581,7 +579,7 @@ export function APIKeyWizardModal({
                 <h3>{tx("确认后生成 Key")}</h3>
                 <p>{tx("完整 Key 只会展示一次。关闭弹窗后只能看到前后缀，后续需要通过轮换生成新 Key。")}</p>
               </div>
-              <div className="wizard-review-grid">
+              <dl className="wizard-review-grid">
                 <ReviewItem label={ui("归属项目")} value={selectedProject?.name || values.project_id || "-"} />
                 <ReviewItem label="归属用户" value={ownerUserLabel(data, values.owner_user_id)} />
                 <ReviewItem label="用途/环境" value={values.group || "default"} />
@@ -593,23 +591,22 @@ export function APIKeyWizardModal({
                 <ReviewItem label="最大并发" value={values.max_concurrency || "-"} />
                 <ReviewItem label="日请求" value={values.daily_requests || "-"} />
                 <ReviewItem label="月成本 $" value={values.monthly_cost_usd || "-"} />
-              </div>
+              </dl>
             </section>
           ) : null}
         </div>
 
-        <div className="modal-actions wizard-actions">
-          <button className="secondary-button" onClick={onClose} type="button" disabled={loading}>{tx("取消")}</button>
+        <ModalFooter auxiliary={<Button onClick={onClose} disabled={loading}>{tx("取消")}</Button>}>
           {step > 0 ? (
-            <button className="secondary-button" onClick={() => setStep((current) => Math.max(current - 1, 0))} type="button" disabled={loading}>
+            <Button variant="secondary" onClick={() => setStep((current) => Math.max(current - 1, 0))} type="button" disabled={loading}>
               {tx("上一步")}
-            </button>
+            </Button>
           ) : null}
-          <button className="button" disabled={loading || !canContinue()} type="submit">
+          <Button variant="primary" disabled={loading || !canContinue()} type="submit">
             {step === steps.length - 1 ? (loading ? tx("发放中") : tx("生成 Key")) : tx("下一步")}
-          </button>
-        </div>
-      </form>
+          </Button>
+        </ModalFooter>
+      </ModalFrame>
     </div>
   );
 }
@@ -618,8 +615,8 @@ export function ReviewItem({ label, value }: { label: string; value: React.React
   const ui = useCustomerTerminology();
   return (
     <div className="wizard-review-item">
-      <span>{ui(label)}</span>
-      <strong>{value}</strong>
+      <dt>{ui(label)}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
@@ -642,18 +639,17 @@ export function UserImportModal({
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <form className="modal user-import-modal" onSubmit={submit}>
+      <ModalFrame as="form" onDismiss={onClose} className="modal user-import-modal" aria-label={tx("导入用户")} onSubmit={submit}>
         <div className="modal-header">
           <div>
-            <p className="eyebrow">{tx("批量导入")}</p>
             <h2>{tx("导入用户")}</h2>
           </div>
-          <button className="icon-button" onClick={onClose} type="button" title={tx("关闭")}>×</button>
+          <Button variant="ghost" aria-label={tx("关闭")} onClick={onClose} type="button" title={tx("关闭")}><X size={16} /></Button>
         </div>
         <div className="modal-body user-import-body">
           <label className="field">
-            <span>{tx("CSV 内容")}</span>
-            <textarea
+            <span>{tx("CSV 内容")}<RequiredMark /></span>
+            <Textarea
               className="user-import-textarea"
               value={content}
               onChange={(event) => setContent(event.target.value)}
@@ -669,10 +665,10 @@ export function UserImportModal({
           </div>
         </div>
         <div className="modal-actions">
-          <button className="secondary-button" onClick={onClose} type="button">{tx("取消")}</button>
-          <button className="button" disabled={loading} type="submit">{loading ? tx("导入中") : tx("开始导入")}</button>
+          <Button variant="secondary" onClick={onClose} type="button">{tx("取消")}</Button>
+          <Button variant="primary" disabled={loading} type="submit">{loading ? tx("导入中") : tx("开始导入")}</Button>
         </div>
-      </form>
+      </ModalFrame>
     </div>
   );
 }

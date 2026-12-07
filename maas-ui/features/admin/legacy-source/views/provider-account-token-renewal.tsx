@@ -1,3 +1,4 @@
+import { Alert, Button } from "@/components/ui";
 import { useState } from "react";
 import type { ApiContext, PluginActionDescriptor, ProviderResource } from "../core/types";
 import { formatTranslationTemplate, tx } from "../i18n/runtime";
@@ -40,5 +41,5 @@ export function ProviderAccountTokenRenewal({
 
   if (!action && !onReauthorize) return null;
   const reauthorizationRequired = subscriptionAccountNeedsLogin(resource);
-  return <>{action ? <button className="secondary-button" disabled={busy} onClick={() => void renew()} title={tx("使用保存的 refresh token 续租账号访问 Token")} type="button">{tx(busy ? "续租中" : "续租 Token")}</button> : null}{onReauthorize ? <button className={reauthorizationRequired || error ? "button" : "secondary-button"} disabled={busy} onClick={onReauthorize} aria-label={formatTranslationTemplate(tx("重新登录：{name}"), { name: resource.name })} type="button">{tx("重新登录")}</button> : null}{reauthorizationRequired || error ? <p className="provider-quota-error">{reauthorizationRequired ? tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。") : error}</p> : null}</>;
+  return <>{action ? <Button variant="secondary" disabled={busy} onClick={() => void renew()} title={tx("使用保存的 refresh token 续租账号访问 Token")} type="button">{tx(busy ? "续租中" : "续租 Token")}</Button> : null}{onReauthorize ? <Button variant="secondary" className={reauthorizationRequired || error ? "button" : "secondary-button"} disabled={busy} onClick={onReauthorize} aria-label={formatTranslationTemplate(tx("重新登录：{name}"), { name: resource.name })} type="button">{tx("重新登录")}</Button> : null}{reauthorizationRequired || error ? <Alert compact>{reauthorizationRequired ? tx("账号 Token 已过期或会话已失效，请重新登录后保存新凭据。") : error}</Alert> : null}</>;
 }

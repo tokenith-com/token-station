@@ -11,8 +11,8 @@ const api = { baseURL: "http://example.test", adminToken: "synthetic-session" };
 const copy = { tx: (key: string) => key, locale: "en-US" };
 const props = { api, userID: "admin", teamID: "team/demo", teamName: "Demo", owner: "Owner", balance: 100, copy, onClose: vi.fn(), onSaved: vi.fn() };
 function fill() {
-  fireEvent.change(screen.getByLabelText("入账金额（USD）"), { target: { value: "12.34" } });
-  fireEvent.change(screen.getByLabelText("备注（必填，最多1000字）"), { target: { value: "Receipt 42" } });
+  fireEvent.change(screen.getByLabelText(/^入账金额（USD）\*?$/), { target: { value: "12.34" } });
+  fireEvent.change(screen.getByLabelText(/^备注（最多1000字）\*?$/), { target: { value: "Receipt 42" } });
   fireEvent.click(screen.getByRole("checkbox"));
 }
 describe("Wallet credit confirmation", () => {
@@ -35,7 +35,7 @@ describe("Wallet credit confirmation", () => {
     await screen.findByRole("button", { name: "使用原请求重试" });
     const payload = JSON.parse(sessionStorage.getItem(pendingWalletKey(api, "admin", props.teamID))!);
     view.unmount(); render(<WalletCreditDialog {...props} />);
-    expect(screen.getByLabelText("入账金额（USD）")).toBeDisabled();
+    expect(screen.getByLabelText(/^入账金额（USD）\*?$/)).toBeDisabled();
     fetch.mockResolvedValueOnce(Response.json({ currency: "USD", total: 1, limit: 20, offset: 0, entries: [{ ...payload, kind: "credit", team_id: props.teamID, actor_user_id: "admin" }] }));
     fireEvent.click(screen.getByRole("button", { name: "使用原请求重试" }));
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledOnce());
@@ -51,14 +51,14 @@ describe("Wallet credit confirmation", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
     expect(fetch.mock.calls[2][1].body).toBe(fetch.mock.calls[0][1].body);
     await waitFor(() => expect(screen.getByRole("button", { name: "使用原请求重试" })).not.toBeDisabled());
-    expect(screen.getByLabelText("入账金额（USD）")).toBeDisabled();
+    expect(screen.getByLabelText(/^入账金额（USD）\*?$/)).toBeDisabled();
   });
   it("scopes pending operations by API base, operator, and team", () => {
     const key = pendingWalletKey(api, "other-admin", props.teamID);
     sessionStorage.setItem(key, JSON.stringify({ amount_micros: 5_000_000, request_id: "other-operation", credit_type: "approved_credit", remark: "Other operator" }));
     render(<WalletCreditDialog {...props} />);
-    expect(screen.getByLabelText("入账金额（USD）")).toHaveValue("");
-    expect(screen.getByLabelText("入账金额（USD）")).not.toBeDisabled();
+    expect(screen.getByLabelText(/^入账金额（USD）\*?$/)).toHaveValue("");
+    expect(screen.getByLabelText(/^入账金额（USD）\*?$/)).not.toBeDisabled();
     expect(pendingWalletKey({ ...api, baseURL: "http://another.test" }, "other-admin", props.teamID)).not.toBe(key);
     expect(pendingWalletKey(api, "other-admin", "another-team")).not.toBe(key);
     expect(sessionStorage.getItem(key)).toContain("other-operation");
@@ -79,7 +79,7 @@ describe("Wallet credit confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: "重新读取待确认操作" }));
     if (hasPending) {
       expect(screen.getByRole("button", { name: "使用原请求重试" })).toBeEnabled();
-      expect(screen.getByLabelText("入账金额（USD）")).toHaveValue("5.00");
+      expect(screen.getByLabelText(/^入账金额（USD）\*?$/)).toHaveValue("5.00");
       expect(sessionStorage.getItem(key)).toBe(JSON.stringify(payload));
     } else { fill(); expect(screen.getByRole("button", { name: "确认入账" })).toBeEnabled(); }
     read.mockRestore();
@@ -99,11 +99,11 @@ describe("Wallet credit confirmation", () => {
   });
   it("explains invalid remarks and projected overflow", () => {
     const view = render(<WalletCreditDialog {...props} />); fill();
-    fireEvent.change(screen.getByLabelText("备注（必填，最多1000字）"), { target: { value: " " } });
+    fireEvent.change(screen.getByLabelText(/^备注（最多1000字）\*?$/), { target: { value: " " } });
     expect(screen.getByText("请填写非空备注，最多1000字")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("备注（必填，最多1000字）"), { target: { value: "x".repeat(1001) } });
+    fireEvent.change(screen.getByLabelText(/^备注（最多1000字）\*?$/), { target: { value: "x".repeat(1001) } });
     expect(screen.getByRole("button", { name: "确认入账" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("备注（必填，最多1000字）"), { target: { value: "Receipt" } });
+    fireEvent.change(screen.getByLabelText(/^备注（最多1000字）\*?$/), { target: { value: "Receipt" } });
     view.rerender(<WalletCreditDialog {...props} balance={Number.MAX_SAFE_INTEGER} />);
     expect(screen.getByText("预计余额超出安全范围，请减少入账金额")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "确认入账" })).toBeDisabled();
