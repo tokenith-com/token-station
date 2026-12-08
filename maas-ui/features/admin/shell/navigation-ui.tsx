@@ -1,7 +1,7 @@
 import { Alert, InputShell, UnstyledButton, Input } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { deploymentPath } from "@/lib/deployment-path";
-import { CheckCircle2, ChevronDown, ChevronRight, LogOut, Moon, Search, Sun, Wallet, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, LogOut, Moon, Palette, Search, Sun, Wallet, X } from "lucide-react";
 import { Fragment, memo, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SvgIcon } from "@/components/svg-icon";
@@ -21,6 +21,8 @@ import {
 import { type AdminUser, type ApiContext, type AppData, type NavItem, type ViewKey } from "../core/types";
 import { userInitial } from "../domain/labels";
 import { LanguageSelect } from "../i18n/language-switcher";
+import { AppearanceDrawer } from "./appearance-settings";
+import type { Appearance } from "../domain/appearance";
 import { type AppLanguage, displayText, tx } from "../i18n/runtime";
 import { BalanceCard } from "./balance-card";
 import { SidebarNavItem } from "./sidebar-nav-item";
@@ -231,10 +233,14 @@ type TopNavProps = {
   onThemeToggle: () => void;
   onToggleSidebar: () => void;
   onLogout: () => void;
+  appearance: Appearance;
+  onAppearanceChange: (next: Appearance) => void;
 };
 
-export const TopNav = memo(function TopNav({ activeView, api, user, theme, language, sidebarCollapsed, onLanguageChange, onSelectView, onThemeToggle, onToggleSidebar, onLogout }: TopNavProps) {
+// The top bar no longer owns a light/dark toggle: the appearance drawer does.
+export const TopNav = memo(function TopNav({ activeView, api, user, theme: _theme, language, sidebarCollapsed, onLanguageChange, onSelectView, onThemeToggle: _onThemeToggle, onToggleSidebar, onLogout, appearance, onAppearanceChange }: TopNavProps) {
   const [accountOpen, setAccountOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const isGuest = appRole(user.role) === "consumer";
   const accountRef = useRef<HTMLDivElement | null>(null);
 
@@ -259,12 +265,13 @@ export const TopNav = memo(function TopNav({ activeView, api, user, theme, langu
       <div className="console-topbar-spacer" />
       <LanguageSelect className="console-topbar-language" language={language} onChange={onLanguageChange} />
       <UnstyledButton
-        aria-label={theme === "dark" ? tx("切换到浅色模式") : tx("切换到深色模式")}
+        aria-haspopup="dialog"
+        aria-label={tx("外观设置")}
         className="console-topbar-icon"
-        onClick={onThemeToggle}
-        title={theme === "dark" ? tx("切换到浅色模式") : tx("切换到深色模式")}
+        onClick={() => setAppearanceOpen(true)}
+        title={tx("外观设置")}
         type="button">
-        {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+        <Palette size={17} />
       </UnstyledButton>
       {isGuest || appRole(user.role) === "team_leader" ? <BalanceCard activeView={activeView} api={api} teamID={appRole(user.role) === "team_leader" ? user.team_id : undefined} onSelectView={onSelectView} /> : null}
       <div className="console-topbar-account" ref={accountRef}>
@@ -297,6 +304,7 @@ export const TopNav = memo(function TopNav({ activeView, api, user, theme, langu
           </div>
         ) : null}
       </div>
+      <AppearanceDrawer open={appearanceOpen} appearance={appearance} onChange={onAppearanceChange} onClose={() => setAppearanceOpen(false)} />
     </header>
   );
 });

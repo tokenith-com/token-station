@@ -272,6 +272,7 @@ type Store interface {
 	InitialAdminPassword() (string, bool, error)
 	ListAdminUsers() []AdminUser
 	UpdateAdminUser(id string, patch AdminUser, password string) (AdminUser, error)
+	SaveAdminUserAppearance(id string, appearance Appearance) (AdminUser, error)
 	DeleteAdminUser(id string) error
 	CreateAdminPasswordResetToken(userID string, createdBy string, ttl time.Duration) (string, AdminPasswordResetToken, error)
 	ResetAdminUserPassword(token string, password string) (AdminUser, error)

@@ -16,7 +16,7 @@ test("gateway-base-url: tool examples retain the complete API origin", async ({ 
   });
   await page.goto("/gateway/");
   await page.getByRole("button", { name: "选择此模型并继续" }).click();
-  await page.getByRole("combobox", { name: "使用方式" }).selectOption("tools");
+  await page.getByRole("tab", { name: "AI 工具接入", exact: true }).click();
   const code = page.locator(".quick-access pre");
   await expect(code).toContainText(`export OPENAI_BASE_URL="${configuration.apiOrigin}/v1"`);
   await expect(code).toContainText(`export OPENAI_MODEL="${model.name}"`);

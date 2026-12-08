@@ -1,3 +1,4 @@
+import { switchTheme } from "./shared-layout";
 import type { Page } from "@playwright/test";
 import { capture, expect, test } from "./harness";
 import type { MockAPI } from "./network";
@@ -134,7 +135,7 @@ test("cost history selection preserve independent pages and page sizes", async (
   }
   await usagePanel.locator(".pagination").scrollIntoViewIfNeeded();
   await capture(page, info, usagePanel, "cost-usage-last-page", "消费流水独立保留页码", "viewport");
-  await page.getByRole("button", { name: "切换到深色模式", exact: true }).click();
+  await switchTheme(page, "深色");
   await capture(page, info, usagePanel, "cost-usage-last-page-dark", "深色模式消费流水标签页", "viewport");
 });
 

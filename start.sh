@@ -8,7 +8,7 @@ FRONTEND_DIR="$ROOT_DIR/maas-ui"
 # Backend variables with a plain dev default, in NAME=default form. This list is the
 # single source for both the defaults applied below and the environment handed to the
 # backend process, so a new variable is added in one place. The default stack uses
-# the TokenStation MaaS UI, local SQLite, and local mock payments.
+# the TokenStation MaaS UI and local SQLite, with payments disabled by default.
 BACKEND_VAR_DEFAULTS=(
   "GOMEMLIMIT=2GiB"
   "TOKENHUB_ENV=dev"
@@ -80,8 +80,8 @@ done
 # If neither exists, backend falls back to its own default (SQLite).
 # Always use the local TokenStation database for this development stack.
 TOKENHUB_DATABASE_URL="${TOKENHUB_DATABASE_URL:-sqlite://$ROOT_DIR/backend/data/tokenstation.db}"
-# Use the safe local mock payment configuration by default; callers may override it explicitly.
-TOKENHUB_PAYMENT_CONFIG_FILE="${TOKENHUB_PAYMENT_CONFIG_FILE:-$ROOT_DIR/deploy/payment-local/payment.yaml}"
+# Payments are disabled locally unless a supported configuration is explicitly supplied.
+TOKENHUB_PAYMENT_CONFIG_FILE="${TOKENHUB_PAYMENT_CONFIG_FILE:-}"
 # TOKENHUB_API_BASE_URL is derived: it falls back through NEXT_PUBLIC_API_BASE_URL to
 # the public base URL resolved above, so it has to be assigned after the loop.
 TOKENHUB_API_BASE_URL="${TOKENHUB_API_BASE_URL:-${NEXT_PUBLIC_API_BASE_URL:-$TOKENHUB_PUBLIC_BASE_URL}}"
@@ -199,9 +199,7 @@ log "Starting backend: $TOKENHUB_HTTP_ADDR"
   if [ -n "$TOKENHUB_DATABASE_URL" ]; then
     backend_env+=(TOKENHUB_DATABASE_URL="$TOKENHUB_DATABASE_URL")
   fi
-  if [ -n "$TOKENHUB_PAYMENT_CONFIG_FILE" ]; then
-    backend_env+=(TOKENHUB_PAYMENT_CONFIG_FILE="$TOKENHUB_PAYMENT_CONFIG_FILE")
-  fi
+  backend_env+=(TOKENHUB_PAYMENT_CONFIG_FILE="$TOKENHUB_PAYMENT_CONFIG_FILE")
   if [[ "$TOKENHUB_DATABASE_URL" == "sqlite://$ROOT_DIR/backend/data/tokenstation.db" ]]; then
     env "${backend_env[@]}" "$BACKEND_BIN" db prepare --initialize
   fi

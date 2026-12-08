@@ -1,3 +1,4 @@
+import { switchTheme } from "./shared-layout";
 import { test, expect, capture } from "./harness";
 import { consumerOperator } from "./fixtures/role-accounts";
 import { user } from "./fixtures/shell";
@@ -38,9 +39,9 @@ test("avatar recharge entry opens checkout from another page", async ({ page }, 
   const steps = await guide.boundingBox();
   expect(steps!.y + steps!.height).toBeLessThan(main!.y);
   await capture(page, info, page.locator(".payment-workspace"), "recharge-selection", "Recharge selection and guide", "viewport");
-  await page.getByRole("button", { name: "切换到深色模式", exact: true }).click();
+  await switchTheme(page, "深色");
   await capture(page, info, page.locator(".payment-workspace"), "recharge-selection-dark", "Dark recharge selection", "viewport");
-  await page.getByRole("button", { name: "切换到浅色模式", exact: true }).click();
+  await switchTheme(page, "浅色");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "创建充值订单", exact: true })).toBeVisible();
@@ -54,9 +55,9 @@ test("merchant return displays a verified receipt and can start another recharge
   await expect(page.getByRole("button", { name: "刷新订单状态" })).toHaveCount(0);
   await expect(page.locator(".payment-form")).toHaveCount(0);
   await capture(page, info, page.locator(".payment-workspace"), "recharge-paid", "Verified recharge receipt", "viewport");
-  await page.getByRole("button", { name: "切换到深色模式", exact: true }).click();
+  await switchTheme(page, "深色");
   await capture(page, info, page.locator(".payment-workspace"), "recharge-paid-dark", "Dark recharge receipt", "viewport");
-  await page.getByRole("button", { name: "切换到浅色模式", exact: true }).click();
+  await switchTheme(page, "浅色");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator(".payment-history-table").getByRole("button", { name: "查看详情" }).scrollIntoViewIfNeeded();

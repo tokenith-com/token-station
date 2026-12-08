@@ -1,3 +1,4 @@
+import { switchTheme } from "./shared-layout";
 import { test, expect, capture } from "./harness";
 
 test("wallet reconciliation refunds a selected order only after confirmation", async ({ page, api }, info) => {
@@ -17,10 +18,10 @@ test("wallet reconciliation refunds a selected order only after confirmation", a
   const pending = page.getByRole("row").filter({ hasText: "order-pending" });
   await expect(pending.getByRole("button", { name: "申请全额退款" })).toBeDisabled();
   await capture(page, info, page.getByRole("tabpanel", { name: "支付与钱包对账", exact: true }), "wallet-order-list", "Payment order reconciliation", "viewport");
-  await page.getByRole("button", { name: "切换到深色模式", exact: true }).click();
+  await switchTheme(page, "深色");
   await paid.getByRole("button", { name: "申请全额退款" }).click();
   const dialog = page.getByRole("dialog", { name: "申请全额退款", exact: true });
-  await expect(dialog).toHaveCSS("background-color", "rgb(15, 23, 42)");
+  await expect(dialog).toHaveCSS("background-color", "rgb(20, 20, 25)");
   await dialog.getByLabel("对账或退款原因").fill("Verified duplicate top-up");
   await dialog.getByRole("button", { name: "申请全额退款", exact: true }).click();
   expect(refunds).toBe(0);

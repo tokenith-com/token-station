@@ -255,9 +255,19 @@
             "team_id": {"type": "string"},
             "status": {"type": "string", "minLength": 1},
             "created_at": {"type": "string", "format": "date-time"},
-            "updated_at": {"type": "string", "format": "date-time"}
+            "updated_at": {"type": "string", "format": "date-time"},
+            "appearance": {"$ref": "#/$defs/appearance"}
           }
         }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {"enum": ["", "light", "dark", "system"]},
+        "preset": {"enum": ["", "violet", "ocean-breeze", "lavender-dream", "rose-garden", "lake-view", "forest-whisper", "sunset-glow", "underground", "anthropic", "simple-large"]},
+        "content_width": {"enum": ["", "compact", "standard", "full"]}
       }
     },
     "apiKeyRef": {

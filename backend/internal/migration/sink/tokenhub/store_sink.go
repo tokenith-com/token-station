@@ -1096,7 +1096,20 @@ func sameAdminUser(existing server.AdminUser, desired server.AdminUser) bool {
 		keeps(existing.Email, desired.Email) &&
 		(normalizeMigrationAdminRole(desired.Role) == "" || normalizeMigrationAdminRole(existing.Role) == normalizeMigrationAdminRole(desired.Role)) &&
 		strings.TrimSpace(existing.TeamID) == strings.TrimSpace(desired.TeamID) &&
-		keeps(existing.Status, desired.Status)
+		keeps(existing.Status, desired.Status) &&
+		sameAdminAppearance(existing.Appearance, desired.Appearance)
+}
+
+// An omitted appearance in the bundle means "leave the target's preference
+// alone"; an explicit value must match.
+func sameAdminAppearance(existing server.Appearance, desired server.Appearance) bool {
+	keeps := func(current, want string) bool {
+		want = strings.TrimSpace(want)
+		return want == "" || strings.TrimSpace(current) == want
+	}
+	return keeps(existing.Theme, desired.Theme) &&
+		keeps(existing.Preset, desired.Preset) &&
+		keeps(existing.ContentWidth, desired.ContentWidth)
 }
 
 func normalizeMigrationAdminRole(role string) string {

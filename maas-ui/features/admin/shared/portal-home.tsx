@@ -7,6 +7,8 @@ type PortalHomeProps = {
   language: AppLanguage;
   onThemeToggle: () => void;
   onLanguageChange: (language: AppLanguage) => void;
+  accentPreset?: string;
+  contentWidth?: string;
   children: ReactNode;
 };
 

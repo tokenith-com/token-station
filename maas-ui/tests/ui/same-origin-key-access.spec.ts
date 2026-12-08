@@ -19,6 +19,7 @@ test("same-origin-key-access: newly issued key includes complete protocol URLs",
       return route.fulfill({ json: { data: created ? [key] : [] } });
     }
     if (path === "/api/admin/overview") return route.fulfill({ json: { summary: { request_count: 0, total_tokens: 0, errors: 0 }, projects: [], models: [], providers: [], alerts: [] } });
+    if (path === "/api/admin/auth/appearance") return route.fulfill({ json: { appearance: {} } });
     if (["/api/admin/resources/project-members", "/api/admin/system/version"].includes(path)) return route.fulfill({ json: { data: [] } });
     throw Error(`Unexpected API request: ${req.method()} ${path}`);
   });

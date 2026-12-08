@@ -26,6 +26,11 @@ export class MockAPI {
       if (query.size && (query.size !== 1 || query.get("metadata_only") !== "true")) throw new Error("Overview only accepts metadata_only=true");
     } : undefined);
   }
+  // Replace an inherited handler so a scenario can observe a write.
+  replaceHandler(method: string, pathname: string, handler: Handler, validateQuery?: (query: URLSearchParams) => void) {
+    this.handlers.delete(`${method} ${pathname}`);
+    this.define(method, pathname, handler, validateQuery);
+  }
   replaceResponse(method: string, pathname: string, json: unknown) {
     const key = `${method} ${pathname}`;
     if (!this.handlers.has(key)) throw new Error(`Cannot replace undeclared UI fixture: ${key}`);

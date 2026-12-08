@@ -4,6 +4,7 @@ import { emptyData } from "../domain/catalog";
 import { type Model } from "../core/types";
 import { accessModelType, accessOperations, quickAccessModels } from "../domain/quick-access-models";
 import { QuickAccessView } from "./quick-access";
+import { UsageStep } from "./quick-access-usage";
 import { operationExamples } from "./quick-access-examples";
 import { apiExamples, toolExamples } from "./quick-access-chat-examples";
 
@@ -18,6 +19,17 @@ function setup() {
 }
 
 describe("quick access model capabilities", () => {
+  it("switches API protocol tabs and updates request examples", () => {
+    render(<UsageStep api={{ baseURL: "https://gateway.example.test", adminToken: "fixture" }} keyHint="masked" model={model("chat", ["chat/completions", "responses"])} />);
+    const types = within(screen.getByRole("tablist", { name: "API 类型" }));
+    expect(types.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.queryByRole("combobox", { name: "API 类型" })).not.toBeInTheDocument();
+    fireEvent.click(types.getByRole("tab", { name: "Responses API" }));
+    expect(types.getByRole("tab", { name: "Responses API" })).toHaveAttribute("aria-selected", "true");
+    expect(document.querySelector("pre")?.textContent).toContain("/v1/responses");
+    fireEvent.click(types.getByRole("tab", { name: "Chat Completions" }));
+    expect(document.querySelector("pre")?.textContent).toContain("/v1/chat/completions");
+  });
   it("uses modality rather than visual input and excludes unsupported operations", () => {
     const chat = { ...model("chat"), input_modalities: ["image"], metadata: { endpoints: "chat/completions" } };
     expect(accessModelType(chat)).toBe("chat");
@@ -35,12 +47,14 @@ describe("quick access model capabilities", () => {
     const filters = screen.getByRole("combobox", { name: "模型能力筛选" });
     fireEvent.change(filters, { target: { value: "chat" } });
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "使用方式" }), { target: { value: "tools" } });
+    fireEvent.click(screen.getByRole("tab", { name: "AI 工具接入" }));
+    expect(screen.getByRole("tab", { name: "AI 工具接入" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("combobox", { name: "使用方式" })).not.toBeInTheDocument();
     expect(screen.getByText(/export OPENAI_API_KEY/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /选择模型/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "模型能力筛选" }), { target: { value: "embedding" } });
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
-    expect(within(screen.getByRole("combobox", { name: "使用方式" })).queryByRole("option", { name: "AI 工具接入" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("tablist", { name: "使用方式" })).queryByRole("tab", { name: "AI 工具接入" })).not.toBeInTheDocument();
     expect(document.querySelector("pre")?.textContent).toContain("/v1/embeddings");
   });
   it("prevents confirmation of a hidden search result", () => {

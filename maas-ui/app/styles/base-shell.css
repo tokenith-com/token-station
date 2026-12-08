@@ -2557,7 +2557,7 @@ p {
 
 .content-panel:not(.playground-content-panel) {
   width: 100%;
-  max-width: 1360px;
+  max-width: var(--content-width, 1360px);
   margin-inline: auto;
 }
 
@@ -3734,7 +3734,7 @@ tr.selected-row td:first-child {
   right: 0;
   width: max-content;
   min-width: 100%;
-  max-width: 280px;
+  max-width: 320px;
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 6px;

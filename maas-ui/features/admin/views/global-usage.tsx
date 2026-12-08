@@ -81,7 +81,7 @@ function UsageReportBreakdowns({ data, user, report }: { data: AppData; user: Ad
     <details open className="global-usage-details">
       <summary>{tx("更多用量明细")}</summary>
       <SummaryGrid layout="stack">
-        <SummaryGrid layout="cards">
+        <SummaryGrid layout={role === "admin" ? "pairs" : "cards"}>
           {role === "team_leader" ? <UsageTable title={tx("成员用量")} label={tx("成员")} rows={breakdown.members ?? []} paginationKey="usage-members" name={row => usageMemberLabel(data, row.id)} /> : null}
           <UsageTable title={tx("API Key 用量")} label="API Key" rows={breakdown.api_keys ?? []} paginationKey="usage-api-keys" name={row => apiKeyAuditLabel(data, row.id)} />
           {role === "admin" ? <UsageTable title={tx("供应商用量")} label={tx("供应商")} rows={breakdown.providers ?? []} paginationKey="usage-providers" name={row => findProvider(data, row.id)?.name || row.id} /> : null}

@@ -15,10 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 颜色使用 `app/styles/tokens.css` 的语义变量。禁止硬编码色值、在 `app/styles/` 新增页面级补丁 CSS，或为页面布局手写内联 `style`。图表和进度条的动态几何值按静态检查允许的属性传入。
 - 常规输入框、下拉框、按钮和页签使用 `--control-h-md`（32px）。表格行内操作、分页和紧凑辅助控件使用 `--control-h-sm`（28px）。按钮用 `--radius-md`（8px）和 `--text-sm`（13px）。页签选中项用 `--radius-sm`。状态徽标可以使用胶囊圆角。
 - 表单控件使用 `--surface`，随主题切换表面色。占位文字使用 `--placeholder`。带图标或附加操作的输入框用 `InputShell`，由外壳的 `:focus-within` 绘制单层焦点环。
-- 使用 `tokens.css` 的 Sky-Cyan / Slate 配色。
-  - 交互强调色使用 `--accent`（浅色 `#0284c7`，深色 `#38bdf8`）。链接与浅底激活项使用 `--status-info-text`。
+- 使用 `tokens.css` 的 历史紫色 / 中性灰配色。
+  - 交互强调色使用 `--accent`（浅色 `#8a5fc4`，深色 `#a37fd2`）。链接与浅底激活项使用 `--status-info-text`。
   - 实心主按钮使用 `--accent-fill` 和 `--accent-fill-ink`，悬停使用 `--accent-fill-hover` 和 `--accent-fill-hover-ink`，登录主按钮使用登录渐变。次按钮悬停使用 `--surface-3`，文字按钮悬停使用 `--accent-weak`。
-  - 图表使用海洋青蓝色板。图表专用的 `--chart-indigo` 仅用于数据序列及其图例。
+  - 图表使用紫色主系列与可区分的辅助色板。图表专用的 `--chart-indigo` 仅用于数据序列及其图例。
 - 表单区块标题、标签和说明依次使用 `--text-md` / 600、`--text-sm` / 500、`--text-xs` / 400。说明文字用 `--ink-3` 和 1.5 倍行高。原生 `details > summary` 统一使用共享样式的细线箭头，展开时旋转向下。
 - 弹窗外壳使用纵向 flex 并裁剪溢出，头部和底部操作栏固定。仅内容区可纵向滚动，列表、配置面板和预览随内容区滚动。禁止嵌套纵向滚动区。
 - 新增弹窗和表单必须在 `tests/ui/ui-consistency.spec.ts` 调用共享的 `inspectUI`。用真实交互进入每个步骤和展开状态，检查布局、控件与表单排版、弹窗滚动、焦点和悬停。

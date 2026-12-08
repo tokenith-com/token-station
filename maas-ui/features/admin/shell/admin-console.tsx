@@ -132,7 +132,8 @@ import { SourceAdminContent } from "../legacy-source/shell/source-admin-content"
 import { cacheAdminReads } from "./admin-view-reads";
 import { navigateConsole, selectView } from "./console-location";
 import { useLoginIdentityProviders } from "./use-login-identity-providers";
-const themeStorageKey = "tokenhub.theme";
+import { useConsoleAppearance } from "./use-console-appearance";
+import { defaultAppearance } from "../domain/appearance";
 const apiKeyPageSize = 1000;
 type ConsoleProps = { defaultBaseURL: string };
 export function AdminConsole(props: ConsoleProps) {
@@ -149,7 +150,6 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const apiKeyUsageID = pathname.replace(/\/+$/, "") === "/api-keys" ? searchParams?.get("usage_key") || "" : "";
   const activeView = viewFromPath(pathname);
   const [language, setLanguage] = useState<AppLanguage>(() => readSavedLanguage());
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [baseURL, setBaseURL] = useState(defaultBaseURL);
   const [adminToken, setAdminToken] = useState("");
   const currentToken = useRef(adminToken);
@@ -218,21 +218,11 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const toggleSidebar = useCallback(() => setSidebarCollapsed(value => !value), []);
   const toggleNavGroup = useCallback((title: string) => setOpenNavGroups(current => ({ ...current, [title]: current[title] === false })), []);
 
-  useEffect(() => {
-    if (window.localStorage.getItem(themeStorageKey) === "dark") setTheme("dark");
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme(value => {
-      const next = value === "light" ? "dark" : "light";
-      window.localStorage.setItem(themeStorageKey, next);
-      return next;
-    });
-  }, []);
+  const { appearance, theme, update: updateAppearance, syncFromUser: applyServerAppearance, toggleTheme } = useConsoleAppearance({
+    api: { baseURL, adminToken },
+    user: currentUser,
+    onError: setError,
+  });
 
   function openRoutes(model?: Model) {
     selectView("routes", { routeModelQuery: model?.name ?? "" });
@@ -298,6 +288,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           setData(emptyData());
           setAdminToken(payload.token);
           setCurrentUser(payload.user);
+          applyServerAppearance(payload.user, payload.token);
           saveSession({ baseURL: sessionBaseURL, token: payload.token, user: payload.user, expiresAt: payload.expires_at });
           setLoginError("");
           setError("");
@@ -319,6 +310,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
         } else {
           setAdminToken(saved.token);
           setCurrentUser(saved.user);
+          applyServerAppearance(saved.user, saved.token);
         }
       }
       if (!cancelled) setBootstrapped(true);
@@ -327,6 +319,9 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     return () => {
       cancelled = true;
     };
+    // The appearance sync is stable for the life of the console and must not
+    // re-run the one-time session bootstrap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultBaseURL]);
 
   useEffect(() => {
@@ -669,6 +664,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     setData(emptyData());
     setAdminToken(payload.token);
     setCurrentUser(payload.user);
+    applyServerAppearance(payload.user, payload.token);
     saveSession({ baseURL, token: payload.token, user: payload.user, expiresAt: payload.expires_at });
   }
 
@@ -964,7 +960,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       />
     );
     return (
-      <PortalHome language={language} onLanguageChange={setLanguage} onThemeToggle={toggleTheme} theme={theme}>
+      <PortalHome language={language} onLanguageChange={setLanguage} onThemeToggle={toggleTheme} theme={theme} accentPreset={appearance.preset === defaultAppearance.preset ? "" : appearance.preset} contentWidth={appearance.contentWidth}>
         {loginView}
       </PortalHome>
     );
@@ -1075,7 +1071,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
       onError={(reason, fallback) => {
         if (!isAuthExpiredError(reason)) setError(reason instanceof Error ? reason.message : fallback);
       }}>
-      <main className={`app-shell view-${activeView}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-theme={theme}>
+      <main className={`app-shell view-${activeView}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-theme={theme} data-accent={appearance.preset === defaultAppearance.preset ? undefined : appearance.preset} data-content-width={appearance.contentWidth}>
         <Sidebar
           activeView={activeView}
           onSelect={selectView}
@@ -1099,6 +1095,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
             onSelectView={selectView}
             onThemeToggle={toggleTheme}
             onToggleSidebar={toggleSidebar}
+            appearance={appearance}
+            onAppearanceChange={updateAppearance}
             onLogout={logout}
           />
 
@@ -1114,6 +1112,8 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
               language={language}
               theme={theme}
               onLanguageChange={setLanguage}
+              accentPreset={appearance.preset === defaultAppearance.preset ? "" : appearance.preset}
+              contentWidth={appearance.contentWidth}
             />
           ) : (
           <div

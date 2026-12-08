@@ -923,6 +923,7 @@ export type AdminUser = {
   created_at?: string;
   updated_at?: string;
   last_login_at?: string;
+  appearance?: { theme?: string; preset?: string; content_width?: string };
 };
 
 export type LoginIdentityProvider = {

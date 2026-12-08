@@ -21,7 +21,8 @@ test("usage detail cards align with mixed row counts and stack at full width on 
   await page.goto("/usage/");
   const groups = [
     ["模型用量", "客户项目归因"],
-    ["API Key 用量", "供应商用量", "资源账号用量", "成本中心用量"],
+    ["API Key 用量", "供应商用量"],
+    ["资源账号用量", "成本中心用量"],
     ["客户团队 Token 消耗对比", "客户团队排行"],
   ];
   for (const width of [1440, 390]) {

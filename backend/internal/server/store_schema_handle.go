@@ -170,7 +170,35 @@ func SchemaMigrationRegistry() []dbschema.Migration {
 			StatementBudget:  8,
 			ChecksumOverride: "tokenhub-schema-image-job-worker-instance-v1",
 		},
+		{
+			// Console appearance preferences live on the account row; the JSON
+			// serializer stores the struct as text on both dialects.
+			Version:          37,
+			Name:             "add-admin-user-appearance",
+			Go:               addAdminUserAppearance,
+			StatementBudget:  4,
+			ChecksumOverride: "tokenhub-schema-admin-user-appearance-v1",
+		},
 	}...)
+}
+
+func addAdminUserAppearance(ctx context.Context, db dbschema.MigrationExecer) error {
+	// Probe PostgreSQL first because a SQLite PRAGMA would abort its transaction.
+	var schema string
+	if err := db.QueryRowContext(ctx, `SELECT current_schema()`).Scan(&schema); err == nil {
+		if _, err := db.ExecContext(ctx, `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS appearance text NOT NULL DEFAULT '{}'`); err != nil {
+			return fmt.Errorf("add postgres column admin_users.appearance: %w", err)
+		}
+		return nil
+	}
+	exists, err := sqliteColumnExists(ctx, db, "admin_users", "appearance")
+	if err != nil || exists {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, `ALTER TABLE admin_users ADD COLUMN appearance text`); err != nil {
+		return fmt.Errorf("add sqlite column admin_users.appearance: %w", err)
+	}
+	return nil
 }
 
 func addTeamWalletExchangeRate(ctx context.Context, db dbschema.MigrationExecer) error {

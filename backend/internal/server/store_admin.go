@@ -694,3 +694,25 @@ func (s *GormStore) RevokeAdminSession(token string) {
 	defer s.mu.Unlock()
 	_ = s.db.Delete(&AdminSession{}, "token = ?", token).Error
 }
+
+// SaveAdminUserAppearance stores only the caller's display preferences. It is
+// deliberately narrow: preference writes must never go through
+// UpdateAdminUser, where an empty field means "keep the stored value".
+func (s *GormStore) SaveAdminUserAppearance(id string, appearance Appearance) (AdminUser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var user AdminUser
+	if err := s.db.First(&user, "id = ?", id).Error; err != nil {
+		return AdminUser{}, notFound(err, "admin_user_not_found", "Admin user not found")
+	}
+	user.Appearance = appearance
+	user.UpdatedAt = time.Now().UTC()
+	// Select keeps the write to these two columns and lets GORM run the JSON
+	// serializer for appearance, unlike a map update.
+	if err := s.db.Model(&AdminUser{}).Where("id = ?", id).
+		Select("appearance", "updated_at").Updates(&user).Error; err != nil {
+		return AdminUser{}, err
+	}
+	return publicAdminUser(user), nil
+}

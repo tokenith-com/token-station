@@ -218,7 +218,7 @@
     "CREATE INDEX IF NOT EXISTS \"idx_approval_requests_resource_type\" ON \"approval_requests\" (\"resource_type\")",
     "CREATE INDEX IF NOT EXISTS \"idx_approval_requests_trigger\" ON \"approval_requests\" (\"trigger\")",
     "CREATE INDEX IF NOT EXISTS \"idx_approval_requests_flow_id\" ON \"approval_requests\" (\"flow_id\")",
-    "CREATE TABLE \"admin_users\" (\"id\" text,\"username\" text,\"name\" text,\"email\" text,\"role\" text,\"team_id\" text,\"team_ids\" text,\"status\" text,\"password_hash\" text,\"created_at\" timestamptz,\"updated_at\" timestamptz,\"last_login_at\" timestamptz,PRIMARY KEY (\"id\"))",
+    "CREATE TABLE \"admin_users\" (\"id\" text,\"username\" text,\"name\" text,\"email\" text,\"role\" text,\"team_id\" text,\"team_ids\" text,\"status\" text,\"password_hash\" text,\"appearance\" text,\"created_at\" timestamptz,\"updated_at\" timestamptz,\"last_login_at\" timestamptz,PRIMARY KEY (\"id\"))",
     "CREATE UNIQUE INDEX IF NOT EXISTS \"idx_admin_users_email\" ON \"admin_users\" (\"email\")",
     "CREATE UNIQUE INDEX IF NOT EXISTS \"idx_admin_users_username\" ON \"admin_users\" (\"username\")",
     "CREATE TABLE \"admin_sessions\" (\"token\" text,\"user_id\" text,\"expires_at\" timestamptz,\"created_at\" timestamptz,PRIMARY KEY (\"token\"))",

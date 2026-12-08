@@ -2,9 +2,9 @@
 import { UnstyledButton } from "@/components/ui";
 import { deploymentPath } from "@/lib/deployment-path";
 import { Moon, Sun } from "lucide-react";
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LoginAccountFooter } from "./auth";
-import { LoginHero } from "./login-hero";
+import { LoginBrandWall, LoginHero } from "./login-hero";
 import { LanguageSelect } from "../i18n/language-switcher";
 import { type AppLanguage, languageLocale, tx } from "../i18n/runtime";
 
@@ -13,6 +13,8 @@ export type LoginDesignPreviewProps = {
   language: AppLanguage;
   onThemeToggle: () => void;
   onLanguageChange: (language: AppLanguage) => void;
+  accentPreset?: string;
+  contentWidth?: string;
   children: ReactNode;
 };
 
@@ -28,18 +30,33 @@ const tokens = [
   [42, 19], [54, 24], [46, 21], [61, 27], [52, 25], [66, 29], [70, 30],
 ];
 
-export function LoginDesignPreview({ theme, language, onThemeToggle, onLanguageChange, children }: LoginDesignPreviewProps) {
+export function LoginDesignPreview({ theme, language, onThemeToggle, onLanguageChange, accentPreset, contentWidth, children }: LoginDesignPreviewProps) {
+  const [brandsPaused, setBrandsPaused] = useState(false);
+  const trendRef = useRef<SVGSVGElement>(null);
+  const [trendSize, setTrendSize] = useState({ width: 320, height: 130 });
+  useEffect(() => {
+    const element = trendRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) setTrendSize({ width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const locale = languageLocale();
   const number = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
   const cost = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
   const date = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone: "UTC" });
   const days = requests.map((_, index) => date.format(new Date(Date.UTC(2026, 5, index + 1))));
-  const points = requests.map((value, index) => `${16 + index * 48},${134 - value / 300}`).join(" ");
+  const trendX = (index: number) => (index + 0.5) * trendSize.width / requests.length;
+  const trendY = (value: number) => (134 - value / 300) * trendSize.height / 150;
+  const points = requests.map((value, index) => `${trendX(index)},${trendY(value)}`).join(" ");
   const themeLabel = theme === "dark" ? tx("切换到浅色模式") : tx("切换到深色模式");
 
   return (
-    <div className="tc-login-preview" data-theme={theme} lang={language}>
+    <div className="tc-login-preview" data-theme={theme} data-accent={accentPreset || undefined} data-content-width={contentWidth || undefined} lang={language}>
       <header className="tc-login-preview-header">
         <div className="tc-login-preview-brand">
           <img src={deploymentPath("/brand/tokencube-logo.svg")} width="34" height="34" alt="" />
@@ -59,7 +76,16 @@ export function LoginDesignPreview({ theme, language, onThemeToggle, onLanguageC
           <div className="tc-login-preview-panel">{children}</div>
         </section>
 
-        <section className="tc-login-preview-overview" aria-label={tx("示例数据 · 非真实业务用量")}>
+        <LoginBrandWall paused={brandsPaused} onTogglePause={() => setBrandsPaused(value => !value)} />
+
+        <section className="tc-login-preview-overview" aria-labelledby="login-overview-title">
+          <div className="tc-login-preview-section-head">
+            <div>
+              <p className="tc-login-preview-eyebrow">{tx("从接入到洞察")}</p>
+              <h2 id="login-overview-title">{tx("用量，一目了然")}</h2>
+            </div>
+            <p className="tc-login-preview-example">{tx("示例数据 · 非真实业务用量")}</p>
+          </div>
           <div className="tc-login-preview-charts">
             <div className="tc-login-preview-insight">
               <div className="tc-login-preview-insight-copy">
@@ -69,13 +95,13 @@ export function LoginDesignPreview({ theme, language, onThemeToggle, onLanguageC
               <article className="tc-login-preview-chart">
                 <div className="tc-login-preview-chart-head"><h3>{tx("请求趋势")}</h3><span>{tx("近 7 天")}</span></div>
                 <div className="tc-login-preview-metric">{number.format(requests.reduce((total, value) => total + value, 0))}<span>{tx("次请求")}</span></div>
-                <svg className="tc-login-preview-line" viewBox="0 0 320 150" role="img" aria-label={tx("七天请求量示例，整体呈上升趋势")}>
-                  {[30, 78, 126].map(y => <line className="tc-login-preview-gridline" key={y} x1="0" x2="320" y1={y} y2={y} />)}
-                  <polygon className="tc-login-preview-line-area" points={`16,144 ${points} 304,144`} />
+                <svg ref={trendRef} className="tc-login-preview-line" viewBox={`0 0 ${trendSize.width} ${trendSize.height}`} role="img" aria-label={tx("七天请求量示例，整体呈上升趋势")}>
+                  {[30, 78, 126].map(y => <line className="tc-login-preview-gridline" key={y} x1="0" x2={trendSize.width} y1={y * trendSize.height / 150} y2={y * trendSize.height / 150} />)}
+                  <polygon className="tc-login-preview-line-area" points={`${trendX(0)},${trendSize.height * .96} ${points} ${trendX(requests.length - 1)},${trendSize.height * .96}`} />
                   <polyline points={points} />
-                  {requests.map((value, index) => <circle key={index} cx={16 + index * 48} cy={134 - value / 300} r="3"><title>{`${days[index]}: ${number.format(value)}`}</title></circle>)}
+                  {requests.map((value, index) => <circle key={index} cx={trendX(index)} cy={trendY(value)} r="3"><title>{`${days[index]}: ${number.format(value)}`}</title></circle>)}
                 </svg>
-                <div className="tc-login-preview-axis">{days.map(day => <span key={day}>{day}</span>)}</div>
+                <div className="tc-login-preview-axis tc-login-preview-date-axis">{days.map(day => <span key={day}>{day}</span>)}</div>
               </article>
             </div>
             <div className="tc-login-preview-insight">
@@ -111,23 +137,23 @@ export function LoginDesignPreview({ theme, language, onThemeToggle, onLanguageC
                     </div>
                   ))}
                 </div>
-                <div className="tc-login-preview-axis">{days.map(day => <span key={day}>{day}</span>)}</div>
+                <div className="tc-login-preview-axis tc-login-preview-date-axis">{days.map(day => <span key={day}>{day}</span>)}</div>
               </article>
             </div>
             <div className="tc-login-preview-insight">
               <div className="tc-login-preview-insight-copy">
                 <h3>{tx("掌握每一次请求的健康状态")}</h3>
-                <p>{tx("沿时间线呈现请求的成功、告警与失败状态，让异常波动及时显现，为服务稳定性分析提供直观依据。")}</p>
+                <p>{tx("沿时间线呈现请求的成功、较慢与失败状态，让异常波动及时显现，为服务稳定性分析提供直观依据。")}</p>
               </div>
               <article className="tc-login-preview-chart">
                 <div className="tc-login-preview-chart-head"><h3>{tx("请求健康时间线")}</h3><span>{tx("最近 100 条请求")}</span></div>
-                <div className="tc-login-preview-metric">{percent.format(.96)}<span>{tx("成功率")}</span></div>
-                <div className="tc-login-preview-health" role="img" aria-label={tx("请求健康示例：96 次成功、3 次告警、1 次失败")}>
+                <div className="tc-login-preview-metric">{percent.format(.99)}<span>{tx("成功率")}</span></div>
+                <div className="tc-login-preview-health" role="img" aria-label={tx("请求健康示例：96 次正常成功、3 次较慢成功、1 次失败")}>
                   {Array.from({ length: 100 }, (_, index) => <span key={index} className={index === 67 ? "failure" : [24, 52, 83].includes(index) ? "warning" : "success"} />)}
                 </div>
                 <div className="tc-login-preview-axis"><span>{tx("较早")}</span><span>{tx("最近")}</span></div>
                 <div className="tc-login-preview-health-legend">
-                  <span><i className="success" />{tx("成功")}</span><span><i className="warning" />{tx("告警")}</span><span><i className="failure" />{tx("失败")}</span>
+                  <span><i className="success" />{tx("成功")}</span><span><i className="warning" />{tx("较慢")}</span><span><i className="failure" />{tx("失败")}</span>
                 </div>
               </article>
             </div>

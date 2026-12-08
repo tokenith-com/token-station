@@ -579,6 +579,16 @@ dialog[data-ui="modal"][data-placement="end"] {
 
 :where(.modal-scroll-body, .ui-modal-content) > p { margin: 0; overflow-wrap: anywhere; }
 
+/* Panel body fills the space left by the heading so charts can grow with the row. */
+.ui-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: stretch;
+  gap: var(--space-3);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
 :is([data-ui="modal-frame"], [data-ui="modal"]) :is([data-ui="data-table"], [data-ui="form-section"]) {
   padding-inline: 0;
   border: 0;
@@ -765,8 +775,13 @@ dialog[data-ui="modal"][data-placement="end"] {
 }
 
 [data-ui="summary-grid"] > * { flex: 1 0 min(100%, 17rem); min-inline-size: 0; }
+/* Panels in a stretch row share one height so charts fill the space. */
+[data-ui="summary-grid"][data-layout="stretch"] { align-items: stretch; }
 [data-ui="summary-grid"][data-layout="split"] > :first-child { flex: 1.65 0 min(100%, 24rem); }
 [data-ui="summary-grid"][data-layout="stack"] { display: grid; grid-template-columns: minmax(0, 1fr); }
+[data-ui="summary-grid"][data-layout="pairs"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+@media (max-width: 760px) { [data-ui="summary-grid"][data-layout="pairs"] { grid-template-columns: minmax(0, 1fr); } }
+
 [data-ui="summary-grid"][data-layout="cards"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
@@ -783,7 +798,8 @@ dialog[data-ui="modal"][data-placement="end"] {
 [data-ui="summary-panel"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
   gap: var(--space-3);
   min-inline-size: 0;
   padding: var(--workspace-inset, var(--space-4));
