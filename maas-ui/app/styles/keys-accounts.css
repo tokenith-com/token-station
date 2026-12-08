@@ -882,7 +882,7 @@
 }
 
 .quick-access-step-content {
-  padding: 0 19px 20px;
+  padding: var(--space-4) 19px 20px;
   border-top: 1px solid var(--border);
 }
 
@@ -1538,7 +1538,7 @@
   }
 
   .quick-access-step-content {
-    padding: 0 14px 15px;
+    padding: var(--space-4) 14px 15px;
   }
 
   .quick-access-step-title {
@@ -2572,4 +2572,149 @@
 @media (max-width: 480px) {
   .role-management-fields,
   .team-group-dialog .platform-account-form-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Appearance drawer: preview cards grouped by setting. */
+dialog[data-ui="modal"].appearance-drawer { inline-size: min(30rem, 100%); }
+.appearance-drawer .ui-modal-content { gap: 28px; padding-block: var(--space-5) var(--space-6); }
+.appearance-section { display: grid; gap: 10px; }
+.appearance-section-title {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.appearance-grid { display: grid; gap: 12px; }
+.appearance-grid-theme { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.appearance-grid-preset { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.appearance-grid-width { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.appearance-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  text-align: center;
+  cursor: pointer;
+}
+.appearance-card-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: 60px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-3);
+  overflow: visible;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.appearance-card:hover .appearance-card-preview { border-color: var(--border-strong); }
+.appearance-card[aria-checked="true"] .appearance-card-preview {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm);
+}
+.appearance-card[aria-checked="true"] .appearance-card-preview { color: var(--accent); }
+.appearance-card:focus-visible { outline: none; }
+.appearance-card:focus-visible .appearance-card-preview { outline: 2px solid var(--accent); outline-offset: 2px; }
+.appearance-card-label {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appearance-card[aria-checked="true"] .appearance-card-label { color: var(--ink); font-weight: 500; }
+
+/* Theme previews read as a miniature window: a title strip over a body panel.
+   The icon sits in a fixed-size chip so it never shifts between modes. */
+.appearance-card-preview[data-preview="theme"] {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--surface);
+}
+.appearance-card-preview[data-preview="theme"]::before {
+  content: "";
+  position: absolute;
+  inset: 7px 7px auto;
+  block-size: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+.appearance-card-preview[data-preview="theme"]::after {
+  content: "";
+  position: absolute;
+  inset: 18px 7px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.appearance-card-preview[data-theme-preview="dark"]::after { background: color-mix(in srgb, var(--ink) 84%, var(--surface)); }
+.appearance-card-preview[data-theme-preview="system"]::after {
+  background: linear-gradient(120deg, var(--surface-2) 0 50%, color-mix(in srgb, var(--ink) 84%, var(--surface)) 50% 100%);
+}
+.appearance-mode-chip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-sm);
+}
+.appearance-card[aria-checked="true"] .appearance-mode-chip { color: var(--accent); }
+.appearance-mode-chip svg { inline-size: 15px; block-size: 15px; }
+
+/* Preset swatches paint the whole card so each palette is recognizable. */
+.appearance-card-preview[data-preview="preset"] { padding: 0; }
+.appearance-swatch {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--swatch) 88%, var(--surface)) 0%, var(--swatch) 58%, color-mix(in srgb, var(--swatch) 72%, var(--ink)) 100%);
+}
+
+/* Width previews are a mini page: a browser canvas with a body column whose
+   fill and side gutters show the clamp difference at small sizes. */
+.appearance-card-preview[data-preview="width"] {
+  padding: 6px;
+  background: var(--surface-2);
+}
+.appearance-width-mock {
+  display: grid;
+  grid-template-rows: 5px minmax(0, 1fr);
+  gap: 4px;
+  inline-size: 100%;
+  block-size: 100%;
+  align-content: stretch;
+}
+.appearance-width-mock span:first-child {
+  border-radius: 2px;
+  background: var(--ink-4);
+}
+.appearance-width-mock span:last-child {
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: .55;
+}
+.appearance-width-mock[data-width-preview="compact"] span:last-child { inline-size: 55%; justify-self: center; }
+.appearance-width-mock[data-width-preview="standard"] span:last-child { inline-size: 86%; justify-self: center; }
+.appearance-width-mock[data-width-preview="full"] span:last-child { inline-size: 100%; }
+
+.appearance-check {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  z-index: 2;
+  box-sizing: content-box;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-solid);
 }

@@ -1,5 +1,5 @@
-import { Alert, FilterBar, Select } from "@/components/ui";
-import { KeyRound } from "lucide-react";
+import { Alert, FilterBar, Select, Tab, Tabs } from "@/components/ui";
+import { Bot, KeyRound, Terminal } from "lucide-react";
 import { useState } from "react";
 import { type ApiContext, type Model } from "../core/types";
 import { apiGatewayBaseURL } from "../domain/formatting";
@@ -22,19 +22,15 @@ export function UsageStep({ api, keyHint, model }: { api: ApiContext; keyHint: s
   const examples = mode === "tools" ? toolExamples(baseURL, model.name, toolStyle)
     : chat ? apiExamples(baseURL, model.name, style) : operationExamples(baseURL, model, operation);
   return <div className="quick-access-usage-step">
+    <Tabs aria-label={tx("使用方式")}>
+      <Tab aria-selected={mode === "api"} onClick={() => setMode("api")}><Terminal size={16} aria-hidden="true" />{tx("API 接入")}</Tab>
+      {tools && <Tab aria-selected={mode === "tools"} onClick={() => { setMode("tools"); setLanguage("curl"); }}><Bot size={16} aria-hidden="true" />{tx("AI 工具接入")}</Tab>}
+    </Tabs>
     <FilterBar className="quick-access-usage-toolbar">
-      <Select aria-label={tx("使用方式")} value={mode} onChange={event => {
-        const nextMode = event.target.value === "tools" ? "tools" : "api";
-        setMode(nextMode);
-        if (nextMode === "tools") setLanguage("curl");
-      }}>
-        <option value="api">{tx("API 接入")}</option>
-        {tools && <option value="tools">{tx("AI 工具接入")}</option>}
-      </Select>
       {mode === "api" ? (
-        <Select aria-label={tx("API 类型")} value={operation} onChange={event => setOperation(event.target.value)}>
-          {operations.map(item => <option key={item} value={item}>{tx(accessOperationLabels[item])}</option>)}
-        </Select>
+        <Tabs aria-label={tx("API 类型")}>
+          {operations.map(item => <Tab key={item} aria-selected={operation === item} onClick={() => setOperation(item)}>{tx(accessOperationLabels[item])}</Tab>)}
+        </Tabs>
       ) : (
         <Select aria-label={tx("AI 工具类型")} value={toolStyle} onChange={event => setToolStyle(event.target.value as ToolStyle)}>
           {operations.includes("chat/completions") && <option value="openai">{tx("OpenAI 兼容工具")}</option>}

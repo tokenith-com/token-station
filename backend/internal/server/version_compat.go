@@ -23,9 +23,9 @@ type CompatibilityManifest struct {
 // overview projection and backfill migrations follow at versions 28–36.
 func CurrentCompatibilityManifest() CompatibilityManifest {
 	return CompatibilityManifest{
-		TargetVersion: 36,
+		TargetVersion: 37,
 		MinCompatible: 36,
-		MaxCompatible: 36,
+		MaxCompatible: 37,
 	}
 }
 

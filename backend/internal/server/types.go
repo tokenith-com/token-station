@@ -837,9 +837,19 @@ type AdminUser struct {
 	TeamIDs      []string   `json:"team_ids,omitempty" gorm:"serializer:json"`
 	Status       string     `json:"status"`
 	PasswordHash string     `json:"-"`
+	Appearance   Appearance `json:"appearance" gorm:"serializer:json"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
+}
+
+// Appearance holds the signed-in user's console display preferences. Empty
+// values mean "use the console default", so a user without preferences keeps
+// the product palette while the API stays backward compatible.
+type Appearance struct {
+	Theme        string `json:"theme,omitempty"`
+	Preset       string `json:"preset,omitempty"`
+	ContentWidth string `json:"content_width,omitempty"`
 }
 
 func normalizedTeamIDs(primary string, additional []string) []string {

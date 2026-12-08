@@ -12,6 +12,10 @@ const breakdown = { projects: [], models: [], members: [], providers: [], provid
 export function shellResponses(): Map<string, unknown> {
   return new Map<string, unknown>([
     ["GET /api/admin/overview", { summary, projects: [project], models: [model], providers: [], provider_resources: [], alerts: [] }],
+    // Sessions restored from storage read the account appearance once, and the
+    // theme toggle writes the caller's preference back to the account.
+    ["GET /api/admin/auth/appearance", { appearance: {} }],
+    ["PUT /api/admin/auth/appearance", { appearance: {} }],
     ["GET /api/admin/projects", { data: [project] }],
     ["GET /api/admin/models", { data: [model] }],
     ["GET /api/admin/provider-models", { data: [] }],

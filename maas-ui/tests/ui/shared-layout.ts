@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "./harness";
 
 async function tokenCss(element: Locator, property: string, token: string) {
@@ -140,4 +140,24 @@ export async function expectTableEmpty(table: Locator, title: string) {
   await expect(empty.locator(".ui-empty-state")).toContainText(title);
   await expect(empty).toHaveAttribute("colspan", String(await table.getByRole("columnheader").count()));
   await expect(empty).toHaveCSS("text-align", "center");
+}
+
+// Theme switching lives in the appearance drawer now; keep one helper so the
+// specs do not repeat the open/choose/close sequence.
+export async function switchTheme(page: Page, theme: "浅色" | "深色" | "跟随系统") {
+  const appearance = page.getByRole("button", { name: "外观设置", exact: true });
+  if (!(await appearance.count())) {
+    // Signed-out pages keep their own light/dark button; its label names the
+    // theme it switches to, so read the current state instead of assuming.
+    const isDark = await page.locator("[data-theme]").first().evaluate(node => node.getAttribute("data-theme") === "dark");
+    const wantDark = theme === "深色";
+    if (isDark === wantDark) return;
+    await page.getByRole("button", { name: wantDark ? "切换到深色模式" : "切换到浅色模式", exact: true }).click();
+    return;
+  }
+  await appearance.click();
+  const drawer = page.getByRole("dialog", { name: "外观设置", exact: true });
+  await drawer.getByRole("radiogroup", { name: "主题", exact: true }).getByRole("radio", { name: theme, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
 }

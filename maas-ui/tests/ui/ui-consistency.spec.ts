@@ -214,7 +214,7 @@ test.describe("UI consistency", () => {
       const shell = page.locator(".app-shell");
       const header = shell.locator(".page-header");
       const title = header.locator('[aria-current="page"]');
-      const accent = theme === "light" ? "#0284c7" : "#38bdf8";
+      const accent = theme === "light" ? "#8a5fc4" : "#a37fd2";
       await expect(shell).toHaveAttribute("data-theme", theme);
       await expect(header).toHaveCSS("--accent", accent);
       const geometry = () => header.evaluate(node => {
@@ -271,6 +271,14 @@ test.describe("UI consistency", () => {
             await expect(content.locator('[data-ui="data-table"]').first()).toBeVisible();
             expect(await inspectTableFrames(content)).toEqual([]);
           }
+          if (scenario.view === "overview") {
+            await page.getByRole("button", { name: "外观设置", exact: true }).click();
+            const drawer = page.getByRole("dialog", { name: "外观设置", exact: true });
+            await inspectUI(drawer, { dialog: "contained" });
+            await expect(drawer.getByRole("radio")).toHaveCount(16);
+            await capture(page, info, drawer, `appearance-drawer-${theme}`, "外观设置抽屉", "viewport");
+            await page.keyboard.press("Escape");
+          }
           await content.evaluate(node => { node.scrollTop = 0; });
           await capture(page, info, shell, `admin-patrol-${scenario.view}-${theme}`, scenario.menu, "viewport");
           if (scenario.view === "projects") {
@@ -317,7 +325,7 @@ test.describe("UI consistency", () => {
       expect(await adminContent!.evaluate(node => node.isConnected)).toBe(true);
       const samples = await page.evaluate(() => [...(window as unknown as { adminAccentSamples: Set<string> }).adminAccentSamples]);
       expect(samples).toContain(accent);
-      expect(samples.filter(color => color !== "#0284c7" && color !== "#38bdf8")).toEqual([]);
+      expect(samples.filter(color => color !== "#8a5fc4" && color !== "#a37fd2")).toEqual([]);
       expect(errors, "Unexpected browser errors").toEqual([]);
     });
   }

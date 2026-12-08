@@ -52,6 +52,12 @@ func (s *Server) routes() {
 	s.registerSingleMethodRoute(http.MethodPost, "/api/admin/auth/login", s.handleAdminLogin, jsonMethodNotAllowed(http.MethodPost))
 	s.registerSingleMethodRoute(http.MethodPost, "/api/admin/auth/logout", s.handleAdminLogout, jsonMethodNotAllowed(http.MethodPost))
 	s.registerSingleMethodRoute(http.MethodGet, "/api/admin/auth/me", s.handleAdminMe, s.adminAuthenticationMethodNotAllowed(http.MethodGet))
+	s.registerMethodRoutes("/api/admin/auth/appearance", func(allowedMethods string) http.HandlerFunc {
+		return s.adminAuthenticationMethodNotAllowed(allowedMethods)
+	},
+		methodRoute{Method: http.MethodGet, Handler: s.handleAdminAppearanceGet},
+		methodRoute{Method: http.MethodPut, Handler: s.handleAdminAppearancePut},
+	)
 	s.registerSingleMethodRoute(http.MethodPost, "/api/admin/auth/reset-password", s.handleAdminResetPassword, jsonMethodNotAllowed(http.MethodPost))
 	s.registerSingleMethodRoute(http.MethodPost, "/api/admin/auth/register/activation", s.handleConsumerRegisterActivation, jsonMethodNotAllowed(http.MethodPost))
 	s.registerSingleMethodRoute(http.MethodGet, "/api/admin/auth/register/captcha", s.handleConsumerRegisterCaptcha, jsonMethodNotAllowed(http.MethodGet))

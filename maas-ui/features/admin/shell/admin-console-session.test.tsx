@@ -77,6 +77,24 @@ describe("console session restoration", () => {
     expect(readSavedSession()?.user.role).toBe(role);
   });
 
+  it("applies account appearance after password login instead of keeping the browser choice", async () => {
+    localStorage.setItem("tokenhub.admin.appearance", JSON.stringify({ theme: "light", preset: "violet", contentWidth: "standard" }));
+    const account = { ...user, appearance: { theme: "dark", preset: "ocean-breeze", content_width: "full" } };
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (path: string) => Response.json(path.endsWith("/auth/login")
+      ? { token: session.token, user: account, expires_at: session.expiresAt } : { data: [] })));
+    render(<AdminConsole defaultBaseURL={baseURL} />);
+    const browser = userEvent.setup();
+    const form = await openLoginForm(browser);
+    await browser.type(form.getByRole("textbox", { name: "账号" }), account.email);
+    await browser.type(form.getByLabelText("密码"), "fixture-password");
+    await browser.click(form.getByRole("button", { name: "登录" }));
+    await waitFor(() => {
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-theme", "dark");
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-accent", "ocean-breeze");
+      expect(document.querySelector(".app-shell")).toHaveAttribute("data-content-width", "full");
+    });
+  });
+
   it("restores the session across page mounts without requiring auth/me", async () => {
     saveSession(session);
     const fetcher = vi.fn().mockImplementation(async (path: string) => path.endsWith("/auth/me")

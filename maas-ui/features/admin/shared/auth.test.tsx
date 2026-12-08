@@ -31,7 +31,9 @@ describe("LoginView", () => {
     expect(screen.getByLabelText("密码")).toBeInTheDocument();
     expect(screen.queryByText("设计预览")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "切回原版" })).not.toBeInTheDocument();
-    expect(screen.queryByText("用量，一目了然")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "用量，一目了然" })).toBeInTheDocument();
+    expect(screen.getByText("从接入到洞察")).toBeInTheDocument();
+    expect(screen.getByText("示例数据 · 非真实业务用量")).toBeInTheDocument();
   });
 
   it("keeps the new homepage and login submission with legacy query parameters", async () => {

@@ -94,7 +94,7 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
             detail={`${tx("输入")} ${compactNumber(stats.inputTokens)} / ${tx("输出")} ${compactNumber(stats.outputTokens)}`} />
         </MetricGrid>
 
-        <SummaryGrid>
+        <SummaryGrid layout="stretch">
           <SummaryPanel
             heading={tx("调用趋势")}
             description={tx("请求量与 Token 消耗趋势")}

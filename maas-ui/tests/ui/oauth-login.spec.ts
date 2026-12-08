@@ -1,3 +1,4 @@
+import { switchTheme } from "./shared-layout";
 import type { BrowserContext, Page } from "@playwright/test";
 import { maasSessionStorageKey, oauthBaseURLStorageKey, type AdminUser } from "../../features/admin/core/types";
 import configuration from "./config.cjs";
@@ -51,34 +52,62 @@ test("login-home shows eight model brands and usage examples across themes and v
   expect(footerBounds!.y).toBeGreaterThanOrEqual(contentBounds!.y + contentBounds!.height);
   await footer.scrollIntoViewIfNeeded();
   await capture(page, info, footer, "login-page-footer", "Login page legal footer");
-  const models = page.getByRole("list", { name: "支持的模型" }).getByRole("listitem");
-  await expect(models).toHaveText(["OpenAI", "Anthropic", "DeepSeek", "Gemini", "Kimi", "GLM", "Qwen", "MiniMax"]);
-  await expect(page.locator(".tc-login-preview-brands, .tc-login-preview-brand-wall")).toHaveCount(0);
-  await expect(page.locator("#tc-login-preview-title")).toHaveText("TokenStation");
-  await expect(page.getByText("One Gateway. Every Model.", { exact: true })).toBeVisible();
+  // Previous design: eyebrow + two-line headline + routing diagram, then the
+  // scrolling brand wall of provider names.
+  await expect(page.locator(".tc-login-preview-eyebrow").first()).toHaveText("AI 的统一入口");
+  const headline = page.locator("#tc-login-preview-title");
+  await expect(headline).toContainText("多样化模型统一接入");
+  await expect(headline).toContainText("释放每一枚 Token 的价值");
+  await expect(page.locator(".login-hero-description")).toHaveText("一个入口连接多种模型，让团队专注创造，让用量与成本清晰可见。");
+  await expect(page.locator(".brand-display > .brand-wordmark").first()).toHaveText("TokenStation");
   await expect(page.locator(".brand-reflection")).toHaveAttribute("aria-hidden", "true");
-  expect(await page.evaluate(async () => {
-    const [font] = await document.fonts.load('48px "Kaushan Script"');
-    return font?.status;
-  })).toBe("loaded");
-  for (const model of await models.all()) {
-    expect(await model.locator(".login-model-icon").evaluate(async element => {
-      const mask = getComputedStyle(element).maskImage;
-      const url = /^url\("(.+)"\)$/.exec(mask)?.[1];
-      if (!url) return false;
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      return image.naturalWidth > 0;
-    })).toBe(true);
+  await expect(page.locator(".login-hero-rails")).toHaveCount(0);
+  const description = page.locator(".login-hero-description");
+  expect(await description.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size;
+  })).toBe(1);
+  const lanes = page.locator(".tc-login-preview-brand-lane");
+  await expect(lanes).toHaveCount(2);
+  await expect(lanes.nth(1).locator(".tc-login-preview-brand-track")).toHaveCSS("animation-direction", "reverse");
+  const brands = page.locator(".tc-login-preview-model-brand");
+  await expect(brands).toHaveCount(28);
+  await expect(page.locator(".tc-login-preview-brand-wall")).toBeVisible();
+  for (const family of ["GPT", "Claude", "Gemini", "Grok", "Kimi", "DeepSeek", "GLM", "Qwen", "MiniMax", "Step", "MiMo", "Mistral", "Embed · Rerank", "Doubao · Seed"]) {
+    await expect(brands.filter({ hasText: family }).first()).toBeVisible();
   }
-  for (const [name, color] of [["Qwen", "rgb(97, 92, 237)"], ["MiniMax", "rgb(242, 63, 94)"]]) {
-    const pill = models.filter({ hasText: name });
-    await pill.hover();
-    await expect(pill).toHaveCSS("border-top-color", color);
+  await page.locator(".tc-login-preview-brands").scrollIntoViewIfNeeded();
+  await capture(page, info, page.locator(".tc-login-preview-brands"), "login-double-brand-wall", "登录页：双层模型墙", "viewport");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(lanes.first().locator(".tc-login-preview-brand-track")).toHaveCSS("animation-direction", "normal");
+  // Verify the motion controls with animation enabled, then restore the fixture.
+  const toggle = page.locator(".tc-login-preview-brand-toggle");
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await expect(page.locator(".tc-login-preview-brand-wall")).toHaveAttribute("data-paused", "true");
+    await toggle.click();
+    await expect(page.locator(".tc-login-preview-brand-wall")).toHaveAttribute("data-paused", "false");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["深色", "浅色"] as const) {
+    await switchTheme(page, theme);
+    await capture(page, info, page.locator(".tc-login-preview-hero"), `login-hero-${theme}`, `登录页：标题与路由示意（${theme}）`, "viewport");
   }
   const overview = page.locator(".tc-login-preview-overview");
   await expect(overview).toBeVisible();
+  await expect(page.locator(".brand-route-labels span")).toHaveText(["API", "TokenStation", "Claude · GPT · DeepSeek"]);
+  await expect(overview.getByText("从接入到洞察", { exact: true })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "用量，一目了然", exact: true })).toBeVisible();
+  await expect(overview.getByText("示例数据 · 非真实业务用量", { exact: true })).toBeVisible();
+  const sizes = await overview.locator(".tc-login-preview-chart").evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return { width: Math.round(box.width), height: Math.round(box.height), overflow: node.scrollHeight > node.clientHeight + 1 };
+  }));
+  expect(sizes).toHaveLength(4);
+  expect(new Set(sizes.map(card => card.width)).size, "Showcase cards must share one width").toBe(1);
+  expect(new Set(sizes.map(card => card.height)).size, "Showcase cards must share one height").toBe(1);
+  expect(sizes.some(card => card.overflow), "Showcase content must not overflow").toBe(false);
   for (const title of ["请求趋势", "模型调用排行", "Token 用量结构", "请求健康时间线"]) {
     await expect(overview.getByRole("heading", { name: title })).toBeVisible();
   }
@@ -90,6 +119,39 @@ test("login-home shows eight model brands and usage examples across themes and v
   await expect(page.locator(".tc-login-preview-health > .success")).toHaveCount(96);
   await expect(page.locator(".tc-login-preview-health > .warning")).toHaveCount(3);
   await expect(page.locator(".tc-login-preview-health > .failure")).toHaveCount(1);
+  await expect(page.locator(".tc-login-preview-health-legend")).toHaveText("成功较慢失败");
+  await expect(rows.nth(3).locator(".tc-login-preview-metric")).toContainText("99%");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const trend = rows.first();
+    const deltas = await trend.evaluate(node => {
+      const dots = Array.from(node.querySelectorAll("circle"));
+      const dates = Array.from(node.querySelectorAll(".tc-login-preview-date-axis span"));
+      return dots.map((dot, index) => {
+        const point = dot.getBoundingClientRect();
+        const label = dates[index].getBoundingClientRect();
+        return Math.abs(point.x + point.width / 2 - label.x - label.width / 2);
+      });
+    });
+    expect(Math.max(...deltas), `Trend dots must align with dates at ${width}px`).toBeLessThanOrEqual(1);
+    await expect.poll(async () => trend.locator("circle").evaluateAll(nodes => Math.max(...nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return Math.abs(box.width - box.height);
+    }))), `Trend markers must remain circular at ${width}px`).toBeLessThanOrEqual(.1);
+    const tokenDeltas = await rows.nth(2).evaluate(node => {
+      const columns = Array.from(node.querySelectorAll(".tc-login-preview-stack-column"));
+      const dates = Array.from(node.querySelectorAll(".tc-login-preview-date-axis span"));
+      return columns.map((column, index) => {
+        const bar = column.getBoundingClientRect();
+        const label = dates[index].getBoundingClientRect();
+        return Math.abs(bar.x + bar.width / 2 - label.x - label.width / 2);
+      });
+    });
+    expect(Math.max(...tokenDeltas), `Token bars must align with dates at ${width}px`).toBeLessThanOrEqual(1);
+    const slowColor = await page.locator(".tc-login-preview-health-legend .warning").evaluate(node => getComputedStyle(node).backgroundColor);
+    expect(slowColor).not.toBe("rgba(0, 0, 0, 0)");
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   for (let index = 0; index < 4; index++) {
     await expect(rows.nth(index).locator(".tc-login-preview-insight-copy p")).not.toBeEmpty();
     const bounds = await rows.nth(index).boundingBox();
@@ -100,27 +162,29 @@ test("login-home shows eight model brands and usage examples across themes and v
   }
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture(page, info, page.locator(".tc-login-preview"), "login-design-preview-desktop", "正式登录页：桌面布局", "viewport");
-  await page.getByRole("button", { name: "切换到深色模式" }).click();
+  await switchTheme(page, "深色");
   await expect(page.locator(".tc-login-preview")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#38bdf8");
+  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#a37fd2");
   await expect(page.locator(".tc-login-submit")).toHaveCSS("background-image", /linear-gradient/);
   await expectHeaderAlignment();
   await capture(page, info, page.locator(".tc-login-preview"), "login-design-preview-dark", "正式登录页：深色模式", "viewport");
-  await page.getByRole("button", { name: "切换到浅色模式" }).click();
+  await switchTheme(page, "浅色");
   await page.locator(".tc-login-preview-language button").click();
   await page.getByRole("option", { name: "English", exact: true }).click();
-  await expect(page.getByText("One Gateway. Every Model.", { exact: true })).toBeVisible();
+  await expect(page.locator(".tc-login-preview").getByText("AI, unified entry", { exact: true })).toBeVisible();
+  await expect(page.locator("#tc-login-preview-title")).toContainText("Every model through one integration");
+  await expect(page.locator("#tc-login-preview-title")).toContainText("Make every token count.");
   await expect(page.locator(".tc-login-preview")).toHaveAttribute("lang", "en");
   await expectHeaderAlignment();
   await page.locator(".tc-login-preview-language button").click();
   await page.getByRole("option", { name: "简体中文", exact: true }).click();
-  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#0284c7");
+  await expect(page.locator(".tc-login-preview")).toHaveCSS("--accent", "#8a5fc4");
   for (const theme of ["light", "dark"] as const) {
-    if (theme === "dark") await page.getByRole("button", { name: "切换到深色模式" }).click();
+    if (theme === "dark") await switchTheme(page, "深色");
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await expectHeaderAlignment();
-      await expect(models).toHaveCount(8);
+      await expect(page.locator(".tc-login-preview-model-brand")).toHaveCount(28);
       await expect(page.getByLabel("密码", { exact: true })).toBeVisible();
       await expect(overview).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

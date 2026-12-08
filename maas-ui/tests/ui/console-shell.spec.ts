@@ -1,3 +1,4 @@
+import { switchTheme } from "./shared-layout";
 import { capture, expect, test } from "./harness";
 import { fixedTime, installModelDirectoryReads, model } from "./fixtures/shell";
 import type { MockAPI } from "./network";
@@ -49,18 +50,18 @@ test("wide console aligns the shell and constrains the content and search", asyn
   expect.soft([layout.brandHeight, layout.barHeight]).toEqual([56, 56]);
   expect.soft(layout.contentEdgeDifference).toBeLessThanOrEqual(1);
   expect.soft([layout.sidebar, layout.topbar, layout.card]).toEqual(Array(3).fill("rgb(255, 255, 255)"));
-  expect.soft([layout.canvas, layout.workspace, layout.content]).toEqual(Array(3).fill("rgb(245, 247, 250)"));
+  expect.soft([layout.canvas, layout.workspace, layout.content]).toEqual(Array(3).fill("rgb(245, 246, 248)"));
   expect.soft(layout.menu).toBe("rgba(0, 0, 0, 0)");
-  expect.soft(layout.contentWidth).toBe(1360);
+  expect.soft(layout.contentWidth).toBe(1520);
   expect.soft(layout.searchWidth).toBeLessThanOrEqual(420);
   await capture(page, info, page.locator(".app-shell"), "console-wide", "1920px 宽屏布局与壳层边线", "viewport");
 
-  await page.getByRole("button", { name: "切换到深色模式" }).click();
+  await switchTheme(page, "深色");
   for (const selector of [".sidebar", ".console-topbar", ".model-directory .list-card"]) {
-    await expect(page.locator(selector)).toHaveCSS("background-color", "rgb(15, 23, 42)");
+    await expect(page.locator(selector)).toHaveCSS("background-color", "rgb(20, 20, 25)");
   }
   for (const selector of [".app-shell", ".workspace", ".content-panel"]) {
-    await expect(page.locator(selector)).toHaveCSS("background-color", "rgb(9, 13, 22)");
+    await expect(page.locator(selector)).toHaveCSS("background-color", "rgb(11, 11, 15)");
   }
 });
 

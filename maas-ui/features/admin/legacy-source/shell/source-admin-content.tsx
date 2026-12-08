@@ -70,10 +70,12 @@ type SourceAdminContentProps = {
   language: AppLanguage;
   onLanguageChange: (language: AppLanguage) => void;
   theme: "light" | "dark";
+  accentPreset: string;
+  contentWidth: string;
 };
 
 export function SourceAdminContent({
-  activeView, api, data, setData, selectView, currentUser, language, theme, onLanguageChange,
+  activeView, api, data, setData, selectView, currentUser, language, theme, onLanguageChange, accentPreset, contentWidth,
 }: SourceAdminContentProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -700,6 +702,8 @@ export function SourceAdminContent({
       data-sim-plugin-id={shellState.simSelection.activeSIMPluginID}
       data-sim-theme-key={shellState.simSelection.theme.capability?.key}
       data-theme={theme}
+      data-accent={accentPreset || undefined}
+      data-content-width={contentWidth}
     >
       <div ref={contentPanel} className={activeView === "playground" ? "content-panel playground-content-panel" : "content-panel"}>
         {activeView === "playground" || apiKeyUsageID ? null : (

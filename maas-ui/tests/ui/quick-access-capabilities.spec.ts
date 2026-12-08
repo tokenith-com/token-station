@@ -1,8 +1,7 @@
-import { expectCompactFilterGaps } from "./shared-layout";
 import { capture, expect, test } from "./harness";
 import { model, project, user } from "./fixtures/shell";
 
-const operations = { chat: ["chat/completions", "messages"], embedding: ["embeddings"], rerank: ["rerank"], image: ["images/generations", "images/edits"], audio: ["audio/speech", "audio/transcriptions", "audio/translations"], video: ["videos/generations"], decision: ["systemone"] };
+const operations = { chat: ["chat/completions", "responses", "messages"], embedding: ["embeddings"], rerank: ["rerank"], image: ["images/generations", "images/edits"], audio: ["audio/speech", "audio/transcriptions", "audio/translations"], video: ["videos/generations"], decision: ["systemone"] };
 const labels = { chat: "对话", embedding: "向量", rerank: "重排", image: "图像", audio: "音频", video: "视频", decision: "决策" };
 test.use({ sessionUser: { ...user, role: "team_leader", team_id: "team_quick_access" } });
 for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? "mobile" : "desktop"} selects supported model APIs`, async ({ page, api }, info) => {
@@ -26,14 +25,33 @@ for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? 
     await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toHaveCount(1);
     await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toContainText(`fixture-${type}`);
     await page.getByRole("button", { name: "选择此模型并继续" }).click();
-    if (!mobile && type === "chat") await expectCompactFilterGaps(page.locator(".quick-access-usage-toolbar"), 2);
+    const modes = page.getByRole("tablist", { name: "使用方式" });
+    await expect(modes.getByRole("tab", { name: "API 接入", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("combobox", { name: "使用方式" })).toHaveCount(0);
+    if (type === "chat") {
+      const toolTab = modes.getByRole("tab", { name: "AI 工具接入", exact: true });
+      await toolTab.click();
+      await expect(toolTab).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("combobox", { name: "AI 工具类型" })).toBeVisible();
+      await capture(page, info, page.locator(".quick-access-usage-step"), `quick-access-tools-tabs-${mobile ? "mobile" : "desktop"}`, "接口文档：使用方式标签切换", "viewport");
+      await modes.getByRole("tab", { name: "API 接入", exact: true }).click();
+    }
     const code = page.locator(".quick-access pre");
+    const apiTypes = page.getByRole("tablist", { name: "API 类型" });
+    await expect(apiTypes.getByRole("tab")).toHaveCount(operations[type as keyof typeof operations].length);
+    await expect(page.getByRole("combobox", { name: "API 类型" })).toHaveCount(0);
+    if (type === "chat") {
+      await apiTypes.getByRole("tab", { name: "Responses API", exact: true }).click();
+      await expect(code).toContainText("/v1/responses");
+      await capture(page, info, page.locator(".quick-access-usage-step"), `quick-access-api-tabs-${mobile ? "mobile" : "desktop"}`, "接口文档：API 类型标签切换", "viewport");
+      await apiTypes.getByRole("tab", { name: "Chat Completions", exact: true }).click();
+    }
     await expect(code).toContainText(`/v1/${operations[type as keyof typeof operations][0]}`);
     await page.getByRole("combobox", { name: "代码语言" }).selectOption("python");
     await expect(code).toContainText("TOKENSTATION_API_KEY");
-    if (type !== "chat") await expect(page.getByRole("combobox", { name: "使用方式" }).getByRole("option", { name: "AI 工具接入", exact: true })).toHaveCount(0);
+    if (type !== "chat") await expect(page.getByRole("tab", { name: "AI 工具接入", exact: true })).toHaveCount(0);
     if (type === "audio") {
-      await page.getByRole("combobox", { name: "API 类型" }).selectOption({ label: "音频转写" });
+      await page.getByRole("tablist", { name: "API 类型" }).getByRole("tab", { name: "音频转写", exact: true }).click();
       await expect(code).toContainText('"sample.wav"');
       await page.getByRole("combobox", { name: "代码语言" }).selectOption("node");
       await expect(code).toContainText("FormData");

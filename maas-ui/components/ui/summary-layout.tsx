@@ -50,7 +50,7 @@ function PanelHeading({ heading, headingLevel: Heading, description, actions }: 
 }
 
 export function SummaryGrid({ layout, ...props }: ComponentPropsWithoutRef<"div"> & {
-  layout?: "split" | "stack" | "cards";
+  layout?: "split" | "stack" | "cards" | "stretch" | "pairs";
 }) {
   return <div {...props} data-ui="summary-grid" data-layout={layout} />;
 }
@@ -64,7 +64,7 @@ export function SummaryPanel({ as: Panel = "section", heading, description, acti
   }) {
   return <Panel {...props} data-ui="summary-panel" data-wide={wide || undefined} data-align-start={alignStart || undefined}>
     <PanelHeading heading={heading} headingLevel={headingLevel} description={description} actions={actions} />
-    {children}
+    <div className="ui-panel-body">{children}</div>
   </Panel>;
 }
 
