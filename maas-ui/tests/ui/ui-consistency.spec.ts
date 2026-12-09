@@ -52,6 +52,15 @@ async function editCustomHeader(dialog: Locator, state: string) {
 
 const paginationSelector = '[data-ui="pagination"]';
 
+// The sidebar follows viewport changes through a matchMedia listener in a React
+// effect, so a resize to desktop re-expands it one frame later. Reading geometry
+// straight after setViewportSize can still see the collapsed 72px rail.
+async function settleShellForViewport(page: Page, width: number) {
+  const shell = page.locator(".app-shell");
+  if (width > 980) await expect(shell).not.toHaveClass(/(?:^|\s)sidebar-collapsed(?:\s|$)/);
+  else await expect(shell).toHaveClass(/(?:^|\s)sidebar-collapsed(?:\s|$)/);
+}
+
 async function expectStandardControls(view: Locator) {
   await expect(view.locator('select:not([data-ui="select"])')).toHaveCount(0);
   await expect(view.locator(`:is(${standardToolbars}) button:not([data-ui="button"], [data-ui="tab"])`)).toHaveCount(0);
@@ -876,6 +885,7 @@ test.describe("UI consistency", () => {
         const layout = [];
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 844 });
+          await settleShellForViewport(page, width);
           const [card, filters, body] = await Promise.all([list, toolbar, table].map(node => node.boundingBox()));
           expect(card).not.toBeNull();
           expect(filters).not.toBeNull();

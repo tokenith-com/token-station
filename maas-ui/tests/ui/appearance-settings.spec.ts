@@ -99,3 +99,50 @@ test.describe("signed-out appearance", () => {
     await capture(page, info, preview, "appearance-signed-out", "登录页：沿用本地外观偏好", "viewport");
   });
 });
+
+test.describe("appearance persistence", () => {
+  // The snapshot saved in the session at sign-in carries the old preset.
+  test.use({ sessionUser: { ...user, role: "admin", appearance: { theme: "light", preset: "rose-garden", content_width: "standard" } } });
+
+  test("a preset changed after sign-in survives a reload", async ({ page, api }) => {
+    installMenuPatrolReads(api, { ...user, role: "admin", appearance: { theme: "light", preset: "rose-garden", content_width: "standard" } });
+    let accountAppearance: Record<string, string> = { theme: "light", preset: "rose-garden", content_width: "standard" };
+    api.replaceHandler("GET", appearancePath, () => ({ json: { appearance: accountAppearance } }), () => {});
+    api.replaceHandler("PUT", appearancePath, ({ body }) => {
+      accountAppearance = body as Record<string, string>;
+      return { json: { appearance: accountAppearance } };
+    }, () => {});
+    await page.goto("/overview/");
+    const shell = page.locator(".app-shell");
+    await expect(shell).toHaveAttribute("data-accent", "rose-garden");
+    await page.getByRole("button", { name: "外观设置" }).click();
+    await page.getByRole("dialog", { name: "外观设置" }).getByRole("radio", { name: "海洋蓝" }).click();
+    await expect(shell).toHaveAttribute("data-accent", "ocean-breeze");
+    await expect.poll(() => accountAppearance.preset).toBe("ocean-breeze");
+    await page.reload();
+    await expect(shell).toHaveAttribute("data-accent", "ocean-breeze");
+  });
+});
+
+test.describe("appearance after re-login", () => {
+  test.use({ sessionUser: null });
+
+  test("the login page keeps the local choice and the account takes over after sign-in", async ({ context, page, api }) => {
+    const account = { ...user, role: "admin", appearance: { theme: "light", preset: "ocean-breeze", content_width: "standard" } };
+    installMenuPatrolReads(api, account);
+    api.respond("GET", "/api/admin/auth/identity-providers", { data: [] });
+    api.respond("POST", "/api/admin/auth/login", { token: "ui-fixture-login", user: account, expires_at: "2099-01-01T00:00:00Z" });
+    api.replaceHandler("GET", appearancePath, () => ({ json: { appearance: account.appearance } }), () => {});
+    await context.addInitScript(() => {
+      window.sessionStorage.clear();
+      window.localStorage.setItem("tokenhub.admin.appearance", JSON.stringify({ theme: "light", preset: "rose-garden", contentWidth: "standard" }));
+    });
+    await page.goto("/");
+    const preview = page.locator(".tc-login-preview");
+    await expect(preview).toHaveAttribute("data-accent", "rose-garden");
+    await page.getByRole("textbox", { name: "账号", exact: true }).fill(user.email);
+    await page.getByLabel("密码", { exact: true }).fill("fixture-password");
+    await page.locator(".tc-login-form").getByRole("button", { name: "登录", exact: true }).click();
+    await expect(page.locator(".app-shell")).toHaveAttribute("data-accent", "ocean-breeze");
+  });
+});

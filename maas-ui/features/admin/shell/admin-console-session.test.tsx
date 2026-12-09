@@ -95,6 +95,21 @@ describe("console session restoration", () => {
     });
   });
 
+  it("prefers the account appearance over the stale snapshot saved in the session", async () => {
+    // The snapshot records the appearance at sign-in. When the account has since
+    // moved on, a reload must follow the account instead of repainting the old one.
+    const staleSession = { ...session, user: { ...user, appearance: { theme: "light", preset: "rose-garden", content_width: "standard" } } };
+    saveSession(staleSession);
+    const fetcher = vi.fn().mockImplementation(async (path: string) => {
+      if (path.endsWith("/auth/appearance")) return Response.json({ appearance: { theme: "light", preset: "ocean-breeze", content_width: "standard" } });
+      return Response.json({ data: [] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<AdminConsole defaultBaseURL={baseURL} />);
+    await waitFor(() => expect(document.querySelector(".app-shell")).toHaveAttribute("data-accent", "ocean-breeze"));
+    expect(fetcher.mock.calls.some(([path]) => path.endsWith("/auth/appearance"))).toBe(true);
+  });
+
   it("restores the session across page mounts without requiring auth/me", async () => {
     saveSession(session);
     const fetcher = vi.fn().mockImplementation(async (path: string) => path.endsWith("/auth/me")

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { appearanceFromServer, appearancePayload, readSavedAppearance, saveLocalAppearance } from "../core/appearance";
 import { appearanceFrom, defaultAppearance, resolvedTheme, type Appearance } from "../domain/appearance";
+import { readSavedSession, saveSession } from "../core/session";
 import { adminFetch, isAuthExpiredError, readAdminError } from "../resources/payloads";
 import { tx } from "../i18n/runtime";
 import type { ApiContext, AdminUser } from "../core/types";
@@ -8,24 +9,31 @@ import type { ApiContext, AdminUser } from "../core/types";
 type AppearanceContext = { api: ApiContext; user: AdminUser | null; onError: (message: string) => void };
 
 function readAccountAppearance({ api, user, onError }: AppearanceContext, token: string, apply: (next: Appearance) => void) {
-  const stored = appearanceFromServer(user?.appearance);
-  if (stored) {
-    apply(stored);
-    return;
-  }
-  // Sessions created before appearance syncing carry no preference; read the
-  // account copy once instead of dropping to the product default.
+  const snapshot = appearanceFromServer(user?.appearance);
+  // The session snapshot only paints the first frame. It was written at sign-in,
+  // so a preset changed since then lives only on the account; always confirm it
+  // rather than treating a stale snapshot as the final answer.
+  if (snapshot) apply(snapshot);
   if (!user || !token) return;
   void adminFetch({ ...api, adminToken: token }, "/api/admin/auth/appearance")
     .then(async (response) => {
       if (!response.ok) return;
       const payload = await response.json() as { appearance?: { theme?: string; preset?: string; content_width?: string } };
       const fetched = appearanceFromServer(payload.appearance);
+      // An account with no stored preference leaves the snapshot in place.
       if (fetched) apply(fetched);
     })
     .catch((reason) => {
       if (!isAuthExpiredError(reason)) onError(reason instanceof Error ? reason.message : tx("读取外观设置失败"));
     });
+}
+
+// Keep the stored session in step with the account so a reload paints the new
+// choice immediately instead of flashing the appearance captured at sign-in.
+function rememberAppearanceInSession(next: Appearance) {
+  const saved = readSavedSession();
+  if (!saved) return;
+  saveSession({ ...saved, user: { ...saved.user, appearance: appearancePayload(next) } });
 }
 
 function writeAccountAppearance({ api, user, onError }: AppearanceContext, next: Appearance) {
@@ -35,6 +43,7 @@ function writeAccountAppearance({ api, user, onError }: AppearanceContext, next:
     body: JSON.stringify(appearancePayload(next)),
   }).then(async (response) => {
     if (!response.ok) throw new Error(await readAdminError(response, tx("保存外观设置失败")));
+    rememberAppearanceInSession(next);
   }).catch((reason) => {
     if (!isAuthExpiredError(reason)) onError(reason instanceof Error ? reason.message : tx("保存外观设置失败"));
   });
