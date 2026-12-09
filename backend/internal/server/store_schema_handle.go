@@ -179,7 +179,27 @@ func SchemaMigrationRegistry() []dbschema.Migration {
 			StatementBudget:  4,
 			ChecksumOverride: "tokenhub-schema-admin-user-appearance-v1",
 		},
+		{
+			// Migration 37 is frozen: repair its PostgreSQL-only constraints
+			// in a new expansion, including databases already repaired manually.
+			Version:          38,
+			Name:             "normalize-admin-user-appearance-postgres",
+			Go:               normalizeAdminUserAppearance,
+			StatementBudget:  2,
+			ChecksumOverride: "tokenhub-schema-normalize-admin-user-appearance-v1",
+		},
 	}...)
+}
+
+// Record the repair on both dialects so their compatibility target stays in
+// step. SQLite already has the correct nullable column and requires no DDL.
+func normalizeAdminUserAppearance(ctx context.Context, db dbschema.MigrationExecer) error {
+	var schema string
+	if err := db.QueryRowContext(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
+		return nil
+	}
+	_, err := db.ExecContext(ctx, `ALTER TABLE admin_users ALTER COLUMN appearance DROP NOT NULL, ALTER COLUMN appearance DROP DEFAULT`)
+	return err
 }
 
 func addAdminUserAppearance(ctx context.Context, db dbschema.MigrationExecer) error {

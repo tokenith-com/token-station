@@ -328,6 +328,15 @@
       "checksum": "tokenhub-schema-admin-user-appearance-v1",
       "lock_timeout_seconds": 30,
       "statement_budget": 4
+    },
+    {
+      "version": 38,
+      "name": "normalize-admin-user-appearance-postgres",
+      "phase": "expand",
+      "dialect": "",
+      "checksum": "tokenhub-schema-normalize-admin-user-appearance-v1",
+      "lock_timeout_seconds": 30,
+      "statement_budget": 2
     }
   ]
 }
