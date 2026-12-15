@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { emptyData } from "../domain/catalog";
 import { adminFetch } from "../resources/payloads";
@@ -30,30 +30,32 @@ const page = {
 describe("request log account column", () => {
   it("shows the billing account column and filters requests by account", async () => {
     const requests: string[] = [];
+    // The account directory settles after the request list, so use a fresh
+    // response per call; a shared body would be consumed by the second read.
     vi.mocked(adminFetch).mockImplementation(async (_api, path) => {
       requests.push(path);
-      return Response.json(page);
+      return new Response(JSON.stringify(page), { headers: { "Content-Type": "application/json" } });
     });
-    render(<AuditView api={{ baseURL: "", adminToken: "test" }} data={dataWithAccounts()} user={adminUser} />);
+    const view = render(<AuditView api={{ baseURL: "", adminToken: "test" }} data={dataWithAccounts()} user={adminUser} />);
 
-    expect(await screen.findByRole("columnheader", { name: "账户" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "deep员工1 / p1@deep.com" })).toBeInTheDocument();
+    await view.findByRole("columnheader", { name: "账户" });
+    expect(view.getByRole("cell", { name: "deep员工1 / p1@deep.com" })).toBeInTheDocument();
 
-    const filter = await screen.findByRole("combobox", { name: "账户筛选" });
-    expect(screen.getByRole("option", { name: "全部账户" })).toBeInTheDocument();
+    const filter = await view.findByRole("combobox", { name: "账户筛选" });
+    expect(view.getByRole("option", { name: "全部账户" })).toBeInTheDocument();
     fireEvent.change(filter, { target: { value: "usr_deep" } });
     await waitFor(() => expect(requests.some((path) => path.includes("account_user_id=usr_deep"))).toBe(true));
 
-    fireEvent.click(screen.getByRole("button", { name: "重置" }));
+    fireEvent.click(view.getByRole("button", { name: "重置" }));
     await waitFor(() => expect(requests.at(-1)).toBe("/api/admin/audit/requests?page=1&page_size=20&status=all&q="));
   });
 
   it("hides the account column and filter from members", async () => {
-    vi.mocked(adminFetch).mockResolvedValue(Response.json(page));
-    render(<AuditView api={{ baseURL: "", adminToken: "test" }} data={dataWithAccounts()}
+    vi.mocked(adminFetch).mockImplementation(async () => new Response(JSON.stringify(page), { headers: { "Content-Type": "application/json" } }));
+    const view = render(<AuditView api={{ baseURL: "", adminToken: "test" }} data={dataWithAccounts()}
       user={{ id: "member", username: "member", name: "Member", email: "member@test.invalid", role: "user", status: "active" }} />);
-    expect(await screen.findByText("req-account")).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "账户" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "账户筛选" })).not.toBeInTheDocument();
+    expect(await view.findByText("req-account")).toBeInTheDocument();
+    expect(view.queryByRole("columnheader", { name: "账户" })).not.toBeInTheDocument();
+    expect(view.queryByRole("combobox", { name: "账户筛选" })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import type { Model, ModelRoute, Provider, ProviderModel, RequestDetail } from "../../features/admin/core/types";
 import { test, expect, capture } from "./harness";
-import { fixedTime, project, shellResponses, installModelDirectoryReads } from "./fixtures/shell";
+import { fixedTime, project, shellResponses, installModelDirectoryReads, user } from "./fixtures/shell";
 
 const provider: Provider = { id: "p", name: "Retrieval UI Provider", type: "mock", status: "active", healthy: true, priority: 1 };
 const models: Model[] = ["embedding", "rerank"].map(modality => ({ id: modality, name: `ui-bge-${modality}`, family: "bge", modality, status: "active", input_price_usd_per_1m: 9, embedding_price_usd_per_1m: 0.5, metadata: { directory_role: "external", ...(modality === "rerank" ? { search_unit_price_usd: "0.003" } : {}) } }));
@@ -33,6 +33,7 @@ for (const mobile of [false, true]) {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     api.respond("GET", "/api/admin/audit/events", { data: [] });
     api.respond("GET", "/api/admin/api-keys", { data: [] });
+    api.respond("GET", "/api/admin/users", { data: [user] });
     const log = { id: "log", request_id: "req-layout", project_id: project.id, api_key_id: "key", model: "ui-bge-rerank", provider_id: "p", provider_model: "bge-reranker-v2-m3", status_code: 200, latency_ms: 70, total_tokens: 53, created_at: fixedTime };
     // The backend sends only the derived diagnosis; request and response bodies
     // never reach the console.
@@ -127,6 +128,7 @@ for (const mobile of [false, true]) {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     api.respond("GET", "/api/admin/audit/events", { data: [] });
     api.respond("GET", "/api/admin/api-keys", { data: [] });
+    api.respond("GET", "/api/admin/users", { data: [user] });
     const log = { id: "rejected", request_id: "req-rejected", project_id: project.id, api_key_id: "key", model: "ui-embedding", status_code: 501, error_code: "provider_capability_not_supported", latency_ms: 10, created_at: fixedTime };
     const message = "No eligible embedding route remains. The upstream inventory model type is not embedding.";
     // The backend derives this diagnosis from the stored body; the body itself

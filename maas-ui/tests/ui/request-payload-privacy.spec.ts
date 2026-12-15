@@ -16,6 +16,7 @@ for (const role of ["admin", "team_leader"] as const) {
       // Deliberately supply bodies to both roles to test the UI's defense in depth.
       api.respond("GET", "/api/admin/audit/requests/privacy-request", { log, usage: [], attempts: [], payload: { id: "privacy-body", request_id: log.request_id, request_body: "Synthetic private request", response_body: "Synthetic private response", request_truncated: false, response_truncated: false, created_at: log.created_at } });
       if (role === "admin") api.respond("GET", "/api/admin/audit/events", { data: [] });
+      if (role === "admin" || role === "team_leader") api.respond("GET", "/api/admin/users", { data: [user] });
       await page.goto("/audit/");
       await page.locator(".request-log-link").first().click();
       await expect(page.locator(".request-id-line")).toContainText(log.request_id);
