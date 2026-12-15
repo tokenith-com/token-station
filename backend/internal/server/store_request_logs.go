@@ -19,6 +19,8 @@ type RequestLogQuery struct {
 	Global     bool
 	ProjectIDs []string
 	APIKeyIDs  []string
+	// AccountUserIDs narrows the page to requests billed to these accounts.
+	AccountUserIDs []string
 }
 
 type RequestLogPagination struct {
@@ -36,7 +38,9 @@ type RequestLogSummary struct {
 }
 
 type RequestLogPage struct {
-	Data       []RequestLog         `json:"data"`
+	Data []RequestLog `json:"data"`
+	// Accounts carries the resolved billing account label for each row.
+	Accounts   map[string]string    `json:"accounts,omitempty"`
 	Pagination RequestLogPagination `json:"pagination"`
 	Summary    RequestLogSummary    `json:"summary"`
 }
@@ -110,8 +114,27 @@ func applyRequestLogFilters(db *gorm.DB, query RequestLogQuery) *gorm.DB {
 	if !query.Until.IsZero() {
 		db = db.Where("created_at <= ?", query.Until)
 	}
+	if len(query.AccountUserIDs) > 0 {
+		db = db.Where(accountUserFilterSQL, query.AccountUserIDs)
+	}
 	return db
 }
+
+// attributableUserIDSQL mirrors accountDisplayName's precedence: the recorded
+// attribution, then the API key's effective owner (falling back to the project
+// owner), then the project owner.
+const attributableUserIDSQL = `COALESCE(NULLIF(attributed_user_id, ''), (
+	SELECT COALESCE(NULLIF(api_keys.owner_user_id, ''), (
+		SELECT projects.owner_user_id FROM api_keys LEFT JOIN projects ON projects.id = api_keys.project_id
+		WHERE api_keys.id = request_logs.api_key_id
+	))
+	FROM api_keys WHERE api_keys.id = request_logs.api_key_id
+), (
+	SELECT projects.owner_user_id FROM projects WHERE projects.id = request_logs.project_id
+), '')`
+
+// accountUserFilterSQL narrows a request log query to the given accounts.
+const accountUserFilterSQL = attributableUserIDSQL + ` IN ?`
 
 func applyRequestLogKeyword(db *gorm.DB, keyword string) *gorm.DB {
 	keyword = strings.TrimSpace(keyword)

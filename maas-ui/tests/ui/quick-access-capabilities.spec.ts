@@ -17,11 +17,13 @@ for (const mobile of [false, true]) test(`quick-access-capabilities: ${mobile ? 
   await expect(page.locator(".quick-access").getByRole("heading", { level: 1 })).toHaveCount(0);
   await expect(page.getByText("完成以下配置后，即可使用项目 API Key 调用已授权的模型服务。", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("option", { name: /fixture-ocr/ })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "模型能力筛选" }).scrollIntoViewIfNeeded();
+  await page.getByRole("tablist", { name: "模型能力筛选" }).scrollIntoViewIfNeeded();
   await capture(page, info, page.locator(".quick-access-model-step"), `quick-access-types-${mobile ? "mobile" : "desktop"}`, "模型接入：按管理员配置的能力筛选", "viewport");
   for (const [type, label] of Object.entries(labels)) {
-    const filter = page.getByRole("combobox", { name: "模型能力筛选" });
-    await filter.selectOption({ label });
+    const filter = page.getByRole("tablist", { name: "模型能力筛选" });
+    await expect(page.getByRole("combobox", { name: "模型能力筛选" })).toHaveCount(0);
+    await filter.getByRole("tab", { name: label, exact: true }).click();
+    await expect(filter.getByRole("tab", { name: label, exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toHaveCount(1);
     await expect(page.getByRole("listbox", { name: "可用模型" }).getByRole("option")).toContainText(`fixture-${type}`);
     await page.getByRole("button", { name: "选择此模型并继续" }).click();

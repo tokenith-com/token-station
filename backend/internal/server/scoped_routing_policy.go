@@ -204,7 +204,7 @@ func routingPolicyCandidateReasons(call CallContext, route RouteSelection, polic
 	if policy == nil {
 		return reasons
 	}
-	if allowedModels := AllowedModelSet(policy.AllowedModels); len(allowedModels) > 0 && !allowedModels[call.Model.Name] {
+	if allowedModels := AllowedModelSet(policy.AllowedModels); len(allowedModels) > 0 && !modelSetContains(allowedModels, call.Model.Name) {
 		reasons = append(reasons, "model_not_allowed")
 	}
 	if allowedProviders := AllowedModelSet(policy.AllowedProviderIDs); len(allowedProviders) > 0 && !allowedProviders[route.Provider.ID] {
@@ -269,14 +269,14 @@ func modelAccessReasonsWithUser(project Project, key APIKey, access userModelAcc
 	hydrateProject(&project)
 	hydrateAPIKey(&key)
 	reasons := []string{}
-	if project.ModelAccessMode == ModelAccessModeRestricted && !AllowedModelSet(project.AllowedModels)[modelName] {
+	if project.ModelAccessMode == ModelAccessModeRestricted && !modelSetContains(AllowedModelSet(project.AllowedModels), modelName) {
 		reasons = append(reasons, "project_model_not_allowed")
 	}
-	if project.ModelAccessMode == ModelAccessModeExcluded && AllowedModelSet(project.ExcludedModels)[modelName] {
+	if project.ModelAccessMode == ModelAccessModeExcluded && modelSetContains(AllowedModelSet(project.ExcludedModels), modelName) {
 		reasons = append(reasons, "project_model_excluded")
 	}
 	reasons = append(reasons, userModelAccessReasons(access, modelName)...)
-	if key.ModelAccessMode == ModelAccessModeRestricted && !key.AllowedModels[modelName] {
+	if key.ModelAccessMode == ModelAccessModeRestricted && !modelSetContains(key.AllowedModels, modelName) {
 		reasons = append(reasons, "api_key_model_not_allowed")
 	}
 	return reasons
@@ -373,14 +373,11 @@ func (s *Server) validateScopedRoutingPolicyMutation(resourceID string, req Admi
 			return NewHTTPError(http.StatusBadRequest, "routing_policy_resource_provider_mismatch", "Allowed provider resources must belong to an allowed Provider")
 		}
 	}
-	knownModels := map[string]bool{}
-	for _, model := range s.store.ListModels() {
-		knownModels[model.Name] = true
-	}
-	for _, modelName := range models {
-		if !knownModels[modelName] {
-			return NewHTTPError(http.StatusNotFound, "model_not_found", "Model not found")
-		}
+	// The policy is evaluated against the resolved catalog name at call time, so
+	// store the catalog spelling even when the editor sent a different case.
+	models, err := canonicalizeModelNamesAgainst(s.store.ListModels(), nil, models, false)
+	if err != nil {
+		return err
 	}
 
 	fields["scope"] = scope

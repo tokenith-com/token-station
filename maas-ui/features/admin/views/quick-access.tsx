@@ -1,4 +1,4 @@
-import { RequiredMark, DataTableFrame, Button, Input, InputShell, Select, UnstyledButton, ModalFrame, FilterBar } from "@/components/ui";
+import { RequiredMark, DataTableFrame, Button, Input, InputShell, Select, UnstyledButton, ModalFrame, FilterBar, Tab, Tabs } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ArrowRight, Check, ChevronDown, CircleAlert, KeyRound, Plus, Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -417,21 +417,25 @@ function ModelStep({
   return (
     <div className="quick-access-model-step">
       <p>{tx("从当前账号可用的模型中选择一个，确认后会生成对应的接入示例。")}</p>
-      <FilterBar>
-        <Select aria-label={tx("模型能力筛选")} value={type} onChange={event => setType(event.target.value)}>
-          {["all", ...availableTypes].map(key => <option key={key} value={key}>{key === "all" ? tx("全部") : tx(accessTypeLabels[key])}</option>)}
-        </Select>
-        <InputShell as="label" className="quick-access-search">
-          <Search size={16} />
-          <Input size="md"
-            aria-label={tx("搜索模型")}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={tx("搜索模型名称或能力")}
-            type="search"
-            value={query}
-          />
-        </InputShell>
-      </FilterBar>
+      <div className="quick-access-model-filters">
+        <Tabs aria-label={tx("模型能力筛选")} data-wrap>
+          {["all", ...availableTypes].map(key => (
+            <Tab key={key} aria-selected={type === key} onClick={() => setType(key)}>{key === "all" ? tx("全部") : tx(accessTypeLabels[key])}</Tab>
+          ))}
+        </Tabs>
+        <FilterBar>
+          <InputShell as="label" className="quick-access-search">
+            <Search size={16} />
+            <Input size="md"
+              aria-label={tx("搜索模型")}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={tx("搜索模型名称或能力")}
+              type="search"
+              value={query}
+            />
+          </InputShell>
+        </FilterBar>
+      </div>
 
       {models.length ? (
         <>

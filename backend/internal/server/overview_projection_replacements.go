@@ -34,7 +34,7 @@ func overviewReplacementMigration() dbschema.Migration {
 			fmt.Sprintf(`CREATE TRIGGER overview_%[1]s_discard AFTER DELETE ON %[1]s
 				BEGIN DELETE FROM %[2]s WHERE id = OLD.id; END`, source, previous),
 			fmt.Sprintf(`CREATE TRIGGER overview_%s_subtract_replaced AFTER UPDATE OF consume ON %s BEGIN %s %s END`,
-				source, previous, overviewProjectionDelta(source, "OLD", -1, "sqlite"), overviewSQLiteOverflowSQL(source, "OLD")),
+				source, previous, overviewProjectionDelta(source, "OLD", -1, "sqlite", overviewMetricColumns), overviewSQLiteOverflowSQL(source, "OLD")),
 			"DROP TRIGGER overview_"+source+"_insert",
 			fmt.Sprintf(`CREATE TRIGGER overview_%[1]s_insert AFTER INSERT ON %[1]s BEGIN
 				UPDATE %[2]s SET consume = 1 WHERE id = NEW.id OR previous_rowid = NEW.rowid;

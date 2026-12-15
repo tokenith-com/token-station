@@ -119,6 +119,12 @@
   max-width: 180px;
 }
 
+/* Account labels read "Name / Email"; the view measures the longest label and
+   sets the wrapper width, so the cap only keeps the toolbar in one row. */
+.request-history-filters > .ui-select:has(> .request-account-filter) {
+  max-width: min(100%, 320px);
+}
+
 .request-metrics.metrics {
   margin: 0;
   gap: var(--space-3);
@@ -160,7 +166,11 @@
 }
 
 .request-log-table table:not(:has(.ui-table-empty)) {
-  min-width: 780px;
+  min-width: 880px;
+}
+
+.request-log-table .request-log-account {
+  overflow-wrap: anywhere;
 }
 
 .request-log-table table:has(.ui-table-empty) { min-width: 0; }

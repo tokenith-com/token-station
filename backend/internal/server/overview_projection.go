@@ -62,6 +62,7 @@ func (s *GormStore) queryOverviewSummarySnapshot(ctx context.Context, query Usag
 		}
 		var part UsageSummary
 		if err := scoped.Select(`COALESCE(SUM(request_count), 0) AS request_count,
+            COALESCE(SUM(successes), 0) AS success_count,
             COALESCE(SUM(usage_record_count), 0) AS usage_record_count,
             COALESCE(SUM(input_tokens), 0) AS input_tokens,
             COALESCE(SUM(cached_input_tokens), 0) AS cached_input_tokens,
@@ -74,6 +75,7 @@ func (s *GormStore) queryOverviewSummarySnapshot(ctx context.Context, query Usag
 			return UsageSummary{}, progress, err
 		}
 		result.RequestCount += part.RequestCount
+		result.SuccessCount += part.SuccessCount
 		result.UsageRecordCount += part.UsageRecordCount
 		result.InputTokens += part.InputTokens
 		result.CachedInputTokens += part.CachedInputTokens
@@ -166,9 +168,10 @@ func (s *GormStore) backfillOverviewBatch(ctx context.Context, table string, lim
 			return tx.Exec("UPDATE overview_projection_progress SET ready = 1 WHERE source = ?", table).Error
 		}
 		values := overviewRowMetricValues(table, table)
-		aggregates := make([]string, len(overviewMetricColumns))
-		updates := overviewMetricUpdates(s.dbDriver)
-		for i, column := range overviewMetricColumns {
+		metricColumns := overviewMetricColumnsFor(table)
+		aggregates := make([]string, len(metricColumns))
+		updates := overviewMetricUpdatesFor(s.dbDriver, metricColumns)
+		for i, column := range metricColumns {
 			expression := values[column]
 			if s.dbDriver == "sqlite" && (column == "estimated_cost_usd" || column == "cost_compensation") {
 				expression = "0"
@@ -178,7 +181,7 @@ func (s *GormStore) backfillOverviewBatch(ctx context.Context, table string, lim
 			}
 			aggregates[i] = "COALESCE(SUM(" + expression + "), 0)"
 		}
-		columns := "scope, source, shard, " + strings.Join(overviewDimensionColumns, ", ") + ", " + strings.Join(overviewMetricColumns, ", ")
+		columns := "scope, source, shard, " + strings.Join(overviewDimensionColumns, ", ") + ", " + strings.Join(metricColumns, ", ")
 		metrics := strings.Join(aggregates, ", ")
 		for _, scope := range []string{"global", "tuple"} {
 			dimensionValues := make([]string, len(overviewDimensionColumns))
@@ -205,7 +208,7 @@ func (s *GormStore) backfillOverviewBatch(ctx context.Context, table string, lim
 			}
 		}
 		if s.dbDriver == "sqlite" {
-			if err := tx.Exec(overviewSQLiteOverflowSQL(table, "")).Error; err != nil {
+			if err := tx.Exec(overviewSQLiteOverflowSQLFor(table, "", metricColumns)).Error; err != nil {
 				return err
 			}
 		}

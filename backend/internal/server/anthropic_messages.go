@@ -236,12 +236,7 @@ func (s *Server) decodeAnthropicMessagesRequest(w http.ResponseWriter, r *http.R
 }
 
 func keyCanAccessModel(store Store, key APIKey, model string) bool {
-	for _, candidate := range accessibleModelMembership(store, key) {
-		if candidate.Name == model || candidate.ID == model {
-			return true
-		}
-	}
-	return false
+	return modelMembershipResolves(accessibleModelMembership(store, key), model)
 }
 
 func (s *Server) prepareAnthropicRoutedCall(w http.ResponseWriter, r *http.Request, call CallContext, key APIKey, req anthropicMessagesRequest, auditPayload any) (RoutedCall, bool) {

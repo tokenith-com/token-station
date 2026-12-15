@@ -102,11 +102,10 @@ func (s *Server) handleGeminiModelGet(w http.ResponseWriter, r *http.Request, mo
 		writeError(w, r, err)
 		return
 	}
-	for _, model := range s.geminiAccessibleModels(key) {
-		if model.Name == modelName || model.ID == modelName {
-			writeJSON(w, http.StatusOK, geminiModelObject(model))
-			return
-		}
+	models := s.geminiAccessibleModels(key)
+	if model, err := pickResolvedModel(models, modelName); err == nil {
+		writeJSON(w, http.StatusOK, geminiModelObject(model))
+		return
 	}
 	writeError(w, r, NewHTTPError(http.StatusNotFound, "model_not_found", "Model not found"))
 }
@@ -491,12 +490,7 @@ func geminiModelPath(r *http.Request) (string, string, error) {
 }
 
 func geminiModelAllowed(models []Model, name string) bool {
-	for _, model := range models {
-		if model.Name == name || model.ID == name {
-			return true
-		}
-	}
-	return false
+	return modelMembershipResolves(models, name)
 }
 
 // geminiAccessibleModels only advertises models that this native Gemini

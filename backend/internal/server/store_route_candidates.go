@@ -12,6 +12,44 @@ import (
 
 const routeCandidateLookupBatchSize = 500
 
+// canonicalRouteModelName resolves a requested model name to the catalog's
+// spelling. Callers may send any case while routes are stored under the catalog
+// name. It reports false when the name is unknown or ambiguous, or when the
+// catalog could not be read; the caller then keeps the original name.
+func canonicalRouteModelName(db *gorm.DB, modelName string) (string, bool) {
+	if strings.TrimSpace(modelName) == "" {
+		return modelName, false
+	}
+	model, err := resolveModelRecord(db, modelName, false)
+	if err != nil || model.Name == modelName {
+		return modelName, false
+	}
+	return model.Name, true
+}
+
+// activeModelRoutes reads the active routes stored under one exact model name.
+func activeModelRoutes(db *gorm.DB, modelName string) ([]ModelRoute, error) {
+	var routes []ModelRoute
+	err := db.Where("model_name = ? AND status = ?", modelName, StatusActive).
+		Order("priority asc, weight desc, created_at asc").
+		Find(&routes).Error
+	return routes, err
+}
+
+// activeModelRoutesForRequest is the hot-path lookup: the exact spelling is tried
+// first, so a call in the catalog's own case costs no extra query. Only a name
+// that has no routes falls back to a case-insensitive catalog lookup.
+func activeModelRoutesForRequest(db *gorm.DB, modelName string) ([]ModelRoute, error) {
+	routes, err := activeModelRoutes(db, modelName)
+	if err != nil || len(routes) > 0 {
+		return routes, err
+	}
+	if canonical, ok := canonicalRouteModelName(db, modelName); ok {
+		return activeModelRoutes(db, canonical)
+	}
+	return routes, nil
+}
+
 func (s *GormStore) SelectRouteCandidates(modelName string) ([]RouteSelection, error) {
 	var selections []RouteSelection
 	now := time.Now().UTC()
@@ -119,10 +157,8 @@ func routeCandidateProviderRequiresResource(provider Provider) bool {
 }
 
 func (s *GormStore) loadRouteCandidates(db *gorm.DB, modelName string, now time.Time) ([]RouteSelection, error) {
-	var routes []ModelRoute
-	if err := db.Where("model_name = ? AND status = ?", modelName, StatusActive).
-		Order("priority asc, weight desc, created_at asc").
-		Find(&routes).Error; err != nil {
+	routes, err := activeModelRoutesForRequest(db, modelName)
+	if err != nil {
 		return nil, err
 	}
 
@@ -203,10 +239,8 @@ func (s *GormStore) loadRouteCandidates(db *gorm.DB, modelName string, now time.
 }
 
 func (s *GormStore) loadRouteCandidatesIndividually(db *gorm.DB, modelName string, now time.Time) ([]RouteSelection, error) {
-	var routes []ModelRoute
-	if err := db.Where("model_name = ? AND status = ?", modelName, StatusActive).
-		Order("priority asc, weight desc, created_at asc").
-		Find(&routes).Error; err != nil {
+	routes, err := activeModelRoutesForRequest(db, modelName)
+	if err != nil {
 		return nil, err
 	}
 

@@ -28,13 +28,29 @@ func buildOverviewProjectionMigrations() []dbschema.Migration {
 		Version: 34, Name: "add-overview-completion-state", StatementBudget: 1,
 		Statements: []string{"ALTER TABLE overview_projection_progress ADD COLUMN ready INTEGER NOT NULL DEFAULT 0"},
 	})
-	return append(migrations, overviewReplacementMigration(), overviewBackfillRegistrationMigration())
+	migrations = append(migrations, overviewReplacementMigration())
+	migrations = append(migrations, overviewSuccessMetricMigrations()...)
+	return append(migrations, overviewBackfillRegistrationMigration())
 }
 
 var overviewDimensionColumns = []string{"project_id", "api_key_id", "attributed_user_id", "model_name", "provider_id", "provider_resource_id"}
 
+// overviewMetricColumns is the frozen metric set of migrations 28, 29 and 35.
+// Released migrations verify their checksum on every start, so new metrics are
+// added through a separate migration and its own column list.
 var overviewMetricColumns = []string{
 	"record_count", "request_count", "usage_record_count", "input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens", "total_tokens", "estimated_cost_usd", "cost_compensation", "errors",
+}
+
+var overviewMetricColumnsV2 = append(append([]string(nil), overviewMetricColumns...), "successes")
+
+// overviewMetricColumnsFor selects the runtime metric set. Request logs gained
+// the successes metric in migration 39; usage records never carry it.
+func overviewMetricColumnsFor(table string) []string {
+	if table == "request_logs" {
+		return overviewMetricColumnsV2
+	}
+	return overviewMetricColumns
 }
 
 func overviewProjectionStatements(driver string) []string {
@@ -70,34 +86,7 @@ func overviewProjectionStatements(driver string) []string {
 		statements = append(statements,
 			fmt.Sprintf("ALTER TABLE %s ADD COLUMN overview_projected INTEGER NOT NULL DEFAULT 0", table),
 		)
-		add := overviewProjectionDelta(table, "NEW", 1, driver)
-		subtract := overviewProjectionDelta(table, "OLD", -1, driver)
-		if driver == "sqlite" {
-			subtract += overviewSQLiteOverflowSQL(table, "OLD")
-			add += overviewSQLiteOverflowSQL(table, "NEW")
-		}
-		fields := append([]string{"overview_projected"}, overviewDimensionColumns...)
-		if table == "usage_records" {
-			fields = append(fields, "input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens", "total_tokens", "cost_usd")
-		} else {
-			fields = append(fields, "status_code", "error_code")
-		}
-		if driver == "sqlite" {
-			statements = append(statements,
-				fmt.Sprintf("CREATE TRIGGER overview_%s_insert AFTER INSERT ON %s BEGIN UPDATE %s SET overview_projected = 1 WHERE id = NEW.id; END", table, table, table),
-				fmt.Sprintf("CREATE TRIGGER overview_%s_update AFTER UPDATE OF %s ON %s WHEN NEW.overview_projected > 0 AND (OLD.overview_projected > 0 OR NEW.overview_projected = 1) BEGIN %s %s END", table, strings.Join(fields, ", "), table, subtract, add),
-				fmt.Sprintf("CREATE TRIGGER overview_%s_delete AFTER DELETE ON %s WHEN OLD.overview_projected > 0 BEGIN %s END", table, table, subtract),
-			)
-		} else {
-			statements = append(statements,
-				fmt.Sprintf("CREATE FUNCTION overview_%s_insert_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE %s SET overview_projected = 1 WHERE id = NEW.id; RETURN NEW; END $$", table, table),
-				fmt.Sprintf("CREATE FUNCTION overview_%s_update_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN %s %s RETURN NEW; END $$", table, subtract, add),
-				fmt.Sprintf("CREATE FUNCTION overview_%s_delete_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN %s RETURN OLD; END $$", table, subtract),
-				fmt.Sprintf("CREATE TRIGGER overview_%s_insert AFTER INSERT ON %s FOR EACH ROW EXECUTE FUNCTION overview_%s_insert_fn()", table, table, table),
-				fmt.Sprintf("CREATE TRIGGER overview_%s_update AFTER UPDATE OF %s ON %s FOR EACH ROW WHEN (NEW.overview_projected > 0 AND (OLD.overview_projected > 0 OR NEW.overview_projected = 1)) EXECUTE FUNCTION overview_%s_update_fn()", table, strings.Join(fields, ", "), table, table),
-				fmt.Sprintf("CREATE TRIGGER overview_%s_delete AFTER DELETE ON %s FOR EACH ROW WHEN (OLD.overview_projected > 0) EXECUTE FUNCTION overview_%s_delete_fn()", table, table, table),
-			)
-		}
+		statements = append(statements, overviewTriggerStatements(table, driver, overviewMetricColumns)...)
 	}
 	if driver == "sqlite" {
 		statements = append(statements, overviewSourceIndexStatements("")...)
@@ -105,11 +94,48 @@ func overviewProjectionStatements(driver string) []string {
 	return statements
 }
 
-func overviewProjectionDelta(table, row string, sign int, driver string) string {
+// overviewTriggerStatements renders the database triggers that maintain one
+// source's contribution. metricColumns selects the projected metric set so a
+// later migration can rewrite the triggers with a widened set.
+func overviewTriggerStatements(table, driver string, metricColumns []string) []string {
+	add := overviewProjectionDelta(table, "NEW", 1, driver, metricColumns)
+	subtract := overviewProjectionDelta(table, "OLD", -1, driver, metricColumns)
+	if driver == "sqlite" {
+		subtract += overviewSQLiteOverflowSQLFor(table, "OLD", metricColumns)
+		add += overviewSQLiteOverflowSQLFor(table, "NEW", metricColumns)
+	}
+	fields := append([]string{"overview_projected"}, overviewDimensionColumns...)
+	if table == "usage_records" {
+		fields = append(fields, "input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens", "total_tokens", "cost_usd")
+	} else {
+		fields = append(fields, "status_code", "error_code")
+	}
+	if driver == "sqlite" {
+		return []string{
+			fmt.Sprintf("CREATE TRIGGER overview_%s_insert AFTER INSERT ON %s BEGIN UPDATE %s SET overview_projected = 1 WHERE id = NEW.id; END", table, table, table),
+			fmt.Sprintf("CREATE TRIGGER overview_%s_update AFTER UPDATE OF %s ON %s WHEN NEW.overview_projected > 0 AND (OLD.overview_projected > 0 OR NEW.overview_projected = 1) BEGIN %s %s END", table, strings.Join(fields, ", "), table, subtract, add),
+			fmt.Sprintf("CREATE TRIGGER overview_%s_delete AFTER DELETE ON %s WHEN OLD.overview_projected > 0 BEGIN %s END", table, table, subtract),
+		}
+	}
+	return []string{
+		fmt.Sprintf("CREATE FUNCTION overview_%s_insert_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN UPDATE %s SET overview_projected = 1 WHERE id = NEW.id; RETURN NEW; END $$", table, table),
+		fmt.Sprintf("CREATE FUNCTION overview_%s_update_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN %s %s RETURN NEW; END $$", table, subtract, add),
+		fmt.Sprintf("CREATE FUNCTION overview_%s_delete_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN %s RETURN OLD; END $$", table, subtract),
+		fmt.Sprintf("CREATE TRIGGER overview_%s_insert AFTER INSERT ON %s FOR EACH ROW EXECUTE FUNCTION overview_%s_insert_fn()", table, table, table),
+		fmt.Sprintf("CREATE TRIGGER overview_%s_update AFTER UPDATE OF %s ON %s FOR EACH ROW WHEN (NEW.overview_projected > 0 AND (OLD.overview_projected > 0 OR NEW.overview_projected = 1)) EXECUTE FUNCTION overview_%s_update_fn()", table, strings.Join(fields, ", "), table, table),
+		fmt.Sprintf("CREATE TRIGGER overview_%s_delete AFTER DELETE ON %s FOR EACH ROW WHEN (OLD.overview_projected > 0) EXECUTE FUNCTION overview_%s_delete_fn()", table, table, table),
+	}
+}
+
+func overviewProjectionDelta(table, row string, sign int, driver string, metricColumns []string) string {
+	return overviewProjectionDeltaFor(table, row, sign, driver, metricColumns, row+".overview_projected > 0")
+}
+
+func overviewProjectionDeltaFor(table, row string, sign int, driver string, metricColumns []string, predicate string) string {
 	values := overviewRowMetricValues(table, row)
-	metrics := make([]string, len(overviewMetricColumns))
-	updates := overviewMetricUpdates(driver)
-	for i, column := range overviewMetricColumns {
+	metrics := make([]string, len(metricColumns))
+	updates := overviewMetricUpdatesFor(driver, metricColumns)
+	for i, column := range metricColumns {
 		value := values[column]
 		if value == "" {
 			value = "0"
@@ -121,7 +147,6 @@ func overviewProjectionDelta(table, row string, sign int, driver string) string 
 	if driver == "postgres" {
 		shard = "overview_transaction_shard()"
 	}
-	predicate := row + ".overview_projected > 0"
 	statements := make([]string, 0, 2)
 	for _, scope := range []string{"global", "tuple"} {
 		dimensions := make([]string, len(overviewDimensionColumns))
@@ -133,7 +158,7 @@ func overviewProjectionDelta(table, row string, sign int, driver string) string 
 				dimensions[i] = "COALESCE(" + row + "." + column + ", '')"
 			}
 		}
-		statements = append(statements, fmt.Sprintf("INSERT INTO overview_totals (scope, source, shard, project_id, api_key_id, attributed_user_id, model_name, provider_id, provider_resource_id, %s) SELECT '%s', '%s', %s, %s, %s WHERE %s ON CONFLICT (scope, source, project_id, api_key_id, attributed_user_id, model_name, provider_id, provider_resource_id, shard) DO UPDATE SET %s;", strings.Join(overviewMetricColumns, ", "), scope, table, shard, strings.Join(dimensions, ", "), strings.Join(metrics, ", "), predicate, strings.Join(updates, ", ")))
+		statements = append(statements, fmt.Sprintf("INSERT INTO overview_totals (scope, source, shard, project_id, api_key_id, attributed_user_id, model_name, provider_id, provider_resource_id, %s) SELECT '%s', '%s', %s, %s, %s WHERE %s ON CONFLICT (scope, source, project_id, api_key_id, attributed_user_id, model_name, provider_id, provider_resource_id, shard) DO UPDATE SET %s;", strings.Join(metricColumns, ", "), scope, table, shard, strings.Join(dimensions, ", "), strings.Join(metrics, ", "), predicate, strings.Join(updates, ", ")))
 	}
 	return strings.Join(statements, "\n")
 }
@@ -148,6 +173,9 @@ func overviewRowMetricValues(table, row string) map[string]string {
 		values["estimated_cost_usd"] = "COALESCE(" + row + ".cost_usd, 0)"
 	} else {
 		values["request_count"] = "CASE WHEN COALESCE(" + row + ".project_id, '') <> 'admin_playground' THEN 1 ELSE 0 END"
+		// Success matches the backend KPI: status < 400. Caller cancellations
+		// (499/request_cancelled) count as traffic but neither success nor error.
+		values["successes"] = "CASE WHEN COALESCE(" + row + ".project_id, '') <> 'admin_playground' AND " + row + ".status_code < 400 THEN 1 ELSE 0 END"
 		values["errors"] = "CASE WHEN COALESCE(" + row + ".project_id, '') <> 'admin_playground' AND " + row + ".status_code >= 400 AND NOT (" + row + ".status_code = 499 AND COALESCE(" + row + ".error_code, '') = 'request_cancelled') THEN 1 ELSE 0 END"
 	}
 	return values
@@ -156,8 +184,12 @@ func overviewRowMetricValues(table, row string) map[string]string {
 const overviewSQLiteAmountOverflow = "ABS(estimated_cost_usd) > 1.7976931348623157e308 OR ABS(cost_compensation) > 1.7976931348623157e308"
 
 func overviewSQLiteOverflowSQL(table, row string) string {
-	conditions := make([]string, 0, len(overviewMetricColumns))
-	for _, column := range overviewMetricColumns {
+	return overviewSQLiteOverflowSQLFor(table, row, overviewMetricColumns)
+}
+
+func overviewSQLiteOverflowSQLFor(table, row string, metricColumns []string) string {
+	conditions := make([]string, 0, len(metricColumns))
+	for _, column := range metricColumns {
 		if column != "estimated_cost_usd" && column != "cost_compensation" {
 			conditions = append(conditions, "typeof("+column+") = 'real'")
 		}
@@ -178,8 +210,12 @@ func overviewSQLiteOverflowSQL(table, row string) string {
 }
 
 func overviewMetricUpdates(driver string) []string {
-	updates := make([]string, len(overviewMetricColumns))
-	for i, column := range overviewMetricColumns {
+	return overviewMetricUpdatesFor(driver, overviewMetricColumns)
+}
+
+func overviewMetricUpdatesFor(driver string, metricColumns []string) []string {
+	updates := make([]string, len(metricColumns))
+	for i, column := range metricColumns {
 		expression := "overview_totals." + column + " + excluded." + column
 		if driver == "sqlite" && column == "cost_compensation" {
 			expression += ` + CASE WHEN ABS(overview_totals.estimated_cost_usd) >= ABS(excluded.estimated_cost_usd)
