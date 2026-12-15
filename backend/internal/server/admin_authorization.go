@@ -1070,6 +1070,8 @@ func (s *Server) validateScopedResourceMutation(user AdminUser, kind string, res
 		return s.validateProjectMemberMutation(user, resourceID, req)
 	}
 	if kind == userModelAccessResourceKind {
+		// Validation rewrites the model fields it canonicalizes (same map, passed
+		// by reference), so the stored scope keeps the catalog spelling.
 		return s.validateUserModelAccessMutation(user, resourceID, req)
 	}
 	var quotaFields map[string]any

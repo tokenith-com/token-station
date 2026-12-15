@@ -1,4 +1,5 @@
 import { capture, expect, test } from "./harness";
+import { user } from "./fixtures/shell";
 
 for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "english"] as const) {
   test.describe(`request-diagnostics ${scenario}`, () => {
@@ -8,6 +9,7 @@ for (const scenario of ["agent", "error", "historical", "truncated", "mobile", "
       const log = { id: "diagnostic-log", request_id: "diagnostic-request", model: "fixture-agent-model", status_code: scenario === "error" ? 504 : 200, error_code: scenario === "error" ? "provider_stream_idle" : "", latency_ms: 1200, created_at: "2026-09-07T01:00:00Z" };
       api.respond("GET", "/api/admin/api-keys", { data: [] });
       api.respond("GET", "/api/admin/audit/events", { data: [] });
+      api.respond("GET", "/api/admin/users", { data: [user] });
       api.define("GET", "/api/admin/audit/requests", () => ({ json: { data: [log], pagination: { page: 1, page_size: 20, total: 1, total_pages: 1 }, summary: { all: 1, ok: scenario === "error" ? 0 : 1, error: scenario === "error" ? 1 : 0, average_latency_ms: 1200 } } }), query => { expect(query.get("page")).toBe("1"); expect(query.get("status")).toBe("all"); });
       const request = { model: log.model, stream: true, max_tokens: 0, messages: [{ role: "user", content: "Synthetic diagnostic prompt" }], tools: [{ type: "function", function: { name: "fixture_tool", parameters: { type: "object" } } }], agent_extension: { enabled: false, value: null } };
       const response = scenario === "historical" ? { stream: true, captured: false } : { stream: true, captured: true, capture_kind: "bounded_sse_events", terminal_observed: scenario !== "error", truncated: false, events: [{ event: "message", data: { choices: [{ delta: { content: "Synthetic diagnostic response" } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } } }, ...(scenario === "error" ? [] : [{ event: "message", data: "[DONE]" }])] };

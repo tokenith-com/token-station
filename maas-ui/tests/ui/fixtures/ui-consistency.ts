@@ -46,6 +46,9 @@ export function installConsistencyReads(
     reads(["providers"]);
   }
 
+  // Admins load the user directory on the request log for the account filter.
+  if (has("audit")) api.respond("GET", "/api/admin/users", { data: [user] });
+
   if (has("overview", "providers", "audit", "projects")) {
     api.define("GET", "/api/admin/audit/requests", () => ({ json: {
       data: [request],

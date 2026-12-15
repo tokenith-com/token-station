@@ -428,7 +428,7 @@ func usageSummaryLog(id string, projectID string, apiKeyID string, attributedUse
 func assertUsageSummaryEqual(t *testing.T, actual map[string]any, expected map[string]any) {
 	t.Helper()
 	for _, key := range []string{
-		"request_count", "usage_record_count", "input_tokens", "cached_input_tokens", "cache_write_input_tokens",
+		"request_count", "success_count", "usage_record_count", "input_tokens", "cached_input_tokens", "cache_write_input_tokens",
 		"output_tokens", "reasoning_output_tokens", "total_tokens", "estimated_cost_usd", "errors",
 	} {
 		actualNumber := usageSummaryNumber(t, actual[key])

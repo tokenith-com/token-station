@@ -2,7 +2,7 @@ import { expectFilterRow, expectTableEmpty, expectTokenCss } from "./shared-layo
 import { inspectSelectGeometry } from "./ui-inspection";
 import { readFile } from "node:fs/promises";
 import { capture, expect, test } from "./harness";
-import { model as fixtureModel } from "./fixtures/shell";
+import { model as fixtureModel, user } from "./fixtures/shell";
 
 test("audit uses one full-width list and a single empty state", async ({ api, page }, info) => {
   api.define("GET", "/api/admin/audit/requests", () => ({ json: {
@@ -14,10 +14,11 @@ test("audit uses one full-width list and a single empty state", async ({ api, pa
     expect(["all", "error"]).toContain(query.get("status"));
     expect(["", "synthetic"]).toContain(query.get("q"));
     if (query.has("model")) expect(query.get("model")).toBe(fixtureModel.name);
-    expect([...query.keys()].every(key => ["page", "page_size", "status", "q", "since", "until", "model"].includes(key))).toBe(true);
+    expect([...query.keys()].every(key => ["page", "page_size", "status", "q", "since", "until", "model", "account_user_id"].includes(key))).toBe(true);
   });
   api.respond("GET", "/api/admin/audit/events", { data: [] });
   api.respond("GET", "/api/admin/api-keys", { data: [] });
+  api.respond("GET", "/api/admin/users", { data: [user] });
   await page.goto("/audit/");
   const history = page.locator(".request-history");
   await expect(history.locator(".metric").filter({ hasText: "总请求" }).locator(".metric-value")).toHaveText("0");

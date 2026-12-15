@@ -7,6 +7,7 @@ export type AuditRequestPageParameters = {
 	status: AuditRequestStatus;
 	query: string;
 	model?: string;
+	accountUserID?: string;
 	apiKeyID?: string;
 	since?: string;
 	until?: string;
@@ -34,6 +35,7 @@ export function auditRequestPagePath(parameters: AuditRequestPageParameters) {
 	query.set("status", parameters.status);
 	query.set("q", parameters.query.trim());
 	if (parameters.model?.trim()) query.set("model", parameters.model.trim());
+	if (parameters.accountUserID?.trim()) query.set("account_user_id", parameters.accountUserID.trim());
 	if (parameters.apiKeyID?.trim()) query.set("api_key_id", parameters.apiKeyID.trim());
 	if (parameters.range) query.set("range", parameters.range);
 	if (parameters.since) query.set("since", parameters.since);

@@ -385,6 +385,8 @@ for (const operator of allOperators) {
       });
       if (operator.role === "consumer") api.respond("GET", "/api/admin/wallet", { balance_micros: 0, available_micros: 0 });
       api.respond("GET", "/api/admin/audit/events", { data: [] });
+      // Admins and team leaders load the user directory for the account filter.
+      if (["admin", "team_leader"].includes(operator.role)) api.respond("GET", "/api/admin/users", { data: [user] });
       api.define("GET", "/api/admin/audit/requests", ({ query }) => {
         const pageNumber = Number(query.get("page"));
         const search = query.get("q");

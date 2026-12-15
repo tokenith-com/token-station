@@ -7,6 +7,8 @@ export const auditFilterTranslations = {
     "最近 1 小时": "Last hour",
     "最近 24 小时": "Last 24 hours",
     "按模型筛选": "Filter by model",
+    "账户筛选": "Account filter",
+    "全部账户": "All accounts",
   },
   ja: {
     "重置": "リセット",
@@ -16,5 +18,7 @@ export const auditFilterTranslations = {
     "最近 1 小时": "過去 1 時間",
     "最近 24 小时": "過去 24 時間",
     "按模型筛选": "モデルで絞り込み",
+    "账户筛选": "アカウントフィルター",
+    "全部账户": "すべてのアカウント",
   },
 };

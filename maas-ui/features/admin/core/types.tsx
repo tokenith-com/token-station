@@ -1050,6 +1050,9 @@ export type RequestLogSummary = {
 
 export type RequestLogPage = {
   data: RequestLog[];
+  // Billing account label per request ID, resolved server-side for members who
+  // cannot read the user directory.
+  accounts?: Record<string, string>;
   pagination: RequestLogPagination;
   summary: RequestLogSummary;
 };

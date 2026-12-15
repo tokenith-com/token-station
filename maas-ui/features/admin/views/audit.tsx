@@ -4,7 +4,7 @@ import { ResponseUsageDetails } from "./response-usage-details";
 import { RequestPayloadViewer } from "./request-payload-viewer";
 import { RequestErrorSummary } from "./request-error-summary";
 import { Activity, AlertCircle, Check, Copy, Gauge, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { appRole, canViewAdminAudit } from "../core/navigation";
 import { type AdminUser, type ApiContext, type AppData, type AppRole, type RequestDetail, type RequestLog, type RequestLogPage, type RequestLogPagination, type RequestLogSummary, type RequestPayloadLog } from "../core/types";
 import { auditRequestPagePath, auditRequestTimeRangeParameters, type AuditRequestStatus, type AuditRequestTimeRange } from "../domain/audit-request-page";
@@ -28,6 +28,8 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
   const [statusFilter, setStatusFilter] = useState<AuditRequestStatus>("all");
   const [timeRange, setTimeRange] = useState<AuditRequestTimeRange>(() => memberRequestLogViewFor(user) ? "today" : "all");
   const [modelFilter, setModelFilter] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
+  const [requestAccounts, setRequestAccounts] = useState<Record<string, string>>({});
   const [requestLogs, setRequestLogs] = useState<RequestLogPage["data"]>([]);
   const [requestPage, setRequestPage] = useState(1);
   const [requestRevision, setRequestRevision] = useState(0);
@@ -46,6 +48,34 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
     () => [...new Set([...data.models.map((model) => model.name), ...data.logs.map((log) => log.model)].filter(Boolean))].sort((left, right) => left.localeCompare(right)),
     [data.logs, data.models],
   );
+  // Members cannot read the user directory, so only admins and team leaders
+  // with a visible user list can narrow request logs by account.
+  const accountOptions = useMemo(
+    () => data.users
+      .filter((member) => member.id)
+      .map((member) => ({ id: member.id, label: ownerUserLabel(data, member.id) }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+    [data],
+  );
+  const canFilterByAccount = !memberRequestLogView && accountOptions.length > 0;
+  // Account labels read "Name / Email" and vary in length, so the select is
+  // sized from its longest label to avoid clipping. The CSS caps the width to
+  // keep the rest of the toolbar in one row.
+  const accountSelectRef = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => {
+    const select = accountSelectRef.current;
+    if (!select) return;
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return;
+    context.font = getComputedStyle(select).font;
+    const padding = parseFloat(getComputedStyle(select).paddingInlineEnd) || 0;
+    const longest = accountOptions.reduce(
+      (width, account) => Math.max(width, context.measureText(account.label).width),
+      0,
+    );
+    const wrapper = select.parentElement;
+    if (wrapper) wrapper.style.width = longest > 0 ? `${Math.ceil(longest + padding + 1)}px` : "";
+  }, [accountOptions]);
 
   useEffect(() => {
     if (!showAdminAudit && activeAuditTab === "admin") {
@@ -70,6 +100,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
         status: statusFilter,
         query,
         model: modelFilter,
+        accountUserID: canFilterByAccount ? accountFilter : "",
         ...requestTimeRange,
       }), { signal: controller.signal })
         .then(async (resp) => {
@@ -83,6 +114,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
           setRequestLogs(Array.isArray(payload?.data) ? payload.data : []);
           setRequestPagination(pagination);
           setRequestSummary({ ...emptyRequestLogSummary(), ...(payload?.summary ?? {}) });
+          setRequestAccounts(payload.accounts ?? {});
           const lastPage = Math.max(1, Number(pagination.total_pages) || 1);
           if (requestPage > lastPage) setRequestPage(lastPage);
         })
@@ -98,7 +130,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [activeAuditTab, api, modelFilter, query, requestPage, requestPageSize, requestRevision, statusFilter, timeRange]);
+  }, [accountFilter, activeAuditTab, api, canFilterByAccount, modelFilter, query, requestPage, requestPageSize, requestRevision, statusFilter, timeRange]);
 
   const requestLogPagination = useMemo<PaginationState>(() => {
     const pageCount = Math.max(1, requestPagination.total_pages);
@@ -242,6 +274,18 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                   >
                     {timeFilters.map((filter) => <option key={filter.key} value={filter.key}>{filter.label}</option>)}
                   </Select>
+                  {canFilterByAccount ? (
+                    <Select
+                      aria-label={tx("账户筛选")}
+                      className="request-account-filter"
+                      ref={accountSelectRef}
+                      value={accountFilter}
+                      onChange={(event) => { setAccountFilter(event.target.value); setRequestPage(1); }}
+                    >
+                      <option value="">{tx("全部账户")}</option>
+                      {accountOptions.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
+                    </Select>
+                  ) : null}
                   <Select
                     aria-label={tx("模型筛选")}
                     value={modelFilter}
@@ -251,11 +295,12 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                     {availableModels.map((model) => <option key={model} value={model}>{model}</option>)}
                   </Select>
                 </div>
-                <Button variant="ghost" disabled={!query && statusFilter === "all" && timeRange === "all" && !modelFilter} onClick={() => {
+                <Button variant="ghost" disabled={!query && statusFilter === "all" && timeRange === "all" && !modelFilter && !accountFilter} onClick={() => {
                   setQuery("");
                   setStatusFilter("all");
                   setTimeRange("all");
                   setModelFilter("");
+                  setAccountFilter("");
                   setRequestPage(1);
                 }}>{tx("重置")}</Button>
                 <RefreshButton onClick={() => setRequestRevision((value) => value + 1)} refreshing={requestListLoading} />
@@ -270,6 +315,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                           <th scope="col">{tx("模型与请求 ID")}</th>
                           <th scope="col">{tx("Provider")}</th>
                           <th scope="col">{tx("时间")}</th>
+                          {canFilterByAccount ? <th scope="col">{tx("账户")}</th> : null}
                           <th scope="col" data-numeric="true">{tx("Token / 成本")}</th>
                           <th scope="col" data-numeric="true">{tx("状态码 / 延迟")}</th>
                           <th scope="col">{tx("操作")}</th>
@@ -277,7 +323,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                       </thead>
                       <tbody>
                         {(requestListError || requestListLoading || requestLogs.length === 0) && (
-                          <EmptyTableRow columns={6}>
+                          <EmptyTableRow columns={canFilterByAccount ? 7 : 6}>
                             {requestListError ? <Alert>{requestListError}</Alert>
                               : <EmptyState title={requestListLoading ? tx("加载中") : tx("没有匹配的请求记录")} />}
                           </EmptyTableRow>
@@ -294,6 +340,7 @@ export function AuditView({ api, data, user }: { api: ApiContext; data: AppData;
                             </td>
                             <td>{providerAuditLabel(data, log)}</td>
                             <td>{formatTime(log.created_at)}</td>
+                            {canFilterByAccount ? <td className="request-log-account">{requestAccounts[log.request_id] || requestAccountLabel(data, log)}</td> : null}
                             <td data-numeric="true">
                               {log.usage_record_count ? (
                                 <div className="stacked-cell">

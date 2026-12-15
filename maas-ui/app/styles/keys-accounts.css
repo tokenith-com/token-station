@@ -892,6 +892,16 @@
   line-height: 1.6;
 }
 
+/* Stack the Key step's intro, search and table with one shared rhythm. */
+.quick-access-key-step {
+  display: grid;
+  gap: 12px;
+}
+
+.quick-access-key-step > p {
+  margin: 0;
+}
+
 .quick-access-search {
   width: min(100%, 370px);
   padding: 0 11px;
@@ -1005,9 +1015,25 @@
   gap: 5px;
 }
 
+/* Intro, filters and picker share one left-aligned rhythm. */
+.quick-access-model-step {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.quick-access-model-step > p {
+  margin: 0;
+}
+
+.quick-access-model-filters {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 .quick-access-model-picker {
   height: 420px;
-  margin-top: 14px;
+  margin-top: 2px;
   border: 1px solid var(--border-2);
   display: grid;
   grid-template-columns: minmax(300px, 47%) 1fr;

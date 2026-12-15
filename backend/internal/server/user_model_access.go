@@ -70,11 +70,11 @@ func userModelAccessReasons(access userModelAccess, modelName string) []string {
 	}
 	switch access.Mode {
 	case ModelAccessModeRestricted:
-		if !access.Allowed[modelName] {
+		if !modelSetContains(access.Allowed, modelName) {
 			return []string{"user_model_not_allowed"}
 		}
 	case ModelAccessModeExcluded:
-		if access.Excluded[modelName] {
+		if modelSetContains(access.Excluded, modelName) {
 			return []string{"user_model_excluded"}
 		}
 	}
@@ -104,20 +104,43 @@ func (s *Server) validateUserModelAccessMutation(user AdminUser, resourceID stri
 		return NewHTTPError(http.StatusForbidden, "model_access_forbidden", "Team leader can only manage model access for users in own team")
 	}
 	mode := strings.ToLower(strings.TrimSpace(stringField(fields, "model_access_mode")))
+	// The validator writes the resolved catalog spelling back into the request
+	// fields it validates, so the generic resource store persists names that will
+	// match this scope at call time.
 	switch mode {
 	case "", ModelAccessModeInherit:
 		return nil
 	case ModelAccessModeRestricted:
-		selected := modelNameSet(fields["allowed_models"])
+		selected, err := canonicalizeModelNamesAgainst(s.store.ListModels(), s.store.ListRoutes(), modelNamesFromSet(fields["allowed_models"]), true)
+		if err != nil {
+			return err
+		}
 		if len(selected) == 0 {
 			return NewHTTPError(http.StatusBadRequest, "invalid_user_model_access", "A restricted scope needs at least one model")
 		}
-		return s.ensureModelsWithinProjectScope(targetUserID, selected, true)
+		fields["allowed_models"] = selected
+		return s.ensureModelsWithinProjectScope(targetUserID, AllowedModelSet(selected), true)
 	case ModelAccessModeExcluded:
-		return s.ensureModelsWithinProjectScope(targetUserID, modelNameSet(fields["excluded_models"]), false)
+		excluded, err := canonicalizeModelNamesAgainst(s.store.ListModels(), nil, modelNamesFromSet(fields["excluded_models"]), false)
+		if err != nil {
+			return err
+		}
+		fields["excluded_models"] = excluded
+		return s.ensureModelsWithinProjectScope(targetUserID, AllowedModelSet(excluded), false)
 	default:
 		return NewHTTPError(http.StatusBadRequest, "invalid_user_model_access", "model_access_mode must be inherit, restricted, or excluded")
 	}
+}
+
+// modelNamesFromSet returns the names a multi-select field holds so they can be
+// canonicalized and written back in the stored spelling.
+func modelNamesFromSet(value any) []string {
+	set := modelNameSet(value)
+	names := make([]string, 0, len(set))
+	for name := range set {
+		names = append(names, name)
+	}
+	return names
 }
 
 // ensureModelsWithinProjectScope checks every project the user belongs to. A
@@ -165,10 +188,10 @@ func (s *Server) projectsForUserModelScope(userID string) []Project {
 
 func modelAllowedByProjectScope(project Project, modelName string) bool {
 	hydrateProject(&project)
-	if project.ModelAccessMode == ModelAccessModeRestricted && !AllowedModelSet(project.AllowedModels)[modelName] {
+	if project.ModelAccessMode == ModelAccessModeRestricted && !modelSetContains(AllowedModelSet(project.AllowedModels), modelName) {
 		return false
 	}
-	if project.ModelAccessMode == ModelAccessModeExcluded && AllowedModelSet(project.ExcludedModels)[modelName] {
+	if project.ModelAccessMode == ModelAccessModeExcluded && modelSetContains(AllowedModelSet(project.ExcludedModels), modelName) {
 		return false
 	}
 	return true

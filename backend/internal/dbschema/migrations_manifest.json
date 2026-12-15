@@ -337,6 +337,15 @@
       "checksum": "tokenhub-schema-normalize-admin-user-appearance-v1",
       "lock_timeout_seconds": 30,
       "statement_budget": 2
+    },
+    {
+      "version": 39,
+      "name": "add-overview-success-metric",
+      "phase": "expand",
+      "dialect": "",
+      "checksum": "tokenhub-schema-overview-success-metric-v1",
+      "lock_timeout_seconds": 30,
+      "statement_budget": 40
     }
   ]
 }

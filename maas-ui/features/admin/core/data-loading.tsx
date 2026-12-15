@@ -149,6 +149,7 @@ export function loadPlanForView(user: AdminUser, view: ViewKey): LoadPlan {
       plan.overview = true;
       plan.models = can("models") || appRole(user.role) === "security";
       plan.keys = can("api-keys");
+      plan.users = appRole(user.role) === "admin" || appRole(user.role) === "team_leader";
       plan.auditEvents = canViewAdminAudit(user);
       break;
     case "providers":

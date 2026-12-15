@@ -27,6 +27,7 @@ func (s *Server) handleAdminRequestLogs(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, err)
 		return
 	}
+	s.attachRequestLogAccounts(page.Data, &page.Accounts)
 	if !s.canViewGlobalOperations(user) {
 		for index := range page.Data {
 			page.Data[index].ProviderCostUSD = 0
@@ -86,6 +87,16 @@ func (s *Server) requestLogQueryForUser(user AdminUser, r *http.Request) (Reques
 	if query.Status != "all" && query.Status != "ok" && query.Status != "error" {
 		return RequestLogQuery{}, NewHTTPError(http.StatusBadRequest, "invalid_request", "status must be all, ok, or error")
 	}
+	if rawAccount := strings.TrimSpace(r.URL.Query().Get("account_user_id")); rawAccount != "" {
+		userID := rawAccount
+		for _, candidate := range s.store.ListAdminUsers() {
+			if candidate.ID == rawAccount || candidate.Username == rawAccount || candidate.Email == rawAccount {
+				userID = candidate.ID
+				break
+			}
+		}
+		query.AccountUserIDs = []string{userID}
+	}
 	apiKeyID := strings.TrimSpace(r.URL.Query().Get("api_key_id"))
 	if apiKeyID != "" {
 		key, err := s.findAPIKey(apiKeyID)
@@ -120,6 +131,19 @@ func parseRequestLogQueryTime(name, value string) (time.Time, error) {
 		return time.Time{}, NewHTTPError(http.StatusBadRequest, "invalid_request", name+" must be an RFC3339 timestamp")
 	}
 	return parsed.UTC(), nil
+}
+
+// attachRequestLogAccounts resolves the billing account label for each row.
+// Members cannot read the user directory, so the labels travel with the page.
+func (s *Server) attachRequestLogAccounts(logs []RequestLog, accounts *map[string]string) {
+	labels := make(map[string]string, len(logs))
+	for index := range logs {
+		if logs[index].RequestID == "" {
+			continue
+		}
+		labels[logs[index].RequestID] = s.accountDisplayName(logs[index])
+	}
+	*accounts = labels
 }
 
 func positiveRequestLogQueryInt(value string, fallback int) (int, error) {

@@ -116,7 +116,7 @@ function RoleOverviewContent({ data, user }: { data: AppData; user: AdminUser })
 
         </SummaryGrid>
 
-        <SummaryGrid>
+        <SummaryGrid layout="stretch">
           <UsageCostRankPanel title="模型成本排行" empty="暂无模型成本数据" rows={modelCostRows} />
           <UsageCostRankPanel title="API Key 成本排行" empty="暂无 API Key 成本数据" rows={apiKeyRows} />
           <SummaryPanel
@@ -331,31 +331,36 @@ export function TokenMixPanel({ input, output, total }: { input: number; output:
         <span>{tx("总 Token")}</span>
         <strong>{compactNumber(total)}</strong>
       </div>
-      {rows.map((row) => {
-        const percent = (row.value / safeTotal) * 100;
-        return (
-          <div className="token-mix-row" key={row.label}>
-            <div>
-              <span><i className={row.className} />{tx(row.label)}</span>
-              <strong>{compactNumber(row.value)} <em>{percent.toFixed(percent >= 10 ? 0 : 1)}%</em></strong>
+      <div className="token-mix-rows">
+        {rows.map((row) => {
+          const percent = (row.value / safeTotal) * 100;
+          return (
+            <div className="token-mix-row" key={row.label}>
+              <div>
+                <span><i className={row.className} />{tx(row.label)}</span>
+                <strong>{compactNumber(row.value)} <em>{percent.toFixed(percent >= 10 ? 0 : 1)}%</em></strong>
+              </div>
+              <span className="token-mix-bar"><span className={row.className} style={{ width: `${Math.max(1, percent)}%` }} /></span>
             </div>
-            <span className="token-mix-bar"><span className={row.className} style={{ width: `${Math.max(1, percent)}%` }} /></span>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
 
+const usageRankSlots = 5;
+
 export function UsageCostRankPanel({ title, empty, rows }: { title: string; empty: string; rows: UsageDashboardRankRow[] }) {
   const ui = useCustomerTerminology();
   const max = Math.max(...rows.map((row) => row.cost || row.total_tokens), 1);
+  const slots = Math.max(usageRankSlots, rows.length);
   return (
     <SummaryPanel
       heading={ui(title)}
       description={tx("按估算成本降序")}
     >
-      <div className="usage-rank-list">
+      <div className="usage-rank-list" data-slots={slots}>
         {rows.length ? rows.map((row, index) => {
           const value = row.cost || row.total_tokens;
           const width = Math.max(4, (value / max) * 100);

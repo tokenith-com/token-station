@@ -72,9 +72,11 @@ func (s *GormStore) createProject(project Project, requireActiveTeam bool) (Proj
 	project.UpdatedAt = now
 	project.Teams = nil
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		if err := validateProjectModelAccess(tx, project.AllowedModels, project.ExcludedModels); err != nil {
+		allowed, excluded, err := canonicalizeProjectModelAccess(tx, project.AllowedModels, project.ExcludedModels)
+		if err != nil {
 			return err
 		}
+		project.AllowedModels, project.ExcludedModels = allowed, excluded
 		if strings.TrimSpace(project.TeamID) != "" {
 			team, err := lockTeamForMutation(tx, project.TeamID)
 			if err != nil {
@@ -161,10 +163,11 @@ func (s *GormStore) UpdateProject(id string, patch Project) (Project, error) {
 			if err != nil {
 				return err
 			}
-			if err := validateProjectModelAccess(tx, allowed, excluded); err != nil {
+			canonicalAllowed, canonicalExcluded, err := canonicalizeProjectModelAccess(tx, allowed, excluded)
+			if err != nil {
 				return err
 			}
-			project.ModelAccessMode, project.AllowedModels, project.ExcludedModels = mode, allowed, excluded
+			project.ModelAccessMode, project.AllowedModels, project.ExcludedModels = mode, canonicalAllowed, canonicalExcluded
 		}
 		project.DefaultQuotaRef = patch.DefaultQuotaRef
 		project.UpdatedAt = time.Now().UTC()
@@ -495,7 +498,12 @@ func (s *GormStore) CreateAPIKey(projectID string, key APIKey, rawSecret string)
 		return APIKey{}, "", err
 	}
 	if strings.TrimSpace(key.ModelAccessMode) != "" {
-		if err := validateDirectoryModels(s.db, allowed); err != nil {
+		canonical, err := canonicalizeDirectoryModels(s.db, allowed)
+		if err != nil {
+			return APIKey{}, "", err
+		}
+		mode, allowed, err = normalizeModelAccess(mode, canonical)
+		if err != nil {
 			return APIKey{}, "", err
 		}
 	}
@@ -630,7 +638,12 @@ func (s *GormStore) UpdateAPIKey(id string, patch APIKey) (APIKey, error) {
 				return err
 			}
 			if strings.TrimSpace(patch.ModelAccessMode) != "" {
-				if err := validateDirectoryModels(tx, allowed); err != nil {
+				canonical, err := canonicalizeDirectoryModels(tx, allowed)
+				if err != nil {
+					return err
+				}
+				mode, allowed, err = normalizeModelAccess(mode, canonical)
+				if err != nil {
 					return err
 				}
 			}

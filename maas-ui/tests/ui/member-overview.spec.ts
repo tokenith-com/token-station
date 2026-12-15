@@ -51,6 +51,13 @@ for (const role of ["team_leader", "user", "consumer"] as const) {
       const widths = await bottom.locator(":scope > [data-ui=summary-panel]").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
       expect(widths).toHaveLength(3);
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+      // Every card stretches to the tallest one, and rows inside share one height.
+      const heights = await bottom.locator(":scope > [data-ui=summary-panel]").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+      expect(heights).toHaveLength(3);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+      const rankRowHeights = await bottom.locator(".usage-rank-row").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+      expect(rankRowHeights.length).toBeGreaterThan(1);
+      expect(Math.max(...rankRowHeights) - Math.min(...rankRowHeights)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await chartGrid.scrollIntoViewIfNeeded();
       await capture(page, info, chartGrid, `member-overview-chart-${role}`, "成员总览：第二行两张卡片", "section");

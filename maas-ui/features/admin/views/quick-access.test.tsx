@@ -44,15 +44,17 @@ describe("quick access model capabilities", () => {
   it("selects a visible type and resets tool mode when switching models", () => {
     const { props } = setup();
     render(<QuickAccessView {...props} />);
-    const filters = screen.getByRole("combobox", { name: "模型能力筛选" });
-    fireEvent.change(filters, { target: { value: "chat" } });
+    const filters = within(screen.getByRole("tablist", { name: "模型能力筛选" }));
+    fireEvent.click(filters.getByRole("tab", { name: "对话" }));
+    expect(filters.getByRole("tab", { name: "对话" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("combobox", { name: "模型能力筛选" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
     fireEvent.click(screen.getByRole("tab", { name: "AI 工具接入" }));
     expect(screen.getByRole("tab", { name: "AI 工具接入" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("combobox", { name: "使用方式" })).not.toBeInTheDocument();
     expect(screen.getByText(/export OPENAI_API_KEY/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /选择模型/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "模型能力筛选" }), { target: { value: "embedding" } });
+    fireEvent.click(screen.getByRole("tab", { name: "向量" }));
     fireEvent.click(screen.getByRole("button", { name: "选择此模型并继续" }));
     expect(within(screen.getByRole("tablist", { name: "使用方式" })).queryByRole("tab", { name: "AI 工具接入" })).not.toBeInTheDocument();
     expect(document.querySelector("pre")?.textContent).toContain("/v1/embeddings");

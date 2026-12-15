@@ -60,15 +60,7 @@ func (s *Server) redactProviderCostsForUser(user AdminUser, detail map[string]an
 // billed to. The detail payload carries it so a member can name the account
 // without the identity permission that the user directory requires.
 func (s *Server) accountDisplayName(log RequestLog) string {
-	userID := strings.TrimSpace(log.AttributedUserID)
-	if userID == "" {
-		if key, ok := s.store.GetAPIKey(log.APIKeyID); ok {
-			userID = strings.TrimSpace(usageAttributionUserID(key, Project{OwnerUserID: projectOwnerID(s.store, log.ProjectID)}))
-		}
-	}
-	if userID == "" {
-		userID = projectOwnerID(s.store, log.ProjectID)
-	}
+	userID := s.requestLogAccountUserID(log)
 	if userID == "" {
 		return ""
 	}
@@ -83,6 +75,22 @@ func (s *Server) accountDisplayName(log RequestLog) string {
 		name = strings.TrimSpace(user.Username)
 	}
 	return strings.TrimSpace(strings.Join(nonEmptyStrings(name, user.Email), " / "))
+}
+
+// requestLogAccountUserID resolves the user whose account a request was billed
+// to: the recorded attribution, then the API key's effective owner, then the
+// project owner.
+func (s *Server) requestLogAccountUserID(log RequestLog) string {
+	userID := strings.TrimSpace(log.AttributedUserID)
+	if userID == "" {
+		if key, ok := s.store.GetAPIKey(log.APIKeyID); ok {
+			userID = strings.TrimSpace(usageAttributionUserID(key, Project{OwnerUserID: projectOwnerID(s.store, log.ProjectID)}))
+		}
+	}
+	if userID == "" {
+		userID = projectOwnerID(s.store, log.ProjectID)
+	}
+	return userID
 }
 
 func projectOwnerID(store Store, projectID string) string {

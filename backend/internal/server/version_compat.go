@@ -20,12 +20,12 @@ type CompatibilityManifest struct {
 
 // CurrentCompatibilityManifest declares the schema required by this release.
 // Versions 12–27 retain the release payment, wallet, and reconciliation history;
-// overview projection and backfill migrations follow at versions 28–36.
+// overview projection and backfill migrations follow at versions 28–39.
 func CurrentCompatibilityManifest() CompatibilityManifest {
 	return CompatibilityManifest{
-		TargetVersion: 38,
-		MinCompatible: 36,
-		MaxCompatible: 38,
+		TargetVersion: 39,
+		MinCompatible: 39,
+		MaxCompatible: 39,
 	}
 }
 

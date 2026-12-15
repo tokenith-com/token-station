@@ -657,14 +657,24 @@
   opacity: 0.6;
 }
 
+/* The total is fixed; the two Token rows split the rest tightly. */
 .token-mix-list {
   display: grid;
-  gap: 16px;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: 8px;
+}
+
+/* Both Token rows sit together right under the total; no stretched gaps. */
+.token-mix-rows {
+  display: grid;
+  align-content: start;
+  gap: 8px;
 }
 
 .token-mix-total {
   border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
+  padding-bottom: 6px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -684,7 +694,9 @@
 
 .token-mix-row {
   display: grid;
-  gap: 8px;
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: 6px;
 }
 
 .token-mix-row > div {
@@ -739,11 +751,22 @@
   gap: 11px;
 }
 
+/* Rankings share equal row tracks so sibling panels line up row for row. */
+.usage-rank-list { align-content: stretch; }
+
+.usage-rank-list[data-slots="1"] { grid-auto-rows: minmax(0, 1fr); }
+.usage-rank-list[data-slots="2"] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.usage-rank-list[data-slots="3"] { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+.usage-rank-list[data-slots="4"] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.usage-rank-list[data-slots="5"] { grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.usage-rank-list[data-slots="6"] { grid-template-rows: repeat(6, minmax(0, 1fr)); }
+
 .usage-rank-row {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
+  align-content: center;
 }
 
 .usage-rank-index {

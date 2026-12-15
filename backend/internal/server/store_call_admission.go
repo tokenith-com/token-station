@@ -57,12 +57,17 @@ func (s *GormStore) admitCallTransaction(ctx context.Context, tx *gorm.DB, key A
 		return admission, ErrAPIKeyExpired
 	}
 	var model Model
-	if err := tx.First(&model, "name = ? AND status = ?", modelName, StatusActive).Error; err != nil {
+	if resolved, resolveErr := resolveModelRecord(tx, modelName, true); resolveErr != nil {
 		return admission, ErrModelNotAllowed
+	} else {
+		model = resolved
 	}
 	// The owning user narrows the project boundary before the key does. This is
 	// resolved from the key, so admission needs no extra query for the caller.
-	if !s.modelAllowedForCall(tx, privateProject, privateKey, modelName) {
+	// Scopes are checked against the resolved catalog name: a client may send any
+	// case, but the grant refers to the one model the catalog stores.
+	callModelName := model.Name
+	if !s.modelAllowedForCall(tx, privateProject, privateKey, callModelName) {
 		return admission, ErrModelNotAllowed
 	}
 	model, err = resolveModelPricingSource(tx, model)

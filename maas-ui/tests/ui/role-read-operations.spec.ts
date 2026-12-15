@@ -142,8 +142,9 @@ for (const operator of [teamOperator, ...personalOperators]) {
       const overview = shellResponses().get("GET /api/admin/overview") as Record<string, unknown>;
       api.replaceResponse("GET", "/api/admin/overview", { ...overview, models: undefined });
       await page.goto("/gateway/");
-      const filter = page.getByRole("combobox", { name: "模型能力筛选", exact: true });
-      await filter.selectOption({ label: "向量" });
+      const filter = page.getByRole("tablist", { name: "模型能力筛选", exact: true });
+      await filter.getByRole("tab", { name: "向量", exact: true }).click();
+      await expect(filter.getByRole("tab", { name: "向量", exact: true })).toHaveAttribute("aria-selected", "true");
       const choices = page.getByRole("listbox", { name: "可用模型", exact: true }).getByRole("option");
       await expect(choices).toHaveCount(1);
       await expect(choices).toContainText(embedding.name);
