@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -85,24 +86,53 @@ func pickResolvedModel(models []Model, name string) (Model, error) {
 	return *matched, nil
 }
 
-// canonicalizeModelNames resolves each requested name to the spelling stored in
-// the catalog. Directory-backed scopes and call routing then compare one
-// canonical string, so a differently-cased request cannot be stored as an entry
-// that never matches the model it was meant for.
-func canonicalizeModelNames(tx *gorm.DB, modelNames []string, activeOnly, requireDirectory bool) ([]string, error) {
+// Scope diagnostics are for administration only. Do not expose catalog state
+// through the public inference endpoints.
+func modelScopeError(name, reason string) *HTTPError {
+	status, code, message := http.StatusNotFound, "model_not_found", "Model %q was not found"
+	switch reason {
+	case "disabled":
+		message = "Model %q is disabled"
+	case "unpublished":
+		status, code, message = http.StatusBadRequest, "model_not_in_directory", "Model %q is not published to the external model directory"
+	case "ambiguous":
+		status, code, message = http.StatusConflict, "model_name_ambiguous", "Model name %q is ambiguous; use the exact stored name"
+	}
+	err := NewHTTPError(status, code, fmt.Sprintf(message, name))
+	err.Details = map[string]string{"model_name": name, "reason": reason}
+	return err
+}
+
+// Only exact names retained in the same project list can bypass validation.
+// Re-resolving them could grant a different model after a rename or deletion.
+func canonicalizeModelNames(tx *gorm.DB, modelNames []string, retained map[string]bool, requireDirectory bool) ([]string, error) {
 	resolved := make([]string, 0, len(modelNames))
 	seen := map[string]bool{}
 	for _, name := range modelNames {
-		model, err := resolveModelRecord(tx, name, activeOnly)
-		if err != nil {
-			return nil, err
+		if !retained[name] {
+			// Resolve before checking status: a disabled exact match must not
+			// silently become a grant for a differently cased active sibling.
+			model, err := resolveModelRecord(tx, name, false)
+			if err != nil {
+				switch AsHTTPError(err).Code {
+				case "model_not_found":
+					return nil, modelScopeError(name, "missing")
+				case "model_name_ambiguous":
+					return nil, modelScopeError(name, "ambiguous")
+				}
+				return nil, err
+			}
+			if model.Status != StatusActive {
+				return nil, modelScopeError(name, "disabled")
+			}
+			if requireDirectory && !modelInExternalDirectory(tx, model) {
+				return nil, modelScopeError(name, "unpublished")
+			}
+			name = model.Name
 		}
-		if requireDirectory && !modelInExternalDirectory(tx, model) {
-			return nil, NewHTTPError(http.StatusBadRequest, "model_not_in_directory", "Model is not published to the external model directory")
-		}
-		if !seen[model.Name] {
-			seen[model.Name] = true
-			resolved = append(resolved, model.Name)
+		if !seen[name] {
+			seen[name] = true
+			resolved = append(resolved, name)
 		}
 	}
 	sort.Strings(resolved)
@@ -147,23 +177,18 @@ func canonicalizeModelNamesAgainst(models []Model, routes []ModelRoute, modelNam
 // model names. The directory is the platform-level publication decision, so an
 // unpublished model cannot be granted to a project or key.
 func canonicalizeDirectoryModels(tx *gorm.DB, modelNames []string) ([]string, error) {
-	return canonicalizeModelNames(tx, modelNames, true, true)
+	return canonicalizeModelNames(tx, modelNames, nil, true)
 }
 
-// canonicalizeActiveModels validates a deny list and returns the stored model
-// names. A deny list only removes access, so it may name any active model.
-func canonicalizeActiveModels(tx *gorm.DB, modelNames []string) ([]string, error) {
-	return canonicalizeModelNames(tx, modelNames, true, false)
-}
-
-// canonicalizeProjectModelAccess constrains a project's allow list to the
-// external model directory and resolves both lists to stored model names.
-func canonicalizeProjectModelAccess(tx *gorm.DB, allowed, excluded []string) ([]string, []string, error) {
-	allowed, err := canonicalizeDirectoryModels(tx, allowed)
+// The previous scope comes from the locked project row, never from the request.
+// Hydration drops inactive lists and normalizes legacy projects with no mode.
+func canonicalizeProjectModelAccess(tx *gorm.DB, previous Project, allowed, excluded []string) ([]string, []string, error) {
+	hydrateProject(&previous)
+	allowed, err := canonicalizeModelNames(tx, allowed, AllowedModelSet(previous.AllowedModels), true)
 	if err != nil {
 		return nil, nil, err
 	}
-	excluded, err = canonicalizeActiveModels(tx, excluded)
+	excluded, err = canonicalizeModelNames(tx, excluded, AllowedModelSet(previous.ExcludedModels), false)
 	if err != nil {
 		return nil, nil, err
 	}

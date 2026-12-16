@@ -489,6 +489,48 @@ test.describe("UI consistency", () => {
     await capture(page, info, dialog, "consistency-project-workspace", "客户项目团队与权限", "viewport");
   });
 
+  test("project model access keeps unavailable rules until explicitly removed", async ({ api, page }, info) => {
+    installConsistencyReads(api, "projects");
+    const team = { id: "fixture-primary", name: "Fixture Team", status: "active" };
+    const previous = ["retired-model", "paused-model", model.name];
+    const next = { ...model, id: "fixture-new", name: "fixture-new" };
+    const models = [model, next, { ...model, id: "fixture-paused", name: "paused-model", status: "disabled" }];
+    const current = {
+      ...project, team_id: team.id, model_access_mode: "restricted", allowed_models: previous,
+      teams: [{ project_id: project.id, team_id: team.id, role: "maintainer", is_primary: true }],
+    };
+    const overview = shellResponses().get("GET /api/admin/overview") as Record<string, unknown>;
+    api.replaceResponse("GET", "/api/admin/overview", { ...overview, projects: [current], models });
+    api.replaceResponse("GET", "/api/admin/resources/teams", { data: [team] });
+    api.replaceResponse("GET", "/api/admin/models", { data: models });
+    api.define("PATCH", `/api/admin/projects/${project.id}`, ({ body }) => {
+      expect(body).toMatchObject({ model_access_mode: "restricted", allowed_models: ["paused-model", model.name, next.name], excluded_models: [] });
+      const saved = { ...current, ...body as typeof current };
+      api.replaceResponse("GET", "/api/admin/overview", { ...overview, projects: [saved], models });
+      return { json: saved };
+    });
+    await page.goto("/projects/");
+    await page.getByRole("button", { name: "查看与配置", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: project.name });
+    await dialog.getByRole("button", { name: "编辑客户项目", exact: true }).click();
+    const warning = dialog.getByRole("alert").filter({ hasText: "以下已选模型当前不可选" });
+    await expect(warning).toContainText("retired-model · 未在目录中找到");
+    await expect(warning).toContainText("paused-model · 已停用");
+    await dialog.getByRole("searchbox", { name: "按模型名称搜索" }).fill(next.name);
+    await dialog.getByRole("checkbox", { name: next.name }).check();
+    await expect(dialog.getByText("已选 4 个模型", { exact: true })).toBeVisible();
+    await inspectUI(dialog, { dialog: "scrolling" });
+    await dialog.locator(".project-model-access").scrollIntoViewIfNeeded();
+    await capture(page, info, dialog, "project-retained-models", "客户项目：保留历史模型并添加新模型", "viewport");
+    await warning.getByRole("button", { name: "移除模型 retired-model" }).click();
+    await expect(warning).not.toContainText("retired-model");
+    await expect(warning).toContainText("paused-model");
+    await dialog.getByRole("button", { name: "保存更改", exact: true }).click();
+    await expect(page.getByText("项目设置已保存", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(`paused-model, ${model.name}, ${next.name}`, { exact: true })).toBeVisible();
+    expect(api.calls.filter(call => call.method !== "GET")).toHaveLength(1);
+  });
+
   test("new project has clean defaults and a fixed footer while the form scrolls", async ({ api, page }, info) => {
     installConsistencyReads(api, "projects");
     await page.setViewportSize({ width: 960, height: 560 });

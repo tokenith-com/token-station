@@ -46,6 +46,31 @@ describe("project workspace model scope", () => {
     expect(screen.queryByText(/项目模型范围由平台管理员统一设置/)).not.toBeInTheDocument();
   });
 
+  it.each(["restricted", "excluded"] as const)("preserves hidden %s rules until explicitly removed", mode => {
+    const field = mode === "restricted" ? "allowed_models" : "excluded_models";
+    const data = emptyData();
+    const base = { id: "visible", name: "visible", status: "active", family: "fixture", modality: "chat" };
+    data.models = [base, { ...base, id: "PAUSED", name: "PAUSED" }, { ...base, id: "paused", name: "paused", status: "disabled" },
+      { ...base, id: "reference", name: "reference", metadata: { source: "tokenhub-standard-catalog" } }];
+    const selected = ["missing", "paused", "reference"];
+    const current = { ...project, id: "prj_consumer", model_access_mode: mode, allowed_models: [], [field]: selected };
+    const onSave = vi.fn();
+    render(<ProjectWorkspace mode="edit" data={data} project={current} loading={false} onClose={vi.fn()} onEdit={vi.fn()} onSave={onSave} onIssueKey={vi.fn()} onAction={vi.fn()} onCreateMember={vi.fn()} onEditMember={vi.fn()} onDeleteMember={vi.fn()} />);
+    expect(screen.getByRole("checkbox", { name: "PAUSED" })).not.toBeChecked();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "visible" } });
+    const warning = screen.getByRole("alert");
+    expect(warning).toHaveTextContent("missing · 未在目录中找到");
+    expect(warning).toHaveTextContent("paused · 已停用");
+    expect(warning).toHaveTextContent("reference · 不在可选目录中");
+    fireEvent.click(screen.getByRole("button", { name: "全选当前搜索结果" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存更改" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ model_access_mode: mode, [field]: [...selected, "visible"] }));
+    fireEvent.click(screen.getByRole("button", { name: "移除模型 paused" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "保存更改" }));
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ [field]: ["missing", "reference", "visible"] }));
+  });
+
   it("shows the platform-owned notice to team leaders", () => {
     renderWorkspace(false);
     expect(document.querySelector(".project-model-access")).toBeNull();

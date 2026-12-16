@@ -3,7 +3,7 @@ import { useCustomerTerminology } from "../i18n/customer-copy";
 import { CircleAlert, FolderKanban, Gauge, KeyRound, Pencil, Plus, ShieldCheck, UsersRound, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { type AdminResource, type ApiContext, type AppData, type Project, type ProjectTeam, type ResourceAction } from "../core/types";
-import { costCenterLabel, costCenterSelectOptions, modelIsInDirectory, ownerUserLabel, projectMembersForProject, teamLabel, teamSelectOptions, userSelectOptions } from "../domain/entities";
+import { costCenterLabel, costCenterSelectOptions, ownerUserLabel, projectMembersForProject, teamLabel, teamSelectOptions, userSelectOptions } from "../domain/entities";
 import { formatNumber } from "../domain/formatting";
 import { approvalTriggerLabel } from "../domain/labels";
 import { countWithUnit, tx } from "../i18n/runtime";
@@ -345,7 +345,7 @@ export function ProjectWorkspace({
                     <ModelAccessList
                       key={draft.model_access_mode}
                       label={draft.model_access_mode === "excluded" ? "项目模型禁用列表" : "项目模型允许列表"}
-                      models={data.models.filter((model) => model.status === "active" && modelIsInDirectory(model, data)).map((model) => model.name)}
+                      data={data}
                       selected={draft.model_access_mode === "excluded" ? draft.excluded_models : draft.allowed_models}
                       onChange={(models) => setDraft((current) => ({ ...current, [current.model_access_mode === "excluded" ? "excluded_models" : "allowed_models"]: models }))}
                     />
