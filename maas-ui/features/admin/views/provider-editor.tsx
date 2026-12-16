@@ -1,4 +1,4 @@
-import { RequiredMark, Alert, Textarea, Button, Select, Input, ModalFrame, FilterBar } from "@/components/ui";
+import { RequiredMark, Alert, Textarea, Button, Select, Input, ModalFrame, Tab, Tabs } from "@/components/ui";
 import { ModelCatalogNotices } from "./model-catalog-notices";
 import { preserveRetrievalCatalog } from "../domain/retrieval-settings";
 import { X, AlertCircle, Ban, Check, Copy } from "lucide-react";
@@ -35,6 +35,11 @@ import { providerHeaderFormError, providerHeadersFormValue, providerHeadersPaylo
 import { isProviderAccountResourceForData, isProviderAccountResourceTypeForData } from "../domain/provider-resource-types";
 import { formatImageGenerationCapability, formatImageGenerationCapabilityTag, formatQuotaPercent, launchProviderAccountAuthorization, type ProviderAccountOAuthAction, ProviderAccountDetails, providerAccountQuotaIsLimited, providerAccountQuotaMetrics, providerAccountQuotaPrimaryWindow, providerAccountQuotaSecondaryWindow, providerAccountQuotaStatusLabel, ProviderAccountTokenRenewal, providerAccountQuotaUsedPercent, ProviderOAuthAuthorizationRow, ProviderOAuthCallbackModal, ProviderOAuthNoticeModal, providerResourceAccountLabel, QuotaMetric, quotaWindowResetLabel } from "./provider-account-ui";
 type ProviderEditTab = "connect" | "models" | "advanced";
+const providerEditTabs: { value: ProviderEditTab; label: string }[] = [
+  { value: "connect", label: "连接" },
+  { value: "models", label: "模型" },
+  { value: "advanced", label: "高级" },
+];
 type ProviderAccountConfirmation = { action: "enable" | "disable" | "delete"; resource: ProviderResource };
 const deleteAccountConfirmationPhrase = "DELETE THIS ACCOUNT";
 const emptyProviderAdapters: AdapterDescriptor[] = [], emptyPluginDescriptors: PluginDescriptor[] = [], emptyProviderResources: ProviderResource[] = [];
@@ -1099,13 +1104,13 @@ export function ProviderUpsertModal({
               </div>
             ) : null}
             {mode === "edit" ? (
-              <FilterBar>
-                <Select aria-label={tx("Provider 编辑区")} value={editTab} onChange={event => setEditTab(event.target.value as ProviderEditTab)}>
-                  <option value="connect">{tx("连接")}</option>
-                  <option value="models">{tx("模型")}</option>
-                  <option value="advanced">{tx("高级")}</option>
-                </Select>
-              </FilterBar>
+              <Tabs aria-label={tx("Provider 编辑区")} className="provider-editor-tabs" data-wrap>
+                {providerEditTabs.map(tab => (
+                  <Tab key={tab.value} aria-selected={editTab === tab.value} onClick={() => setEditTab(tab.value)}>
+                    {tx(tab.label)}
+                  </Tab>
+                ))}
+              </Tabs>
             ) : null}
             {mode === "create" && createStep === 0 ? (
               <ProviderOnboardingCatalog selectedID={credentialMode ? catalogID : undefined} directEntries={directCredentialCatalog} accountEntries={accountProviderCatalogOptions} providers={existingProviders} query={catalogQuery} onQueryChange={setCatalogQuery} onSelect={selectOnboardingProvider} onCustom={selectOnboardingCustom} contributions={pluginUI} />

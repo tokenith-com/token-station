@@ -90,7 +90,7 @@ test(`retrieval-layout inventory-${mobile ? "mobile" : "desktop"}`, async ({ pag
   await page.goto("/providers");
   await page.getByRole("row").filter({ hasText: "UI Embedding" }).getByRole("button", { name: "编辑", exact: true }).click();
   const editor = page.locator(".provider-modal");
-  await editor.getByRole("combobox", { name: "Provider 编辑区" }).selectOption("models");
+  await editor.getByRole("tab", { name: "模型", exact: true }).click();
   const inventory = editor.locator(".provider-model-inventory");
   await expect(inventory.getByText("缓存读成本 $/1M", { exact: true })).toHaveCount(0);
   await expect(inventory.getByText("输入成本尚未确认（不阻断已有线路）", { exact: true })).toBeVisible();
