@@ -5,6 +5,23 @@ import { notificationChannelConfig } from "./settings-config";
 import { defaultFormValues, readAdminError } from "./payloads";
 import { providerConfig } from "./provider-model-config";
 
+describe("model scope error localization", () => {
+  it.each([
+    ["model_not_found", "missing", "找不到模型「Case-A」，请确认模型是否已改名或删除。"],
+    ["model_not_found", "disabled", "模型「Case-A」已停用。"],
+    ["model_not_in_directory", "unpublished", "模型「Case-A」尚未发布到对外模型目录。"],
+    ["model_name_ambiguous", "ambiguous", "模型「Case-A」匹配多个名称，请按目录中的大小写重新选择。"],
+  ])("identifies the rejected model for %s (%s)", async (code, reason, expected) => {
+    const response = Response.json({ error: { code, message: "fallback", details: { model_name: "Case-A", reason } } });
+    expect(await readAdminError(response, "Save project")).toBe(expected);
+  });
+
+  it("preserves old server errors without a model name", async () => {
+    const response = Response.json({ error: { code: "model_not_found", message: "Model not found" } });
+    expect(await readAdminError(response, "Save project")).toBe("Model not found");
+  });
+});
+
 describe("Provider model catalog error localization", () => {
   it.each([
     ["provider_models_address_blocked", "sensitive transport details must stay hidden", "Provider 域名解析到被安全策略禁止的地址。如果后端主机使用 Fake-IP 代理，请前往「系统设置 → 基础设置 → 编辑配置」，开启「允许 Provider 使用 Synthetic DNS / Fake-IP」，在「Synthetic DNS / Fake-IP 网段」填写代理实际使用的地址池，保存后重试；未使用 Fake-IP 时请检查 Provider 地址和 DNS。"],

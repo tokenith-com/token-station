@@ -400,7 +400,7 @@ for (const state of ["catalog", "catalog-many", "api-complete", "connection-fail
       return;
     }
     await editor.getByRole("button", { name: /UI Direct Service/ }).click();
-    await expect(editor.getByRole("combobox", { name: "Provider 编辑区" })).toHaveCount(0);
+    await expect(editor.getByRole("tablist", { name: "Provider 编辑区" })).toHaveCount(0);
     await editor.getByLabel(/^API Key\*?$/).fill("synthetic-ui-key");
     if (state === "model-failure") {
       await expect(editor.locator(".provider-quick-model-list").getByText("provider catalog 503")).toBeVisible();

@@ -71,7 +71,7 @@ test("providers local-provider-labels", async ({ page, api }, testInfo) => {
     await expect(local.getByText(`${locale.label} · ${locale.label}`, { exact: true })).toBeVisible();
     await local.getByRole("button", { name: locale.edit, exact: true }).click();
     const editor = page.locator(".provider-modal");
-    await editor.getByRole("combobox", { name: locale.sections, exact: true }).selectOption({ label: locale.advanced });
+    await editor.getByRole("tab", { name: locale.advanced, exact: true }).click();
     const providerType = editor.getByRole("combobox", { name: locale.type, exact: true });
     await expect(providerType).toHaveValue("mock");
     await expect(providerType.locator("option:checked")).toHaveText(locale.label);

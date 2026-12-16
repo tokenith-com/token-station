@@ -72,7 +72,7 @@ func (s *GormStore) createProject(project Project, requireActiveTeam bool) (Proj
 	project.UpdatedAt = now
 	project.Teams = nil
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		allowed, excluded, err := canonicalizeProjectModelAccess(tx, project.AllowedModels, project.ExcludedModels)
+		allowed, excluded, err := canonicalizeProjectModelAccess(tx, Project{}, project.AllowedModels, project.ExcludedModels)
 		if err != nil {
 			return err
 		}
@@ -163,7 +163,7 @@ func (s *GormStore) UpdateProject(id string, patch Project) (Project, error) {
 			if err != nil {
 				return err
 			}
-			canonicalAllowed, canonicalExcluded, err := canonicalizeProjectModelAccess(tx, allowed, excluded)
+			canonicalAllowed, canonicalExcluded, err := canonicalizeProjectModelAccess(tx, project, allowed, excluded)
 			if err != nil {
 				return err
 			}

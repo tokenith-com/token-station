@@ -1,4 +1,4 @@
-import { RowActionButton, Button, FloatingPanel, Input, UnstyledButton } from "@/components/ui";
+import { Alert, RowActionButton, Button, FloatingPanel, Input, UnstyledButton } from "@/components/ui";
 import { useCustomerTerminology } from "../i18n/customer-copy";
 import { ChevronDown, Download } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { type AdminResource, type APIKey, type AppData, type FieldConfig, type Project, type ResourceAction, type ResourceConfig } from "../core/types";
 import { projectKeyDownloadFilename, projectKeyDownloadTemplates } from "../core/project-key-download-templates";
 import { apiKeyCanManage } from "../domain/api-key-management-authz";
-import { apiKeyOwnerSelectOptions, apiKeyOwnerUserID, costCenterLabel, costCenterSelectOptions, ownerUserLabel, projectMemberCanIssueLabel, projectMemberProjectSelectOptions, projectMemberRoleLabel, projectMemberRoleOptions, projectName, projectOwnerLabel, projectSelectOptions, projectTeamLabel, stringifyForm, stringifyValue, teamLabel, teamSelectOptions, truthyValue, userSelectOptions } from "../domain/entities";
+import { apiKeyOwnerSelectOptions, apiKeyOwnerUserID, costCenterLabel, costCenterSelectOptions, modelIsInDirectory, ownerUserLabel, projectMemberCanIssueLabel, projectMemberProjectSelectOptions, projectMemberRoleLabel, projectMemberRoleOptions, projectName, projectOwnerLabel, projectSelectOptions, projectTeamLabel, stringifyForm, stringifyValue, teamLabel, teamSelectOptions, truthyValue, userSelectOptions } from "../domain/entities";
 import { countWithUnit, formatTranslationTemplate, languageLocale, tx } from "../i18n/runtime";
 import { openAPIKeyAccess } from "../shared/api-key-access";
 import { APIKeyValue } from "../shared/api-key-value";
@@ -274,19 +274,38 @@ export function apiKeyConfig(): ResourceConfig<APIKey> {
   };
 }
 
-export function ModelAccessList({ label, models, selected, onChange }: {
+export function ModelAccessList({ label, data, selected, onChange }: {
   label: string;
-  models: string[];
+  data: AppData;
   selected: string[];
   onChange: (models: string[]) => void;
 }) {
   const ui = useCustomerTerminology();
   const [query, setQuery] = useState("");
-  const options = Array.from(new Set(models));
-  const visible = options.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()));
+  const catalog = new Map(data.models.map(model => [model.name, model]));
+  const selectable = new Set(data.models.filter(model => model.status === "active" && modelIsInDirectory(model, data)).map(model => model.name));
+  // Search only filters the choices. Never hide an old rule or fold it into a case sibling.
+  const unavailable = selected.filter(name => !selectable.has(name));
+  const visible = Array.from(selectable).filter(name => name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="field project-model-access-list">
       <strong>{ui(label)}</strong>
+      {unavailable.length > 0 && (
+        <Alert variant="warning" title={tx("以下已选模型当前不可选")}>
+          <p>{tx("可以继续添加其他模型。未移除的规则会保留，同名模型恢复后将再次生效。")}</p>
+          {unavailable.map(name => {
+            const model = catalog.get(name);
+            const reason = !model ? tx("未在目录中找到") : model.status !== "active" ? tx("已停用") : tx("不在可选目录中");
+            return (
+              <div className="project-model-access-toolbar" key={name}>
+                <span><bdi>{name}</bdi> · {reason}</span>
+                <Button type="button" variant="ghost" size="sm" aria-label={formatTranslationTemplate(tx("移除模型 {model}"), { model: name })}
+                  onClick={() => onChange(selected.filter(item => item !== name))}>{tx("移除")}</Button>
+              </div>
+            );
+          })}
+        </Alert>
+      )}
       <Input className="project-model-access-search" aria-label={tx("按模型名称搜索")} placeholder={tx("按模型名称搜索")} value={query} onChange={(event) => setQuery(event.target.value)} type="search" />
       <div className="project-model-access-toolbar">
         <span role="status">{formatTranslationTemplate(tx("已选 {count} 个模型"), { count: new Intl.NumberFormat(languageLocale()).format(selected.length) })}</span>
@@ -296,7 +315,7 @@ export function ModelAccessList({ label, models, selected, onChange }: {
         </div>
       </div>
       <div className="project-model-access-options">
-        {visible.length === 0 ? <div className="empty">{tx(options.length === 0 ? "暂无可选模型" : "没有匹配的模型")}</div> : visible.map((name) => {
+        {visible.length === 0 ? <div className="empty">{tx(selectable.size === 0 ? "暂无可选模型" : "没有匹配的模型")}</div> : visible.map((name) => {
           const checked = selected.includes(name);
           return (
             <label className={checked ? "project-model-access-option selected" : "project-model-access-option"} key={name}>

@@ -813,13 +813,26 @@ export async function readAdminError(resp: Response, fallback: string) {
   if (!body) return resp.status === 403 ? permissionDeniedMessage(fallback) : `${fallback} (${resp.status})`;
   try {
     const parsed = JSON.parse(body) as { error?: { code?: string; message?: string; details?: unknown }; message?: string };
-    const localized = providerBlockedAddressMessage(parsed.error?.code, parsed.error?.details) ?? localizedAdminErrorCode(parsed.error?.code);
+    const localized = modelScopeErrorMessage(parsed.error?.code, parsed.error?.details)
+      ?? providerBlockedAddressMessage(parsed.error?.code, parsed.error?.details) ?? localizedAdminErrorCode(parsed.error?.code);
     if (localized) return localized;
     if (parsed.error?.code === "provider_resource_reauthorization_required") return tx("账号会话已失效，请重新进行账号授权。");
     if (resp.status === 403) return permissionDeniedMessage(fallback);
     return parsed.error?.message || parsed.message || `${fallback} (${resp.status})`;
   } catch {
     return body.length > 180 ? `${body.slice(0, 180)}...` : body;
+  }
+}
+
+function modelScopeErrorMessage(code: string | undefined, details: unknown) {
+  if (!details || typeof details !== "object" || !("model_name" in details) || typeof details.model_name !== "string") return;
+  const model = details.model_name;
+  if (code === "model_name_ambiguous") return formatTranslationTemplate(tx("模型「{model}」匹配多个名称，请按目录中的大小写重新选择。"), { model });
+  if (code === "model_not_in_directory") return formatTranslationTemplate(tx("模型「{model}」尚未发布到对外模型目录。"), { model });
+  if (code === "model_not_found") {
+    return "reason" in details && details.reason === "disabled"
+      ? formatTranslationTemplate(tx("模型「{model}」已停用。"), { model })
+      : formatTranslationTemplate(tx("找不到模型「{model}」，请确认模型是否已改名或删除。"), { model });
   }
 }
 

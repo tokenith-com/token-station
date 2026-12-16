@@ -88,15 +88,8 @@
 }
 
 .provider-editor-tabs {
-  margin: -2px 0 14px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  overflow-x: auto;
-}
-
-.provider-editor-tabs button {
-  white-space: nowrap;
-  cursor: pointer;
+  margin: 0 0 14px;
+  justify-content: flex-start;
 }
 
 .compact-empty {
