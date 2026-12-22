@@ -79,7 +79,7 @@ func responsesCompressionRejected(status int, body []byte) bool {
 	if status == http.StatusUnsupportedMediaType {
 		return true
 	}
-	if status != http.StatusBadRequest {
+	if status != http.StatusBadRequest || parseContextLimitError(status, body) != nil {
 		return false
 	}
 	text := strings.ToLower(string(body))

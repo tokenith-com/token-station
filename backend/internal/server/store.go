@@ -252,6 +252,7 @@ type Store interface {
 	RecordAlertDelivery(delivery AlertDelivery) AlertDelivery
 	ListAuditEvents() []AuditEvent
 	RecordAuditEvent(event AuditEvent)
+	RecordContextOverflow(requestID, keyID, model string, now time.Time) error
 	CreateResource(kind string, resource AdminResource) AdminResource
 	CreateResourceChecked(kind string, resource AdminResource) (AdminResource, error)
 	CreateRoutingPolicy(resource AdminResource) (AdminResource, error)

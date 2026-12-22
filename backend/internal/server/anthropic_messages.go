@@ -649,16 +649,12 @@ func anthropicToolResultContent(content any) (any, error) {
 	if text, ok := content.(string); ok {
 		return text, nil
 	}
-	blocks, err := anthropicContentBlocks(content)
+	blocks, err := bridgeToolResultBlocks(content)
 	if err != nil {
 		return nil, err
 	}
 	parts := make([]map[string]any, 0, len(blocks))
 	for _, block := range blocks {
-		blockType, _ := block["type"].(string)
-		if blockType != "text" && blockType != "image" {
-			return nil, NewHTTPError(http.StatusBadRequest, "unsupported_tool_result", "OpenAI-compatible routes support text and image tool results")
-		}
 		part, err := anthropicBlockToOpenAIContentPart(block)
 		if err != nil {
 			return nil, err
@@ -840,17 +836,16 @@ func openAIToolCallsToAnthropic(value any) ([]any, error) {
 		id, _ := call["id"].(string)
 		function, _ := call["function"].(map[string]any)
 		name, _ := function["name"].(string)
-		arguments, _ := function["arguments"].(string)
 		if id == "" || name == "" {
 			return nil, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Provider tool call requires id and function name")
 		}
-		input := map[string]any{}
-		if strings.TrimSpace(arguments) != "" {
-			decoder := json.NewDecoder(strings.NewReader(arguments))
-			decoder.UseNumber()
-			if err := decoder.Decode(&input); err != nil {
-				return nil, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Provider tool call arguments are not valid JSON")
-			}
+		arguments, ok := function["arguments"].(string)
+		if _, present := function["arguments"]; present && !ok {
+			return nil, invalidBridgeArguments()
+		}
+		input, err := decodeBridgeArguments(arguments)
+		if err != nil {
+			return nil, err
 		}
 		result = append(result, map[string]any{
 			"type":  "tool_use",

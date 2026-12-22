@@ -1,7 +1,10 @@
 package server
 
 import (
+	"context"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -17,6 +20,44 @@ func consumeSubscriptionResponsesStream(body io.Reader, destination io.Writer) (
 }
 
 func consumeSubscriptionResponsesStreamWithLimit(body io.Reader, destination io.Writer, limit int) (map[string]any, string, Usage, error) {
+	return consumeTextResponsesStream(body, destination, limit, subscriptionStreamReadError)
+}
+
+func subscriptionStreamReadError(err error) error {
+	if err == io.EOF {
+		return NewHTTPError(http.StatusBadGateway, "subscription_stream_incomplete", "Subscription stream ended before a terminal response event")
+	}
+	return err
+}
+
+func consumeCodexResponsesStream(body io.Reader, destination io.Writer) (map[string]any, string, Usage, error) {
+	// Native Responses limit individual SSE events, not the sum of all events.
+	return consumeTextResponsesStream(body, destination, -1, codexResponsesReadError)
+}
+
+func codexResponsesReadError(err error) error {
+	if err == io.EOF {
+		return NewHTTPError(http.StatusBadGateway, "codex_stream_incomplete", "Codex stream ended before response.completed")
+	}
+	// Preserve typed failures (in particular the idle timer) but not transport
+	// wrappers, which can contain URLs or upstream-controlled HTTP/2 debug data.
+	var failure *HTTPError
+	if errors.As(err, &failure) {
+		return failure
+	}
+	var networkErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &networkErr) && networkErr.Timeout()) {
+		return NewHTTPError(http.StatusGatewayTimeout, "provider_upstream_timeout", "Responses stream read timed out")
+	}
+	// Only the router has both the original caller and the attempt context.
+	// A reset on this reader is upstream, not evidence of a downstream write.
+	if errors.Is(err, context.Canceled) && providerErrorDisposition(err) == "" {
+		return context.Canceled
+	}
+	return NewHTTPError(http.StatusBadGateway, "codex_stream_failed", "Codex response stream was interrupted")
+}
+
+func consumeTextResponsesStream(body io.Reader, destination io.Writer, limit int, readError func(error) error) (map[string]any, string, Usage, error) {
 	decoder := newSSEDecoder(body)
 	var response map[string]any
 	var text strings.Builder
@@ -28,21 +69,20 @@ func consumeSubscriptionResponsesStreamWithLimit(body io.Reader, destination io.
 	for {
 		event, err := decoder.Next()
 		if err != nil {
-			if err == io.EOF {
-				err = NewHTTPError(http.StatusBadGateway, "subscription_stream_incomplete", "Subscription stream ended before a terminal response event")
+			return response, text.String(), usage, readError(err)
+		}
+		if limit >= 0 {
+			if len(event.Data) > limit-total {
+				return response, text.String(), usage, invalidProviderResponseError("Responses completion exceeds the response limit")
 			}
-			return response, text.String(), usage, err
+			total += len(event.Data)
 		}
-		if len(event.Data) > limit-total {
-			return response, text.String(), usage, invalidProviderResponseError("Subscription Responses completion exceeds the response limit")
-		}
-		total += len(event.Data)
 		if strings.TrimSpace(event.Data) == "[DONE]" {
-			return response, text.String(), usage, NewHTTPError(http.StatusBadGateway, "subscription_stream_incomplete", "Subscription stream ended before a terminal response event")
+			return response, text.String(), usage, readError(io.EOF)
 		}
 		payload, present, err := decodeSSEDataNumbers(event)
 		if err != nil || present && payload == nil {
-			return response, text.String(), usage, invalidProviderResponseError("Subscription provider returned an invalid Responses stream event")
+			return response, text.String(), usage, invalidProviderResponseError("Provider returned an invalid Responses stream event")
 		}
 		if reported, ok := payload["usage"].(map[string]any); ok && len(reported) > 0 {
 			usage = usageFromMap(payload)
@@ -78,7 +118,11 @@ func consumeSubscriptionResponsesStreamWithLimit(body io.Reader, destination io.
 		case "response.completed", "response.done", "response.incomplete":
 			terminal, _ := payload["response"].(map[string]any)
 			if terminal == nil {
-				return response, text.String(), usage, invalidProviderResponseError("Subscription terminal event is missing response")
+				return response, text.String(), usage, invalidProviderResponseError("Responses terminal event is missing response")
+			}
+			event.Raw, err = responsesTerminalFrame(event, payload, terminal)
+			if err != nil {
+				return response, text.String(), usage, err
 			}
 			response = terminal
 			if output, _ := anySlice(response["output"]); len(output) == 0 && len(outputOrder) > 0 {

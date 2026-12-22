@@ -27,6 +27,11 @@ func (s *Server) handleResponsesCompact(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, NewHTTPError(http.StatusBadRequest, "missing_model", "model is required"))
 		return
 	}
+	var output int64
+	if raw := request["max_output_tokens"]; len(raw) != 0 {
+		_ = json.Unmarshal(raw, &output)
+	}
+	r = r.WithContext(withTextBudget(r.Context(), output, -1, 0))
 	admittedAt := time.Now().UTC()
 	call, err := s.admitRoutedCall(w, r, project, key, model, false, requestTokenReservation(request))
 	if err != nil {

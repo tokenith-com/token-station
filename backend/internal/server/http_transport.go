@@ -155,7 +155,9 @@ func (s *Server) decodeJSONLimit(w http.ResponseWriter, r *http.Request, target 
 func decodeJSONError(err error, limit int64) error {
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
-		return NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("request body exceeds %d bytes", limit))
+		rejection := NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("request body exceeds %d bytes", limit))
+		rejection.Details = map[string]any{"stage": "validation", "limit_bytes": limit, "observed_min_bytes": limit + 1}
+		return rejection
 	}
 	if errors.Is(err, io.EOF) {
 		return errEmptyRequestBody
@@ -190,6 +192,14 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if httpErr.Details != nil {
 		errorPayload["details"] = httpErr.Details
+	}
+	// Codex reads error.code, not nested JSON in error.message. Only change
+	// the client envelope; routing, audit and other protocols keep their codes.
+	if httpErr.contextLimit != nil && httpErr.Status == http.StatusBadRequest && httpErr.UpstreamStatus == http.StatusBadRequest {
+		switch r.URL.Path {
+		case "/v1/responses", "/v1/responses/compact", "/v1/chat/completions":
+			errorPayload = httpErr.contextLimit.payload()
+		}
 	}
 	writeJSON(w, httpErr.Status, map[string]any{
 		"error":      errorPayload,

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -285,7 +284,7 @@ func (a CodexSubscriptionAdapter) openResponsesWithCredentials(ctx context.Conte
 		if readErr != nil && len(data) == 0 {
 			return nil, readErr
 		}
-		return nil, classifyCodexHTTPError(status, header, data)
+		return nil, codexResponseHTTPError(status, header, data, accessToken, accountID)
 	}
 	return nil, NewHTTPError(http.StatusBadGateway, "codex_request_failed", "Codex request failed")
 }
@@ -359,91 +358,9 @@ func validateCodexEndpointHost(provider Provider, endpoint *url.URL) error {
 	return NewHTTPError(http.StatusBadRequest, "codex_endpoint_host_not_allowed", "Codex Subscription credentials cannot be sent to this host")
 }
 
-func consumeCodexResponsesStream(body io.Reader, destination io.Writer) (map[string]any, string, Usage, error) {
-	reader := bufio.NewReader(body)
-	var response map[string]any
-	var textBuilder strings.Builder
-	var usage Usage
-	collectedOutput := make(map[int]map[string]any)
-	collectedOutputOrder := make([]int, 0, 4)
-	nextUnindexedOutput := -1
-	completed := false
-	for {
-		line, err := reader.ReadString('\n')
-		if line != "" && destination != nil {
-			if _, writeErr := io.WriteString(destination, line); writeErr != nil {
-				return response, textBuilder.String(), usage, writeErr
-			}
-			if flusher, ok := destination.(http.Flusher); ok {
-				flusher.Flush()
-			}
-		}
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "data:") {
-			data := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
-			if data != "" && data != "[DONE]" {
-				var event map[string]any
-				if json.Unmarshal([]byte(data), &event) == nil {
-					switch event["type"] {
-					case "response.output_text.delta":
-						if delta, ok := event["delta"].(string); ok {
-							textBuilder.WriteString(delta)
-						}
-					case "response.output_item.done":
-						if item, ok := event["item"].(map[string]any); ok {
-							index := nextUnindexedOutput
-							if rawIndex, exists := event["output_index"]; exists {
-								index = int(int64FromAny(rawIndex))
-							} else {
-								nextUnindexedOutput--
-							}
-							if _, exists := collectedOutput[index]; !exists {
-								collectedOutputOrder = append(collectedOutputOrder, index)
-							}
-							collectedOutput[index] = item
-						}
-					case "response.completed", "response.done", "response.incomplete":
-						response, _ = event["response"].(map[string]any)
-						if output, _ := anySlice(response["output"]); len(output) == 0 && len(collectedOutputOrder) > 0 {
-							output = make([]any, 0, len(collectedOutputOrder))
-							for _, index := range collectedOutputOrder {
-								output = append(output, collectedOutput[index])
-							}
-							response["output"] = output
-						}
-						usage = usageFromMap(response)
-						completed = true
-					case "response.failed", "error":
-						return response, textBuilder.String(), usage, codexStreamEventError(event)
-					}
-				}
-			}
-		}
-		if completed {
-			if destination != nil {
-				if _, writeErr := io.WriteString(destination, "\n"); writeErr != nil {
-					return response, textBuilder.String(), usage, writeErr
-				}
-				if flusher, ok := destination.(http.Flusher); ok {
-					flusher.Flush()
-				}
-			}
-			if textBuilder.Len() == 0 {
-				textBuilder.WriteString(codexResponseOutputText(response))
-			}
-			return response, textBuilder.String(), usage, nil
-		}
-		if err != nil {
-			if err == io.EOF {
-				return response, textBuilder.String(), usage, NewHTTPError(http.StatusBadGateway, "codex_stream_incomplete", "Codex stream ended before response.completed")
-			}
-			return response, textBuilder.String(), usage, NewHTTPError(http.StatusBadGateway, "codex_stream_failed", err.Error())
-		}
-	}
-}
-
 func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request, routed RoutedCall, request ResponsesRequest, auditPayload any) {
 	tracker := &streamWriteTracker{writer: w}
+	var interruption map[string]any
 	attemptNumber := 0
 	allowEffortFallback := normalizedReasoningEffort(responsesReasoningEffort(request)) != nil
 	response, route, usage, attempts, err := executeRoutedWithStore(r.Context(), s.store, routed, allowEffortFallback, func(ctx context.Context, route RouteSelection, omitReasoningEffort bool, attempt int) (map[string]any, Usage, error) {
@@ -528,6 +445,12 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 		}
 		applyCodexResponseMetadata(&usage, opened.Header)
 		if streamErr != nil {
+			// Snapshot before releasing the lease, which itself cancels ctx.
+			interruption = map[string]any{
+				"caller_context":  streamContextState(gatewayCallerContext(r.Context())),
+				"attempt_context": streamContextState(ctx),
+				"bytes_written":   tracker.bytesWritten,
+			}
 			return response, usage, &ProviderInvocationError{
 				Err:         streamErr,
 				Disposition: ProviderErrorStreamCommitted,
@@ -544,6 +467,10 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 			// The client already has a 200, so any usage the upstream reported
 			// before failing is real and must not be discarded.
 			httpErr := AsHTTPError(err)
+			payload := auditErrorPayload(err, routed.Call.RequestID)
+			if interruption != nil {
+				payload["stream_interruption"] = interruption
+			}
 			s.finishRoutedCall(r, GatewayCallCompletion{
 				Call:            routed.Call,
 				Route:           route,
@@ -553,7 +480,7 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 				ErrorCode:       httpErr.Code,
 				ErrorMessage:    httpErr.Message,
 				RequestPayload:  auditPayload,
-				ResponsePayload: auditErrorPayload(err, routed.Call.RequestID),
+				ResponsePayload: payload,
 			})
 		} else {
 			s.finishFailedRoutedCall(r, routed, attempts, usage, err, auditPayload)

@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"math/big"
 	"net/http"
@@ -230,7 +229,7 @@ func reserveTeamWalletCall(tx *gorm.DB, teamID, requestID, rate string, micros i
 		return err
 	}
 	var beforeBalance teamWallet
-	if err := tx.First(&beforeBalance, "team_id = ?", teamID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&beforeBalance, "team_id = ?", teamID).Error; err != nil {
 		return err
 	}
 	result := tx.Model(&teamWallet{}).Where("team_id = ? AND balance_micros >= ?", teamID, micros).Updates(map[string]any{"balance_micros": gorm.Expr("balance_micros - ?", micros), "updated_at": now})
@@ -251,7 +250,7 @@ func reserveTeamWalletCall(tx *gorm.DB, teamID, requestID, rate string, micros i
 
 func releaseTeamWalletCall(tx *gorm.DB, requestID string, now time.Time) error {
 	var call teamWalletCall
-	if err := tx.First(&call, "request_id = ?", requestID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&call, "request_id = ?", requestID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil
 		}
@@ -261,7 +260,7 @@ func releaseTeamWalletCall(tx *gorm.DB, requestID string, now time.Time) error {
 		return nil
 	}
 	var wallet teamWallet
-	if err := tx.First(&wallet, "team_id = ?", call.TeamID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&wallet, "team_id = ?", call.TeamID).Error; err != nil {
 		return err
 	}
 	beforeBalance := wallet.BalanceMicros
@@ -281,7 +280,7 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 		return nil
 	}
 	var reservation teamWalletCall
-	if err := tx.First(&reservation, "request_id = ?", call.RequestID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&reservation, "request_id = ?", call.RequestID).Error; err != nil {
 		return err
 	}
 	if reservation.Status == teamWalletCallFailed {
@@ -292,14 +291,10 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 	}
 	settled := int64(0)
 	if success {
-		usd := fmt.Sprintf("%.6f", math.Max(usage.CostUSD, 0))
 		var err error
-		settled, err = ConvertUSDToMicros(usd, false)
+		settled, err = checkedTeamWalletCharge(usage, reservation.ReservedMicros)
 		if err != nil {
-			return errTeamWalletSettlementInvalid
-		}
-		if settled > reservation.ReservedMicros {
-			return errTeamWalletSettlementExceeded
+			return err
 		}
 	}
 	refund := reservation.ReservedMicros - settled
@@ -307,7 +302,7 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 	var finalizedAfter int64
 	if refund > 0 {
 		var wallet teamWallet
-		if err := tx.First(&wallet, "team_id = ?", reservation.TeamID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&wallet, "team_id = ?", reservation.TeamID).Error; err != nil {
 			return err
 		}
 		finalizedBefore = wallet.BalanceMicros
@@ -317,7 +312,7 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 		finalizedAfter = finalizedBefore + refund
 	} else {
 		var wallet teamWallet
-		if err := tx.First(&wallet, "team_id = ?", reservation.TeamID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&wallet, "team_id = ?", reservation.TeamID).Error; err != nil {
 			return err
 		}
 		finalizedBefore, finalizedAfter = wallet.BalanceMicros, wallet.BalanceMicros
@@ -333,7 +328,7 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 	return tx.Save(&reservation).Error
 }
 
-func (s *GormStore) failTeamWalletSettlement(call CallContext, route RouteSelection, errorCode, clientIP, userAgent string, now time.Time, elapsed time.Duration) error {
+func (s *GormStore) failTeamWalletSettlement(call CallContext, route RouteSelection, usage Usage, errorCode, clientIP, userAgent string, now time.Time, elapsed time.Duration) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		if err := s.lockScopeForUpdate(tx, "request_settlement", call.RequestID); err != nil {
 			return err
@@ -345,10 +340,17 @@ func (s *GormStore) failTeamWalletSettlement(call CallContext, route RouteSelect
 		if existing > 0 {
 			return nil
 		}
+		var reservation teamWalletCall
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&reservation, "request_id = ?", call.RequestID).Error; err != nil {
+			return err
+		}
+		if reservation.Status != teamWalletCallReserved {
+			return nil
+		}
 		if err := releaseTeamWalletCall(tx, call.RequestID, now); err != nil {
 			return err
 		}
-		if err := tx.Model(&teamWalletCall{}).Where("request_id = ? AND status = ?", call.RequestID, teamWalletCallReleased).Update("status", teamWalletCallFailed).Error; err != nil {
+		if err := recordTeamWalletMismatch(tx, reservation, usage, errorCode, now); err != nil {
 			return err
 		}
 		return tx.Create(&RequestLog{

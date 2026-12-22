@@ -209,11 +209,6 @@ func (s *GormStore) userModelAccessResourceRows() ([]AdminResource, error) {
 	return resources, err
 }
 
-// modelAllowedForCall applies all three scopes for one admission decision.
-func (s *GormStore) modelAllowedForCall(tx *gorm.DB, project Project, key APIKey, modelName string) bool {
-	return len(s.modelAccessReasonsForCall(tx, project, key, modelName)) == 0
-}
-
 // modelAccessReasonsForCall resolves the owning user's scope inside the caller's
 // transaction so admission reads a consistent snapshot.
 func (s *GormStore) modelAccessReasonsForCall(tx *gorm.DB, project Project, key APIKey, modelName string) []string {

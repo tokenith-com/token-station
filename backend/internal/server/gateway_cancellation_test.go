@@ -103,6 +103,95 @@ func TestGatewayCancellationChatStream(t *testing.T) {
 	}
 }
 
+func TestGatewayCancellationCodexResponses(t *testing.T) {
+	const progress = `data: {"type":"response.in_progress","response":{"id":"private-response-id","usage":{"input_tokens":7,"output_tokens":2}}}` + "\n\n"
+	for _, stream := range []bool{true, false} {
+		t.Run(fmt.Sprintf("stream=%t", stream), func(t *testing.T) {
+			caller, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			calls := 0
+			app, store, secret := newCodexCompatibilityRouteTestServer(t, roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				calls++
+				body := io.MultiReader(strings.NewReader(progress), cancellingMediaBody{cancel: cancel})
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(body), Request: req}, nil
+			}))
+			store.FinishProviderResourceAttempt(t.Context(), "rsrc_codex_bridge_route", "", AttemptFailed, Usage{})
+			request := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(fmt.Sprintf(`{"model":%q,"input":"fixture","stream":%t}`, codexCompatibilityRouteModel, stream))).WithContext(caller)
+			request.Header.Set("Authorization", "Bearer "+secret)
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			app.Handler().ServeHTTP(response, request)
+			if stream && (response.Code != http.StatusOK || response.Body.String() != progress) {
+				t.Fatalf("committed response was modified: status=%d body=%s", response.Code, response.Body)
+			}
+			if !stream && (response.Code != 499 || !strings.Contains(response.Body.String(), `"request_cancelled"`)) {
+				t.Fatalf("buffered cancellation: status=%d body=%s", response.Code, response.Body)
+			}
+			detail, err := store.GetRequestDetail(response.Header().Get("x-request-id"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := detail["log"].(RequestLog)
+			attempts := detail["attempts"].([]RouteAttemptLog)
+			records := detail["usage"].([]UsageRecord)
+			if calls != 1 || log.StatusCode != 499 || log.ErrorCode != "request_cancelled" || len(attempts) != 1 || attempts[0].StatusCode != 499 || attempts[0].ErrorCode != "request_cancelled" {
+				t.Fatalf("cancellation outcome = %d/%s calls=%d attempts=%+v", log.StatusCode, log.ErrorCode, calls, attempts)
+			}
+			if len(records) != 1 || records[0].TotalTokens != 9 || attempts[0].TotalTokens != 9 || resourceFailureCount(t, store, "rsrc_codex_bridge_route") != 1 {
+				t.Fatalf("cancellation changed provider health or lost observed usage: records=%+v attempts=%+v", records, attempts)
+			}
+			if stream {
+				body := detail["payload"].(RequestPayloadLog).ResponseBody
+				if !strings.Contains(body, fmt.Sprintf(`"bytes_written": %d`, len(progress))) || !strings.Contains(body, `"caller_context": "canceled"`) || strings.Contains(body, "private-response-id") {
+					t.Fatalf("missing or unsafe interruption diagnostics: %s", body)
+				}
+			}
+		})
+	}
+}
+
+func TestGatewayCancellationCodexReadEvidence(t *testing.T) {
+	live := t.Context()
+	canceled, cancel := context.WithCancel(live)
+	cancel()
+	internal, stop := context.WithCancelCause(live)
+	stop(errors.New("private shutdown reason"))
+	lost, lose := context.WithCancelCause(live)
+	lose(ErrCoordinationLeaseLost)
+	for _, tc := range []struct {
+		name            string
+		caller, attempt context.Context
+		readErr         error
+		status          int
+		code            string
+	}{
+		{"wrapped cancellation", canceled, canceled, fmt.Errorf("private: %w", context.Canceled), 499, "request_cancelled"},
+		{"live caller", live, live, context.Canceled, 500, "internal_error"},
+		{"admission canceled alone", live, canceled, context.Canceled, 500, "internal_error"},
+		{"internal cause", canceled, internal, context.Canceled, 500, "internal_error"},
+		{"coordination loss", canceled, lost, context.Canceled, 503, "coordination_lease_lost"},
+		{"wrapped idle", canceled, canceled, fmt.Errorf("private: %w", errCodexStreamIdle), 504, "codex_stream_idle_timeout"},
+		{"deadline", canceled, canceled, fmt.Errorf("private: %w", context.DeadlineExceeded), 504, "provider_upstream_timeout"},
+		{"network timeout", canceled, canceled, &net.OpError{Op: "read", Net: "private", Err: syscall.ETIMEDOUT}, 504, "provider_upstream_timeout"},
+		{"lookalike text", canceled, canceled, errors.New("private: context canceled"), 502, "codex_stream_failed"},
+		{"upstream reset", canceled, canceled, fmt.Errorf("private: %w", syscall.ECONNRESET), 502, "codex_stream_failed"},
+		{"unexpected EOF", canceled, canceled, io.ErrUnexpectedEOF, 502, "codex_stream_failed"},
+		{"no terminal", canceled, canceled, io.EOF, 502, "codex_stream_incomplete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			admission := context.WithValue(tc.attempt, gatewayCallerContextKey{}, tc.caller)
+			_, _, _, readErr := consumeCodexResponsesStream(&failingReader{err: tc.readErr}, io.Discard)
+			err := classifyCallerCancellation(admission, tc.attempt, &ProviderInvocationError{Err: readErr, Disposition: ProviderErrorStreamCommitted})
+			if status, code := statusAndCode(err); status != tc.status || code != tc.code || shouldFailoverRoutedError(err, false) {
+				t.Fatalf("committed result = %d/%s, want non-retryable %d/%s", status, code, tc.status, tc.code)
+			}
+			if strings.Contains(err.Error()+AsHTTPError(err).Message, "private") {
+				t.Fatal("transport or internal cancellation details leaked")
+			}
+		})
+	}
+}
+
 func TestGatewayCancellationClassification(t *testing.T) {
 	live := context.Background()
 	canceled, cancel := context.WithCancel(live)

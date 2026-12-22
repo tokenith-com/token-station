@@ -10,17 +10,38 @@ import (
 
 type gatewayCallerContextKey struct{}
 
+func gatewayCallerContext(ctx context.Context) context.Context {
+	if ctx != nil {
+		if original, ok := ctx.Value(gatewayCallerContextKey{}).(context.Context); ok {
+			return original
+		}
+	}
+	return ctx
+}
+
+// Never persist a cancellation cause's text: it can contain transport data.
+func streamContextState(ctx context.Context) string {
+	switch {
+	case ctx == nil || ctx.Err() == nil:
+		return "active"
+	case coordinationLeaseError(ctx) != nil:
+		return "coordination_lease_lost"
+	case ctx.Err() == context.DeadlineExceeded:
+		return "deadline_exceeded"
+	case context.Cause(ctx) == context.Canceled:
+		return "canceled"
+	default:
+		return "internal_cancellation"
+	}
+}
+
 // classifyCallerCancellation uses the original caller, not just the resource
 // lease: a lease can be canceled by coordination or other internal work.
 func classifyCallerCancellation(caller, attempt context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if caller != nil {
-		if original, ok := caller.Value(gatewayCallerContextKey{}).(context.Context); ok {
-			caller = original
-		}
-	}
+	caller = gatewayCallerContext(caller)
 	if leaseErr := coordinationLeaseError(attempt); leaseErr != nil {
 		return leaseErr
 	}

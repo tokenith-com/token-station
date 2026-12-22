@@ -120,7 +120,7 @@ func (a CodexSubscriptionAdapter) compactOnce(ctx context.Context, endpoint stri
 	defer response.Body.Close()
 	if response.StatusCode >= http.StatusBadRequest {
 		data, _ := io.ReadAll(io.LimitReader(response.Body, 256<<10))
-		return nil, Usage{}, classifyCodexHTTPError(response.StatusCode, response.Header, data)
+		return nil, Usage{}, codexResponseHTTPError(response.StatusCode, response.Header, data, accessToken, accountID)
 	}
 	var result map[string]any
 	if err := json.NewDecoder(io.LimitReader(response.Body, 8<<20)).Decode(&result); err != nil {

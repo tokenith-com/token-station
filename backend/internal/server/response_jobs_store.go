@@ -652,6 +652,9 @@ func (s *GormStore) rollbackResponseJobAdmission(tx *gorm.DB, job ResponseJob) e
 			}
 		}
 	}
+	if err := releaseTeamWalletCall(tx, job.RequestID, time.Now().UTC()); err != nil {
+		return err
+	}
 	return s.deleteRequestConcurrencyLeases(tx, job.RequestID)
 }
 
@@ -769,6 +772,7 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 
 	var job ResponseJob
 	var settled bool
+	var mismatch *teamWalletCall
 	var observedCompletion bool
 	s.mu.Lock()
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -792,6 +796,26 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 				errorMessage = "Response job was cancelled"
 				resultJSON = nil
 				resultCiphertext = ""
+			}
+			// A result must not become visible before its settlement is known. Only
+			// the current fenced owner can convert a success into a billing exception.
+			if status == responseJobStatusSucceeded && call.TeamWalletEnabled {
+				if call.RequestID == "" || call.RequestID != job.RequestID {
+					return gorm.ErrRecordNotFound
+				}
+				var hold teamWalletCall
+				if err := tx.First(&hold, "request_id = ?", call.RequestID).Error; err != nil {
+					return err
+				}
+				if hold.Status != teamWalletCallReserved {
+					return gorm.ErrRecordNotFound
+				}
+				if _, err := checkedTeamWalletCharge(usage, hold.ReservedMicros); err != nil {
+					mismatch = &hold
+					status, statusCode, errorCode = responseJobStatusFailed, 409, AsHTTPError(err).Code
+					errorMessage = responseJobSafeErrorMessage(errorCode, "")
+					resultJSON, resultCiphertext = nil, ""
+				}
 			}
 			upstreamResponseID := responseIDFromJSON(resultJSON)
 			updates := map[string]any{
@@ -873,8 +897,17 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 				return err
 			}
 			if existing == 0 {
-				if err := s.finishCallTransaction(tx, call, route, usage, statusCode, errorCode, clientIP, userAgent, now, elapsed); err != nil {
+				billable := usage
+				if mismatch != nil {
+					billable = Usage{RateLimitTokens: quotaActualTokens(call, usage)}
+				}
+				if err := s.finishCallTransaction(tx, call, route, billable, statusCode, errorCode, clientIP, userAgent, now, elapsed); err != nil {
 					return err
+				}
+				if mismatch != nil {
+					if err := recordTeamWalletMismatch(tx, *mismatch, usage, errorCode, now); err != nil {
+						return err
+					}
 				}
 				observedCompletion = true
 			}
@@ -913,6 +946,9 @@ func recordLostResponseJobRequest(tx *gorm.DB, job ResponseJob, statusCode int, 
 	}
 	var existing int64
 	if err := tx.Model(&RequestLog{}).Where("request_id = ?", job.RequestID).Count(&existing).Error; err != nil || existing > 0 {
+		return err
+	}
+	if err := releaseTeamWalletCall(tx, job.RequestID, now); err != nil {
 		return err
 	}
 	var latencyMS int64

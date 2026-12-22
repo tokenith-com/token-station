@@ -1453,7 +1453,10 @@ func (s *GormStore) FinishProviderResourceAttempt(ctx context.Context, resourceI
 			nextFailures := s.nextFailureCount(resource.FailureCount)
 			updates["failure_count"] = nextFailures
 			if nextFailures >= s.failureThreshold {
-				cooldownUntil := now.Add(s.cooldownWindow(nextFailures))
+				cooldownUntil := now.Add(s.failureCooldown(ctx, nextFailures))
+				if resource.CooldownUntil != nil && resource.CooldownUntil.After(cooldownUntil) {
+					cooldownUntil = *resource.CooldownUntil
+				}
 				updates["healthy"] = false
 				updates["cooldown_until"] = &cooldownUntil
 				updates["last_checked_at"] = now

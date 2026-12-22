@@ -116,6 +116,13 @@ func (s *Server) applyResponsesImageStore(ctx context.Context, routed *RoutedCal
 	var routes []RouteSelection
 	if routed != nil {
 		routes = routed.Routes
+		raw := strings.TrimSpace(routed.Call.Model.Metadata["responses_max_request_bytes"])
+		if limit, err := strconv.ParseInt(raw, 10, 64); err == nil && limit > 0 {
+			if req.imageContinuation != nil {
+				req.imageContinuation.modelLimit = limit
+			}
+			return s.checkResponsesSize(*req, min(limit, s.responsesForwardLimit(routes)))
+		}
 	}
 	return s.rejectOversizedResponsesRequest(*req, routes)
 }
@@ -176,11 +183,17 @@ func (s *Server) prepareResponsesImageStore(ctx context.Context, routed *RoutedC
 }
 
 func (s *Server) rejectOversizedResponsesRequest(req ResponsesRequest, routes []RouteSelection) error {
-	limit := s.responsesForwardLimit(routes)
-	if int64(responsesMarshaledBytes(req)) > limit {
-		return NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds "+strconv.FormatInt(limit, 10)+" bytes")
+	return s.checkResponsesSize(req, s.responsesForwardLimit(routes))
+}
+
+func (s *Server) checkResponsesSize(req ResponsesRequest, limit int64) error {
+	size := int64(responsesMarshaledBytes(req))
+	if size <= limit {
+		return nil
 	}
-	return nil
+	err := NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds "+strconv.FormatInt(limit, 10)+" bytes")
+	err.Details = map[string]any{"stage": "validation", "limit_bytes": limit, "forward_bytes": size, "inline_images": responsesRequestHasInlineImages(req)}
+	return err
 }
 
 // responsesForwardLimit keeps the configured multimodal cap unless every
@@ -551,6 +564,7 @@ func inlineImageDataURL(value string) bool {
 // responsesImageContinuation is shared by copies of one request. Background
 // completion and a missing-response retry both observe the same pointer.
 type responsesImageContinuation struct {
+	modelLimit   int64
 	key          string
 	boundary     string
 	output       []string
@@ -742,7 +756,11 @@ func (s *Server) prepareResponsesImageStoreRetry(ctx context.Context, route Rout
 	if responsesRequestHasInlineImages(original) && routeAllowsResponsesImageStore(route) {
 		forceResponsesStore(&original)
 	}
-	if limitErr := s.rejectOversizedResponsesRequest(original, []RouteSelection{route}); limitErr != nil {
+	limit := s.responsesForwardLimit([]RouteSelection{route})
+	if state.modelLimit > 0 {
+		limit = min(limit, state.modelLimit)
+	}
+	if limitErr := s.checkResponsesSize(original, limit); limitErr != nil {
 		state.boundary = ""
 		state.outputFailed = true
 		return ResponsesRequest{}, false, limitErr

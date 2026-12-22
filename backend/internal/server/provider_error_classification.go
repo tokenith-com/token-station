@@ -197,13 +197,7 @@ func newProfiledProviderHTTPError(profile providerErrorProfileDescriptor, upstre
 	if override, ok := profile.CodeClassOverrides[profileCode]; ok {
 		class = override
 	}
-	httpErr := NewHTTPError(class.status, class.code, providerErrorMessage(class, upstreamStatus, normalized))
-	httpErr.UpstreamStatus = upstreamStatus
-	return &ProviderInvocationError{
-		Err:         httpErr,
-		Disposition: class.disposition,
-		RetryAfter:  parseRetryAfter(headers.Get("retry-after")),
-	}
+	return classifiedProviderHTTPError(class, upstreamStatus, headers, normalized)
 }
 
 func providerErrorProfileCode(profile providerErrorProfileDescriptor, data []byte) string {
@@ -397,9 +391,15 @@ func providerSecretRepresentations(value string) []string {
 // provider-specific fields for callers; malformed JSON may already have been
 // replaced by a fail-closed mask because its string boundaries are ambiguous.
 func newProviderHTTPError(upstreamStatus int, headers http.Header, data []byte) error {
-	class := classifyProviderStatus(upstreamStatus)
+	return classifiedProviderHTTPError(classifyProviderStatus(upstreamStatus), upstreamStatus, headers, data)
+}
+
+func classifiedProviderHTTPError(class providerErrorClass, upstreamStatus int, headers http.Header, data []byte) error {
 	httpErr := NewHTTPError(class.status, class.code, providerErrorMessage(class, upstreamStatus, data))
 	httpErr.UpstreamStatus = upstreamStatus
+	if class.code == "provider_invalid_request" {
+		httpErr.contextLimit = parseContextLimitError(upstreamStatus, data)
+	}
 	return &ProviderInvocationError{
 		Err:         httpErr,
 		Disposition: class.disposition,

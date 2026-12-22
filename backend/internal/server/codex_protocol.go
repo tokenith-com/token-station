@@ -209,6 +209,19 @@ func codexRateLimitHeaders(headers http.Header) map[string]string {
 	return result
 }
 
+// Responses and compact use subscription credentials rather than a provider API key.
+// Sanitize the error before extracting any client-visible fields or recording it.
+func codexResponseHTTPError(status int, headers http.Header, body []byte, accessToken, accountID string) error {
+	if status == http.StatusBadRequest {
+		body = redactProviderErrorSecrets(body, Provider{
+			APIKey:           accessToken,
+			Headers:          map[string]string{"ChatGPT-Account-ID": accountID},
+			SensitiveHeaders: []string{"ChatGPT-Account-ID"},
+		})
+	}
+	return classifyCodexHTTPError(status, headers, body)
+}
+
 func classifyCodexHTTPError(status int, headers http.Header, body []byte) error {
 	code, message := codexErrorCodeAndMessage(body)
 	lowerCode := strings.ToLower(code)
@@ -218,7 +231,11 @@ func classifyCodexHTTPError(status int, headers http.Header, body []byte) error 
 	disposition := ProviderErrorClient
 	publicCode := "codex_upstream_error"
 	publicStatus := status
+	limit := parseContextLimitError(status, body)
 	switch {
+	case limit != nil:
+		// An explicit overflow takes precedence over quota and model hints in the message.
+		publicCode = "context_window_exceeded"
 	case strings.Contains(lowerCode, "unsupported_model") ||
 		(strings.Contains(lowerMessage, "model") && strings.Contains(lowerMessage, "not supported")):
 		disposition = ProviderErrorModelUnsupported
@@ -260,6 +277,7 @@ func classifyCodexHTTPError(status int, headers http.Header, body []byte) error 
 	// The public status is deliberately not the upstream one, so record what the
 	// account actually answered for the route attempt log to report.
 	httpErr.UpstreamStatus = status
+	httpErr.contextLimit = limit
 	return &ProviderInvocationError{
 		Err:         httpErr,
 		Disposition: disposition,
@@ -324,6 +342,9 @@ func parseRetryAfter(value string) time.Duration {
 		return 0
 	}
 	if seconds, err := strconv.Atoi(value); err == nil && seconds >= 0 {
+		if int64(seconds) > int64((1<<63-1)/time.Second) {
+			return 0
+		}
 		return time.Duration(seconds) * time.Second
 	}
 	if retryAt, err := http.ParseTime(value); err == nil {
