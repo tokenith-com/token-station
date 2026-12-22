@@ -184,7 +184,7 @@ func (s *Server) finishFailedRoutedCall(r *http.Request, routed RoutedCall, atte
 		ErrorCode:       httpErr.Code,
 		ErrorMessage:    httpErr.Message,
 		RequestPayload:  requestPayload,
-		ResponsePayload: auditErrorPayload(err, routed.Call.RequestID),
+		ResponsePayload: s.failedCallPayload(r, routed.Call, err),
 	})
 }
 
@@ -215,7 +215,7 @@ func (s *Server) finishRejectedCall(r *http.Request, admittedAt time.Time, proje
 		ErrorCode:       httpErr.Code,
 		ErrorMessage:    httpErr.Message,
 		RequestPayload:  requestPayload,
-		ResponsePayload: auditErrorPayload(err, requestID),
+		ResponsePayload: rejectedCallPayload(r, err, requestID),
 	})
 	return requestID
 }

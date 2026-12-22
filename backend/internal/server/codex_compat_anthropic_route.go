@@ -74,7 +74,11 @@ func (s *Server) compatibleAnthropicRoutes(routed RoutedCall, req anthropicMessa
 }
 
 func (s *Server) validateAnthropicRouteCompatibility(call CallContext, route RouteSelection, req anthropicMessagesRequest) error {
-	if routeSupportsProviderProtocol(s.adapterRegistry, route, providerRouteProtocolAnthropic) || s.hasGatewayProviderCallHookForRoute(call, route, providerRouteProtocolAnthropic) {
+	native := routeSupportsProviderProtocol(s.adapterRegistry, route, providerRouteProtocolAnthropic) || s.hasGatewayProviderCallHookForRoute(call, route, providerRouteProtocolAnthropic)
+	if anthropicWebSearchRequested(req) && (!native || route.Provider.Options["anthropic_web_search"] == "false") {
+		return webSearchUnavailable()
+	}
+	if native {
 		return nil
 	}
 	if bridge, ok := s.anthropicRouteBridge(route); ok {

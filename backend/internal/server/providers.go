@@ -798,7 +798,7 @@ func isReasoningEffortRejection(err error) bool {
 	httpErr := AsHTTPError(err)
 	// Both codes: an upstream 400 or 422 is classified as provider_invalid_request,
 	// while anything unrecognised still arrives as provider_error.
-	if httpErr == nil ||
+	if httpErr == nil || httpErr.contextLimit != nil ||
 		(httpErr.Code != "provider_error" && httpErr.Code != "provider_invalid_request") ||
 		(httpErr.UpstreamStatus != http.StatusBadRequest && httpErr.UpstreamStatus != http.StatusUnprocessableEntity) {
 		return false

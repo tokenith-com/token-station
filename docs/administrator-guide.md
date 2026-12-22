@@ -34,6 +34,10 @@ The platform administrator role key is `admin`. Its display name is Platform Sup
 
 ## Team Wallet Funding
 
+Holds use the pricing period in effect at request start and account for cache read and write rates. For Chat Completions, Responses and compact requests without an explicit output limit, the wallet uses a valid model metadata `max_output_tokens` limit above 4,096 when available. This does not alter TPM reservations or the request. A hold is still an estimate and may temporarily reduce available funds by more than before.
+
+If the charge exceeds the hold, there is no automatic additional debit. Follow the `team_wallet_reservation_exceeded` alert to the `team_wallet.settlement_failed` audit event by request ID. Compare the token counts and the reserved amount, charge and reservation shortfall in millionths of a USD. The entire hold is released; the shortfall is neither a debit nor the full outstanding amount. Requeued background Responses jobs and jobs marked as execution lost release the original hold.
+
 Team wallets use offline funding only: a platform administrator records an offline receipt or approved credit, the team shares the resulting balance, and paid API calls deduct from that balance automatically. Approved credit adds spendable balance; it does not create an overdraft or debt account. Consumer wallets remain separate.
 
 In **Team Groups**, review the balance and choose **Credit** for the intended team. Check the team, owner and current balance, enter a positive amount with no more than two decimal places, select the funding type, and provide a receipt reference or approval note. Review the projected balance before confirming. Funding records retain the operator, request ID, type, note, time and before/after balances; they cannot be edited or deleted through the wallet interface.
@@ -391,9 +395,21 @@ An upstream failure is graded on three separate questions, because one status co
 
 An upstream `401` or `403` is not forwarded as such: it means the gateway's own credential for that provider was rejected, and a caller reading `401` would conclude their TokenStation API key had expired. For the same reason the upstream body is withheld on those two, since providers quote the rejected key back in it. The original status is recorded as `upstream_status` on each route attempt, where an operator can see it.
 
+For `/v1/responses`, `/v1/responses/compact`, and `/v1/chat/completions`, an upstream HTTP `400` with an explicit `error.code` of `context_length_exceeded` is returned as `400` with that code and `error.type` set to `invalid_request_error`. This lets clients such as Codex recognize the limit before streaming starts. Request and route logs keep their internal classifications. The gateway does not shorten the conversation or retry the request. HTTP `413` still indicates a request body size limit.
+
 Every route attempt records both: `status_code` is what the caller was told, `upstream_status` is what the provider answered.
 
+### Troubleshooting gateway requests
+
+- Five explicit `context_length_exceeded` failures for the same API key and model within one minute on synchronous text requests raise a `context_length_exceeded_burst` alert. Repeat alerts are suppressed for five minutes. Compare the input estimate, requested output limit and catalog window in the `context_budget` response audit snapshot with the upstream message. Estimates neither determine actual charges nor truncate messages.
+- For `model_not_allowed`, platform administrators can inspect `access_denial_reasons` in retained request details to distinguish missing, disabled or ambiguous models from project, user or key restrictions. The caller still receives a generic 403.
+- On a gateway JSON read limit, `limit_bytes` and `observed_min_bytes` report the limit and a lower bound on size. The Responses pre-forward check reports `forward_bytes` and whether inline images were detected, not whether they caused the failure. Set model metadata `responses_max_request_bytes` to a positive integer in bytes to tighten, never raise, the existing forwarding ceiling. The limit also applies to retries with restored history.
+- The Anthropic tool-result bridge accepts text, images, plain `input_text` / `output_text` blocks and `text/plain` documents without additional semantics. Use native routes for unsupported content. Server-side `web_search` requires a capable native route. Set the provider option `anthropic_web_search` to the string `false` to exclude an unsupported provider. The gateway does not perform searches. Nonempty OpenAI tool arguments must be a single JSON object for Anthropic conversion; malformed arguments do not trigger cross-provider retries.
+- When an upstream 503 trips a resource breaker, `Retry-After` may extend the cooldown up to its configured maximum. Failover still requires an eligible backup under access, protocol and session policies. Streams are not replayed after output starts. For committed native Responses interruptions, the `stream_interruption` audit snapshot records caller and attempt context states and bytes written, not raw cancellation causes.
+
 ## Request Usage Audit
+
+For text streams on `/v1/responses`, the gateway fills in a missing `usage.total_tokens` only when the same terminal event reports valid input and output counts. Cached and reasoning tokens are not added again. The gateway preserves a supplied total and does not guess missing counts. If a stream breaks, previously reported usage remains available for audit; a stream without a terminal event is not a success.
 
 Each request row in **Request Logs** includes its total tokens and external billing amount. For administrators with global operations visibility, the detail panel also shows the Provider's actual cost calculated from the selected Provider model; other users do not receive that cost field. The panel retains the upstream billing breakdown when it is available: cached, cache-write, and audio input tokens, plus reasoning, audio, accepted-prediction, and rejected-prediction output tokens. Providers that do not return a field are shown as zero. Input and output totals already contain their detail categories, so do not add the detail values to the totals again.
 

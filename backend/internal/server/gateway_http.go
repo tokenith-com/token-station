@@ -31,6 +31,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r = r.WithContext(context.WithValue(r.Context(), prepaidChatContextKey{}, true))
+	r = r.WithContext(chatBudgetContext(r.Context(), req))
 	admittedAt := time.Now().UTC()
 	call, err := s.admitRoutedCall(w, r, project, key, req.Model, req.Stream, requestTokenReservation(req))
 	if err != nil {
@@ -272,6 +273,7 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 		s.submitResponseJob(w, r, project, key, req)
 		return
 	}
+	r = r.WithContext(responsesBudgetContext(r.Context(), req))
 	admittedAt := time.Now().UTC()
 	call, err := s.admitRoutedCall(w, r, project, key, req.Model, req.Stream, requestTokenReservation(req))
 	if err != nil {
@@ -468,6 +470,7 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) admitRoutedCall(w http.ResponseWriter, r *http.Request, project Project, key APIKey, model string, stream bool, tokenReservation int64) (CallContext, error) {
+	*r = *admissionRequest(r, tokenReservation)
 	call, err := s.store.StartCall(r.Context(), project, key, model, tokenReservation)
 	call.Stream = stream
 	call.RouteProtocol = gatewayRequestProtocol(r.URL.Path)
@@ -903,7 +906,7 @@ func finishProviderResourceAttempt(ctx context.Context, store Store, resourceID 
 		store.ReleaseProviderResourceCapacity(resourceID, leaseID)
 		return
 	}
-	store.FinishProviderResourceAttempt(ctx, resourceID, leaseID, providerAttemptOutcome(err), usage)
+	store.FinishProviderResourceAttempt(withProviderBackoff(ctx, err), resourceID, leaseID, providerAttemptOutcome(err), usage)
 }
 
 // classifyStreamError decides whether a streaming failure may move to the next

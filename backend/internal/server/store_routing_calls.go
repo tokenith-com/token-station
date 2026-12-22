@@ -567,7 +567,7 @@ func (s *GormStore) FinishCall(call CallContext, route RouteSelection, usage Usa
 		log.Printf("[tokenhub] failed to finish call request=%s: %v", call.RequestID, err)
 		if errors.Is(err, errTeamWalletSettlementExceeded) || errors.Is(err, errTeamWalletSettlementInvalid) {
 			statusCode, errorCode = http.StatusConflict, AsHTTPError(err).Code
-			if failureErr := s.failTeamWalletSettlement(call, route, errorCode, clientIP, userAgent, now, elapsed); failureErr != nil {
+			if failureErr := s.failTeamWalletSettlement(call, route, usage, errorCode, clientIP, userAgent, now, elapsed); failureErr != nil {
 				log.Printf("[tokenhub] failed to record wallet settlement failure request=%s: %v", call.RequestID, failureErr)
 			}
 		}

@@ -426,6 +426,8 @@ func (c *openAIAnthropicStreamConverter) consumeEvent(frame serverSentEvent) err
 			}
 			if arguments, ok := function["arguments"].(string); ok {
 				current.Arguments.WriteString(arguments)
+			} else if _, present := function["arguments"]; present {
+				return invalidBridgeArguments()
 			}
 		}
 	}
@@ -487,15 +489,16 @@ func (c *openAIAnthropicStreamConverter) Finalize(usage Usage) error {
 		if call.ID == "" || call.Name == "" {
 			return NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "OpenAI stream tool call requires id and function name")
 		}
+		if _, err := decodeBridgeArguments(call.Arguments.String()); err != nil {
+			return err
+		}
+	}
+	// Validate every pending call before exposing the first tool in the batch.
+	for _, toolIndex := range toolIndexes {
+		call := c.tools[toolIndex]
 		arguments := call.Arguments.String()
 		if strings.TrimSpace(arguments) == "" {
 			arguments = "{}"
-		}
-		var input any
-		decoder := json.NewDecoder(strings.NewReader(arguments))
-		decoder.UseNumber()
-		if err := decoder.Decode(&input); err != nil {
-			return NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "OpenAI stream tool call arguments are not valid JSON")
 		}
 		index := c.nextIndex
 		c.nextIndex++

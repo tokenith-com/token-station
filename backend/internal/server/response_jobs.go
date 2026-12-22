@@ -421,7 +421,7 @@ func (s *Server) processResponseJob(job ResponseJob, owner string, leaseTTL time
 	if s.stopResponseJobForShutdown(job, owner, resultTTL) {
 		return
 	}
-	call, retained, err := s.store.AdmitResponseJob(ctx, job.ID, owner, job.LeaseEpoch, key, request.Model, requestTokenReservation(request))
+	call, retained, err := s.store.AdmitResponseJob(responsesBudgetContext(ctx, request), job.ID, owner, job.LeaseEpoch, key, request.Model, requestTokenReservation(request))
 	if err != nil {
 		if s.stopResponseJobForShutdown(job, owner, resultTTL) {
 			return
@@ -788,6 +788,9 @@ func (s *Server) finalizeResponseJob(job ResponseJob, owner string, call CallCon
 		errorCode = "response_cancelled"
 		errorMessage = "Response job was cancelled"
 	}
+	if finishedJob.Status == responseJobStatusFailed && status == responseJobStatusSucceeded {
+		statusCode, errorCode, errorMessage = http.StatusConflict, finishedJob.ErrorCode, finishedJob.ErrorMessage
+	}
 	s.metrics.ObserveResponseJobTerminal(finishedJob.Status, finishedJob.ErrorCode, finishedJob.StartedAt, finishedJob.CompletedAt)
 	s.observeResponseQueueDepth()
 	if call.RequestID == "" {
@@ -810,7 +813,7 @@ func (s *Server) finalizeResponseJob(job ResponseJob, owner string, call CallCon
 		FinishedAt:   tracingFinishedAt(),
 	}
 	s.emitGatewayCompletionTraceExports(completion)
-	return true
+	return finishedJob.Status == responseJobStatusSucceeded
 }
 
 func responseJobSafeErrorMessage(code string, message string) string {

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -58,7 +57,7 @@ func (s *GormStore) admitCallTransaction(ctx context.Context, tx *gorm.DB, key A
 	}
 	var model Model
 	if resolved, resolveErr := resolveModelRecord(tx, modelName, true); resolveErr != nil {
-		return admission, ErrModelNotAllowed
+		return admission, recordAccessDenial(ctx, []string{unresolvedModelReason(tx, modelName, resolveErr)})
 	} else {
 		model = resolved
 	}
@@ -67,8 +66,8 @@ func (s *GormStore) admitCallTransaction(ctx context.Context, tx *gorm.DB, key A
 	// Scopes are checked against the resolved catalog name: a client may send any
 	// case, but the grant refers to the one model the catalog stores.
 	callModelName := model.Name
-	if !s.modelAllowedForCall(tx, privateProject, privateKey, callModelName) {
-		return admission, ErrModelNotAllowed
+	if reasons := s.modelAccessReasonsForCall(tx, privateProject, privateKey, callModelName); len(reasons) != 0 {
+		return admission, recordAccessDenial(ctx, reasons)
 	}
 	model, err = resolveModelPricingSource(tx, model)
 	if err != nil {
@@ -260,13 +259,9 @@ func (s *GormStore) admitCallTransaction(ctx context.Context, tx *gorm.DB, key A
 		if err != nil {
 			return admission, err
 		}
-		if tokenReservation <= 0 {
-			return admission, NewHTTPError(409, "team_wallet_reservation_unavailable", "Call token reservation is not a reliable wallet upper bound")
-		}
-		usdUpper := float64(tokenReservation) * (model.InputPriceUSDPer1M + model.OutputPriceUSDPer1M) / 1000000
-		teamWalletReservedMicros, err = ConvertUSDToMicros(fmt.Sprintf("%.6f", usdUpper), true)
-		if err != nil || teamWalletReservedMicros <= 0 {
-			return admission, NewHTTPError(409, "team_wallet_reservation_unavailable", "Call token reservation is not a reliable wallet upper bound")
+		teamWalletReservedMicros, err = teamWalletReservation(ctx, model, tokenReservation, now)
+		if err != nil {
+			return admission, err
 		}
 		if err := reserveTeamWalletCall(tx, privateProject.TeamID, requestID, rate, teamWalletReservedMicros, now, privateKey.ID, attributedUserID); err != nil {
 			return admission, err

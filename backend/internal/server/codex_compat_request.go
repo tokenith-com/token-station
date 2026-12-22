@@ -224,7 +224,7 @@ func anthropicToolResultToCodex(content any) (any, error) {
 	if text, ok := content.(string); ok {
 		return text, nil
 	}
-	blocks, err := anthropicContentBlocks(content)
+	blocks, err := bridgeToolResultBlocks(content)
 	if err != nil {
 		return nil, err
 	}

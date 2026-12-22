@@ -69,6 +69,7 @@ type HTTPError struct {
 	Details        any               `json:"-"`
 	UpstreamStatus int               `json:"-"`
 	Headers        map[string]string `json:"-"`
+	contextLimit   *contextLimitError
 }
 
 func (e *HTTPError) Error() string {
