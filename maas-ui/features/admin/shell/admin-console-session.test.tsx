@@ -62,6 +62,40 @@ describe("console session restoration", () => {
     expect(readSavedSession()).toBeNull();
   });
 
+  it("stores the password only through the browser credential manager when requested", async () => {
+    const store = vi.fn().mockResolvedValue(undefined);
+    const PasswordCredential = vi.fn(function (this: { id: string; password: string }, data: { id: string; password: string }) {
+      this.id = data.id;
+      this.password = data.password;
+    });
+    const originalSecureContext = window.isSecureContext;
+    const originalPasswordCredential = (window as Window & { PasswordCredential?: unknown }).PasswordCredential;
+    const originalCredentials = navigator.credentials;
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+    Object.defineProperty(window, "PasswordCredential", { configurable: true, value: PasswordCredential });
+    Object.defineProperty(navigator, "credentials", { configurable: true, value: { store } });
+    try {
+      const fetcher = vi.fn().mockImplementation(async (path: string) => Response.json(path.endsWith("/auth/login")
+        ? { token: session.token, user, expires_at: session.expiresAt } : { data: [] }));
+      vi.stubGlobal("fetch", fetcher);
+      render(<AdminConsole defaultBaseURL={baseURL} />);
+      const browser = userEvent.setup();
+      const form = await openLoginForm(browser);
+      await browser.type(form.getByRole("textbox", { name: "账号" }), user.email);
+      await browser.type(form.getByLabelText("密码"), "fixture-password");
+      await browser.click(form.getByRole("checkbox", { name: "记住密码" }));
+      await browser.click(form.getByRole("button", { name: "登录" }));
+      expect(await screen.findByText(user.name)).toBeInTheDocument();
+      await waitFor(() => expect(store).toHaveBeenCalledOnce());
+      expect(store).toHaveBeenCalledWith(expect.objectContaining({ id: user.email, password: "fixture-password" }));
+      expect(localStorage.getItem("tokenstation.remembered-password")).toBeNull();
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { configurable: true, value: originalSecureContext });
+      Object.defineProperty(window, "PasswordCredential", { configurable: true, value: originalPasswordCredential });
+      Object.defineProperty(navigator, "credentials", { configurable: true, value: originalCredentials });
+    }
+  });
+
   it.each(["admin", "team_leader", "user", "consumer"])("signs in role %s through the shared form", async role => {
     const account = { ...user, role };
     const fetcher = vi.fn().mockImplementation(async (path: string) => Response.json(path.endsWith("/auth/login")

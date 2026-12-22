@@ -740,6 +740,20 @@ export function LoginUtilityActions({
 
 const rememberedAccountKey = "tokenstation.remembered-account";
 
+export type LoginOptions = { rememberPassword: true };
+type BrowserPasswordCredentialConstructor = new (data: { id: string; password: string }) => Credential;
+
+export function rememberBrowserPassword(identity: string, password: string) {
+  if (typeof window === "undefined" || !window.isSecureContext || !navigator.credentials) return;
+  const PasswordCredential = (window as Window & { PasswordCredential?: BrowserPasswordCredentialConstructor }).PasswordCredential;
+  if (!PasswordCredential) return;
+  try {
+    void navigator.credentials.store(new PasswordCredential({ id: identity.trim(), password })).catch(() => undefined);
+  } catch {
+    // Browser credential storage is optional; login must not depend on it.
+  }
+}
+
 export function LoginView({
   loading,
   error,
@@ -766,7 +780,7 @@ export function LoginView({
   otpLogin?: { identity: string; onVerify: (code: string) => void; onBack: () => void };
   onLoginModeChange?: () => void;
   onThemeToggle: () => void;
-  onLogin: (identity: string, password: string) => void;
+  onLogin: (identity: string, password: string, options?: LoginOptions) => void;
 }) {
   const [identity, setIdentity] = useState(() => {
     try {
@@ -777,6 +791,7 @@ export function LoginView({
   });
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [rememberPassword, setRememberPassword] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [activationToken, setActivationToken] = useState("");
   useEffect(() => {
@@ -819,7 +834,8 @@ export function LoginView({
       /* Login remains available when persistent storage is disabled. */
     }
     setSSOError("");
-    onLogin(identity, password);
+    if (rememberPassword) onLogin(identity, password, { rememberPassword: true });
+    else onLogin(identity, password);
   }
 
   const ssoListClassName = ["login-sso-list", identityProviders.length > 1 ? "multi" : "", identityProviders.length > 1 ? `count-${Math.min(identityProviders.length, 3)}` : ""]
@@ -906,12 +922,12 @@ export function LoginView({
                   <h2>{tx("欢迎回来")}</h2>
                   <p>{tx("登录您的账户以继续")}</p>
                 </div>
-                <form className="tc-login-form" onSubmit={submit}>
+                <form autoComplete="on" className="tc-login-form" onSubmit={submit}>
                   <label className="tc-login-field">
                     <span className="tc-login-label">{tx("账号 / 邮箱")}<RequiredMark /></span>
                     <InputShell as="span" className="tc-login-input-wrap">
                       <Mail className="tc-login-input-icon" aria-hidden="true" size={20} />
-                      <Input size="md" aria-label={tx("账号")} autoComplete="username" autoFocus className="tc-login-input" onChange={event => setIdentity(event.target.value)} placeholder={tx("请输入账号或邮箱")} required value={identity} />
+                      <Input size="md" aria-label={tx("账号")} autoComplete="username" autoFocus className="tc-login-input" name="username" onChange={event => setIdentity(event.target.value)} placeholder={tx("请输入账号或邮箱")} required value={identity} />
                     </InputShell>
                   </label>
                   <label className="tc-login-field">
@@ -922,6 +938,7 @@ export function LoginView({
                         aria-label={tx("密码")}
                         autoComplete="current-password"
                         className="tc-login-input with-toggle"
+                        name="password"
                         onChange={event => setPassword(event.target.value)}
                         placeholder={tx("请输入密码")}
                         required
@@ -933,23 +950,29 @@ export function LoginView({
                       </UnstyledButton>
                     </InputShell>
                   </label>
-                  <label className="tc-login-remember">
-                    <input
-                      checked={remember}
-                      onChange={event => {
-                        setRemember(event.target.checked);
-                        if (!event.target.checked) {
-                          try {
-                            window.localStorage.removeItem(rememberedAccountKey);
-                          } catch {
-                            /* Optional preference. */
+                  <div className="tc-login-remember-options">
+                    <label className="tc-login-remember">
+                      <input
+                        checked={remember}
+                        onChange={event => {
+                          setRemember(event.target.checked);
+                          if (!event.target.checked) {
+                            try {
+                              window.localStorage.removeItem(rememberedAccountKey);
+                            } catch {
+                              /* Optional preference. */
+                            }
                           }
-                        }
-                      }}
-                      type="checkbox"
-                    />
-                    <span>{tx("记住账号")}</span>
-                  </label>
+                        }}
+                        type="checkbox"
+                      />
+                      <span>{tx("记住账号")}</span>
+                    </label>
+                    <label className="tc-login-remember">
+                      <input checked={rememberPassword} onChange={event => setRememberPassword(event.target.checked)} type="checkbox" />
+                      <span>{tx("记住密码")}</span>
+                    </label>
+                  </div>
                   {registrationNotice || notice ? (
                     <p className="consumer-form-note" role="status">
                       {registrationNotice || notice}

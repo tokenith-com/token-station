@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applyIdentityProviderTemplate, identityProviderInitialFormValues, identityProviderEndpointDefaults, identityProviderTemplateOptionsFromData, identityProviderTemplatesFromData, LoginView } from "./auth";
+import { applyIdentityProviderTemplate, identityProviderInitialFormValues, identityProviderEndpointDefaults, identityProviderTemplateOptionsFromData, identityProviderTemplatesFromData, LoginView, rememberBrowserPassword } from "./auth";
 import { PortalHome } from "./portal-home";
 
 const baseProps = {
@@ -182,17 +182,42 @@ describe("LoginView", () => {
     expect(screen.getByLabelText("账号")).toBeInTheDocument();
   });
 
-  it("submits the entered identity and password", async () => {
+  it("submits the entered identity, password and browser password preference", async () => {
     const user = userEvent.setup();
     const onLogin = vi.fn();
     render(<LoginView {...baseProps} onLogin={onLogin} />);
 
     await user.type(screen.getByLabelText("账号"), "admin@example.com");
     await user.type(screen.getByLabelText("密码"), "correct-horse");
+    await user.click(screen.getByRole("checkbox", { name: "记住密码" }));
     await user.click(screen.getByRole("button", { name: "登录" }));
 
-    expect(onLogin).toHaveBeenCalledWith("admin@example.com", "correct-horse");
-    expect(screen.queryByText("保持登录状态")).not.toBeInTheDocument();
+    expect(onLogin).toHaveBeenCalledWith("admin@example.com", "correct-horse", { rememberPassword: true });
+    expect(Object.keys(window.localStorage)).not.toContain("tokenstation.remembered-password");
+  });
+
+  it("uses the browser credential manager without application password storage", async () => {
+    const store = vi.fn().mockResolvedValue(undefined);
+    const PasswordCredential = vi.fn(function (this: { id: string; password: string }, data: { id: string; password: string }) {
+      this.id = data.id;
+      this.password = data.password;
+    });
+    const originalSecureContext = window.isSecureContext;
+    const originalPasswordCredential = (window as Window & { PasswordCredential?: unknown }).PasswordCredential;
+    const originalCredentials = navigator.credentials;
+    Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+    Object.defineProperty(window, "PasswordCredential", { configurable: true, value: PasswordCredential });
+    Object.defineProperty(navigator, "credentials", { configurable: true, value: { store } });
+    try {
+      rememberBrowserPassword(" admin@example.com ", "correct-horse");
+      await vi.waitFor(() => expect(store).toHaveBeenCalledOnce());
+      expect(store).toHaveBeenCalledWith(expect.objectContaining({ id: "admin@example.com", password: "correct-horse" }));
+      expect(window.localStorage.getItem("tokenstation.remembered-password")).toBeNull();
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { configurable: true, value: originalSecureContext });
+      Object.defineProperty(window, "PasswordCredential", { configurable: true, value: originalPasswordCredential });
+      Object.defineProperty(navigator, "credentials", { configurable: true, value: originalCredentials });
+    }
   });
 
   it("hides SSO actions when no identity providers are configured", () => {

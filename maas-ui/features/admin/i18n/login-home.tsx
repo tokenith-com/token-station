@@ -81,6 +81,8 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "请输入密码": "Enter password",
     "SSO 企业单点登录": "Enterprise SSO",
     "登录您的账户以继续": "Sign in to your account to continue",
+    "记住账号": "Remember account",
+    "记住密码": "Remember password",
     "登录中...": "Signing in...",
   },
   ja: {
@@ -161,6 +163,8 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "请输入密码": "パスワードを入力",
     "SSO 企业单点登录": "企業 SSO",
     "登录您的账户以继续": "アカウントにログインして続行",
+    "记住账号": "アカウントを記憶",
+    "记住密码": "パスワードを記憶",
     "登录中...": "ログイン中...",
   },
   ru: {
@@ -245,6 +249,8 @@ export const loginHomeTranslations: Record<"en" | "ja" | "ru", Record<string, st
     "请输入密码": "Введите пароль",
     "SSO 企业单点登录": "Корпоративный SSO",
     "登录您的账户以继续": "Войдите в аккаунт, чтобы продолжить",
+    "记住账号": "Запомнить аккаунт",
+    "记住密码": "Запомнить пароль",
     "登录中...": "Вход...",
   },
 };
