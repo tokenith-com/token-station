@@ -97,7 +97,7 @@ import { apiKeyStatusAction, projectMemberConfig, projectMemberInitialValues } f
 import { resourceConfigFor } from "../resources/settings-config";
 import { APIKeyWizardModal, UserImportModal } from "../views/modals";
 import { ConfirmDialog, providerTypeOptionsFromData } from "../shared/ui";
-import { currentOAuthReturnURL, LoginView, ResetPasswordView } from "../shared/auth";
+import { currentOAuthReturnURL, LoginView, rememberBrowserPassword, ResetPasswordView, type LoginOptions } from "../shared/auth";
 import { readActivationToken } from "../shared/consumer-activation";
 import { PortalHome } from "../shared/portal-home";
 import { PageHeader, Sidebar, StatusStack, TopNav } from "./navigation-ui";
@@ -683,22 +683,26 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     completeLogin(pendingLoginOTP.payload);
   }
 
-  async function login(identity: string, password: string) {
+  async function login(identity: string, password: string, options?: LoginOptions) {
     setLoginError("");
     setLoading(true);
     setError("");
     try {
       const payload = await loginWithPassword(identity, password);
+      const finishLogin = () => {
+        completeLogin(payload);
+        if (options?.rememberPassword) rememberBrowserPassword(identity, password);
+      };
       const role = appRole(payload.user.role);
       if (process.env.NODE_ENV === "development" && (role === "admin" || role === "team_leader")) {
         //! 显示验证码（当前开发演示）：执行 setPendingLoginOTP，保留 return，验证通过后才完成登录。
         //! 不显示验证码并直接登录：注释下一行，启用 completeLogin(payload)，保留 return；两种方式只启用一种。
         //! 不要仅改为 setPendingLoginOTP(null)，否则 return 会阻止完成登录。
         // setPendingLoginOTP({ identity: identity.trim(), payload }); // 显示验证码
-        completeLogin(payload); //  不显示验证码，直接登录
+        finishLogin(); //  不显示验证码，直接登录
         return;
       }
-      completeLogin(payload);
+      finishLogin();
     } catch (err) {
       setLoginError(err instanceof Error ? tx(err.message) : tx("登录失败"));
     } finally {
@@ -956,7 +960,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
         }
         onLoginModeChange={() => { setLoginError(""); setError(""); }}
         onThemeToggle={toggleTheme}
-        onLogin={(identity, password) => void login(identity, password)}
+        onLogin={(identity, password, options) => void login(identity, password, options)}
       />
     );
     return (

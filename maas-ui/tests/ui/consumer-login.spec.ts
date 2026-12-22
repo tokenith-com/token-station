@@ -60,6 +60,7 @@ test("consumer-login unified branding and password visibility", async ({ page },
   await openLogin(page);
   await expectBrand(page);
   await expect(page.getByRole("checkbox", { name: "记住账号" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "记住密码" })).not.toBeChecked();
   const secret = page.getByLabel("密码", { exact: true });
   await secret.fill(password);
   await expect(secret).toHaveAttribute("type", "password");

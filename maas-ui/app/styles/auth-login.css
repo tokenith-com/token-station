@@ -2415,6 +2415,13 @@ textarea:focus-visible {
   color: var(--ink);
 }
 
+.tc-login .tc-login-remember-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 .tc-login .tc-login-remember {
   display: inline-flex;
   align-items: center;
