@@ -125,7 +125,9 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, err)
 			return
 		}
-		s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp)
+		if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp).writeFailure(w, r) {
+			return
+		}
 		w.Header().Set("x-request-id", call.RequestID)
 		w.Header().Set("x-tokenhub-cache", "hit")
 		writeJSON(w, http.StatusOK, resp)
@@ -183,8 +185,9 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, req, resp, usage, providerRouteProtocolEmbeddings)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, resp, req, resp, providerRouteProtocolEmbeddings).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	writeJSON(w, http.StatusOK, resp)

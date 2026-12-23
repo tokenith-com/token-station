@@ -31,6 +31,7 @@ type gatewayStreamTransformWriter struct {
 	protocol string
 	sink     io.Writer
 	decoder  *sseStreamWriter
+	sawEvent bool
 }
 
 func (s *Server) hasGatewayStreamTransformHooksForRoute(route RouteSelection, protocol string) bool {
@@ -95,6 +96,7 @@ func (w *gatewayStreamTransformWriter) Flush() {
 }
 
 func (w *gatewayStreamTransformWriter) handleEvent(event serverSentEvent) error {
+	w.sawEvent = true
 	if event.Event == "" && event.Data == "" {
 		_, err := w.sink.Write(event.Raw)
 		return err

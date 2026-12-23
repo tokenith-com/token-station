@@ -14,8 +14,7 @@ func (s *Server) handleResponsesCompact(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var request map[string]json.RawMessage
-	if err := s.decodeJSONLimit(w, r, &request, s.config.MaxMultimodalRequestBytes); err != nil {
-		writeError(w, r, err)
+	if !s.decodeAuthenticatedGatewayJSON(w, r, project, key, &request, s.config.MaxMultimodalRequestBytes) {
 		return
 	}
 	var model string
@@ -106,7 +105,9 @@ func (s *Server) handleResponsesCompact(w http.ResponseWriter, r *http.Request) 
 			writeError(w, r, err)
 			return
 		}
-		s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, response)
+		if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, response).writeFailure(w, r) {
+			return
+		}
 		w.Header().Set("x-request-id", call.RequestID)
 		w.Header().Set("x-tokenhub-cache", "hit")
 		writeJSON(w, http.StatusOK, response)
@@ -168,8 +169,9 @@ func (s *Server) handleResponsesCompact(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, request, response, usage, providerRouteProtocolResponses)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, response)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, response, request, response, providerRouteProtocolResponses).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeProviderResponseHeaders(w.Header(), route, usage.ResponseHeaders)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))

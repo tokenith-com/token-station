@@ -94,11 +94,16 @@ func newBackgroundResponseTestStore(t *testing.T, config Config) (*GormStore, st
 
 func submitBackgroundResponse(t *testing.T, handler http.Handler, secret string, input string) string {
 	t.Helper()
-	response := doJSON(t, handler, http.MethodPost, "/v1/responses", map[string]any{
+	return submitBackgroundResponsePayload(t, handler, secret, map[string]any{
 		"model":      "gpt-background",
 		"input":      input,
 		"background": true,
-	}, secret)
+	})
+}
+
+func submitBackgroundResponsePayload(t *testing.T, handler http.Handler, secret string, requestBody map[string]any) string {
+	t.Helper()
+	response := doJSON(t, handler, http.MethodPost, "/v1/responses", requestBody, secret)
 	if response.Code != http.StatusOK {
 		t.Fatalf("background submission failed: %d %s", response.Code, response.Body)
 	}
@@ -325,6 +330,15 @@ func TestBackgroundResponsesCacheLookupFailOpenCompletesViaProvider(t *testing.T
 	}
 }
 
+// The worker holds the plugin runtime read lock throughout processResponseJob.
+// A terminal GET can precede post-commit hooks, so wait for that reader to exit
+// before checking the hook observations (including the absence of a write).
+func completedResponseJobHookCalls(server *Server, calls *int) int {
+	server.pluginRuntimeMu.Lock()
+	defer server.pluginRuntimeMu.Unlock()
+	return *calls
+}
+
 func TestBackgroundResponsesCacheWriteFailOpenCompletesJob(t *testing.T) {
 	server, store, secret := newBackgroundResponseTestServer(t)
 	calls := registerFailingCacheHook(t, server, pluginmeta.StageCacheWrite)
@@ -334,8 +348,8 @@ func TestBackgroundResponsesCacheWriteFailOpenCompletesJob(t *testing.T) {
 	if completed["output_text"] != "Echo: write fail-open background" {
 		t.Fatalf("unexpected provider job result after cache write failure: %#v", completed)
 	}
-	if *calls != 1 {
-		t.Fatalf("cache write hook calls = %d, want 1", *calls)
+	if got := completedResponseJobHookCalls(server, calls); got != 1 {
+		t.Fatalf("cache write hook calls = %d, want 1", got)
 	}
 	logs := store.ListRequestLogs()
 	if len(logs) != 1 || logs[0].StatusCode != http.StatusOK || logs[0].ProviderID != "prv_background" {
@@ -462,8 +476,8 @@ func TestBackgroundResponsesCacheWriteReceivesResponsePostOutput(t *testing.T) {
 	if completed["output_text"] != "background cache_write transformed" {
 		t.Fatalf("completed response = %#v, want transformed output", completed)
 	}
-	if cacheWriteCalls != 1 {
-		t.Fatalf("cache_write calls = %d, want 1", cacheWriteCalls)
+	if got := completedResponseJobHookCalls(server, &cacheWriteCalls); got != 1 {
+		t.Fatalf("cache_write calls = %d, want 1", got)
 	}
 	logs := store.ListRequestLogs()
 	if len(logs) != 1 || logs[0].StatusCode != http.StatusOK || logs[0].ProviderID != "prv_background" {

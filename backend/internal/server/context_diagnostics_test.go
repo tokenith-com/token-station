@@ -41,6 +41,42 @@ func TestContextDiagnosticsGateway(t *testing.T) {
 	}
 }
 
+func TestContextDiagnosticsStreamingChat(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, contextLimitResponse)
+	}))
+	defer upstream.Close()
+	server, store, key := classificationGateway(t, upstream.URL, upstream.URL)
+	payload := map[string]any{
+		"model": "classified-model", "stream": true, "max_tokens": 80,
+		"messages": []map[string]string{{"role": "user", "content": "private-fixture"}},
+	}
+	for i := range 6 {
+		resp := doReasoningJSON(t, server.Handler(), "/v1/chat/completions", payload, key)
+		if resp.Code != http.StatusBadRequest || !strings.Contains(resp.Body.String(), contextLengthExceeded) || strings.Contains(resp.Body.String(), "context_budget") {
+			t.Fatalf("unexpected client response: %d %s", resp.Code, resp.Body)
+		}
+		detail, err := store.GetRequestDetail(resp.Header().Get("x-request-id"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var audit struct {
+			Stream bool           `json:"stream"`
+			Status int            `json:"status_code"`
+			Budget map[string]any `json:"context_budget"`
+		}
+		text := detail["payload"].(RequestPayloadLog).ResponseBody
+		if err := json.Unmarshal([]byte(text), &audit); err != nil || !audit.Stream || audit.Status != resp.Code || audit.Budget["requested_output_tokens"] != float64(80) || audit.Budget["input_items"] != float64(1) || audit.Budget["estimated_input_tokens"] == nil || strings.Contains(text, "private-fixture") {
+			t.Fatalf("missing or unsafe stream diagnostics: %s (%v)", text, err)
+		}
+		alerts := store.ListAlerts()
+		if i < 4 && len(alerts) != 0 || i >= 4 && (len(alerts) != 1 || alerts[0].Code != contextBurstCode) {
+			t.Fatalf("unexpected alert count after %d requests: %d", i+1, len(alerts))
+		}
+	}
+}
+
 func TestContextDiagnosticsWindow(t *testing.T) {
 	store := newTestMemoryStore(t)
 	now := time.Now().UTC()

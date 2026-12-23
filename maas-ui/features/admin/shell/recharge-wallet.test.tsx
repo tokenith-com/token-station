@@ -12,11 +12,13 @@ it("uses the prepaid wallet in checkout and the top bar without a simulated entr
   });
   vi.stubGlobal("fetch", fetch);
   const api = { baseURL: "http://example.test", adminToken: "synthetic-session" };
-  render(<><ConsumerRechargeView api={api} /><BalanceCard api={api} activeView="balance-recharge" onSelectView={() => {}} /></>);
+  const onSelectView = vi.fn();
+  render(<><ConsumerRechargeView api={api} /><BalanceCard api={api} activeView="balance-recharge" onSelectView={onSelectView} /></>);
   expect(await screen.findByRole("button", { name: "创建充值订单" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "账户余额充值" })).not.toBeInTheDocument();
   expect(screen.getAllByText("暂无数据").length).toBeGreaterThan(0);
-  expect(await screen.findByRole("button", { name: /账户余额.*12.50/ })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /账户余额.*12.50/ }));
+  expect(onSelectView).toHaveBeenCalledWith("balance-recharge");
   expect(fetch.mock.calls.some(([url]) => url.includes("/consumer/"))).toBe(false);
 });
 

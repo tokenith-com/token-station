@@ -273,7 +273,7 @@ export const TopNav = memo(function TopNav({ activeView, api, user, theme: _them
         type="button">
         <Palette size={17} />
       </UnstyledButton>
-      {isGuest || appRole(user.role) === "team_leader" ? <BalanceCard activeView={activeView} api={api} teamID={appRole(user.role) === "team_leader" ? user.team_id : undefined} onSelectView={onSelectView} /> : null}
+      {isGuest || appRole(user.role) === "team_leader" ? <BalanceCard activeView={activeView} api={api} teamID={isGuest ? undefined : user.team_id ?? ""} onSelectView={onSelectView} /> : null}
       <div className="console-topbar-account" ref={accountRef}>
         <UnstyledButton aria-expanded={accountOpen} aria-haspopup="menu" aria-label={tx("个人中心")} className="console-topbar-account-trigger" onClick={() => setAccountOpen(value => !value)} type="button">
           <span className="console-topbar-avatar">{userInitial(user)}</span>

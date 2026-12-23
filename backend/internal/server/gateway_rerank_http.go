@@ -149,7 +149,9 @@ func (s *Server) handleRerank(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, err)
 			return
 		}
-		s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, rerankResponseAuditPayload(req))
+		if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, rerankResponseAuditPayload(req)).writeFailure(w, r) {
+			return
+		}
 		w.Header().Set("x-request-id", call.RequestID)
 		w.Header().Set("x-tokenhub-cache", "hit")
 		writeJSON(w, http.StatusOK, resp)
@@ -190,8 +192,9 @@ func (s *Server) handleRerank(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	routed.Call.RerankCacheKey = rerankCacheKey(routed.Call, route, req)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, req, resp, usage, providerRouteProtocolRerank)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, rerankResponseAuditPayload(req))
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, rerankResponseAuditPayload(req), req, resp, providerRouteProtocolRerank).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	writeJSON(w, http.StatusOK, resp)

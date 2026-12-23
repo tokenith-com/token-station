@@ -176,7 +176,7 @@ type Store interface {
 	MarkRouteUsed(routeID string)
 	MarkProviderResourceUsed(resourceID string)
 	StartCall(ctx context.Context, project Project, key APIKey, modelName string, tokenReservation int64) (CallContext, error)
-	FinishCall(call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string)
+	FinishCall(call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string) CallSettlement
 	RecordPlaygroundRequest(call CallContext, route RouteSelection, statusCode int, errorCode string, clientIP string, userAgent string)
 	RecordRouteAttempts(requestID string, attempts []RouteAttempt)
 	RecordRejectedRequest(project Project, key APIKey, modelName string, stream bool, statusCode int, errorCode string, clientIP string, userAgent string) string

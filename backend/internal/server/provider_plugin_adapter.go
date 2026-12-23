@@ -64,6 +64,17 @@ func newProviderPluginAdapter(pkg pluginmeta.Package) providerPluginAdapter {
 }
 
 func (a providerPluginAdapter) executeProviderCommand(ctx context.Context, invocation providerPluginRequest, output any) error {
+	if req, ok := invocation.Request.(ResponsesRequest); ok && req.forwardLimit != nil {
+		// The command contract passes provider_model separately. Only the
+		// request field is the Responses payload, not the credential envelope.
+		body, err := json.Marshal(req)
+		if err != nil {
+			return err
+		}
+		if err := req.checkResponsesForwardBytes(len(body)); err != nil {
+			return err
+		}
+	}
 	return a.commandRunner.ExecuteProviderCommand(ctx, invocation, output)
 }
 

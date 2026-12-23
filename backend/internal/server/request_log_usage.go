@@ -110,10 +110,9 @@ func nonEmptyStrings(values ...string) []string {
 	return out
 }
 
-// requestErrorDetailFromPayload extracts the diagnosis visible to every role:
-// the upstream error message and whether routing rejected the call before an
-// upstream attempt. Full body visibility is enforced by the detail handler.
-func requestErrorDetailFromPayload(payload any) map[string]any {
+// Derive the diagnosis from the recorded status and code, not a provider's
+// choice of fields in a response body. This summary is visible to all roles.
+func requestErrorDetailFromPayload(payload any, log RequestLog) map[string]any {
 	record, ok := payload.(RequestPayloadLog)
 	if !ok || strings.TrimSpace(record.ResponseBody) == "" {
 		return nil
@@ -128,7 +127,13 @@ func requestErrorDetailFromPayload(payload any) map[string]any {
 	if err := json.Unmarshal([]byte(record.ResponseBody), &decoded); err != nil {
 		return nil
 	}
+	if log.ErrorCode == "provider_invalid_request" {
+		return upstreamRejectionDetail(log.StatusCode, decoded.Error.Message)
+	}
 	detail := map[string]any{}
+	if log.StatusCode == 413 && log.ErrorCode == "payload_too_large" && decoded.Error.Code == log.ErrorCode {
+		copySizeDiagnosis(detail, decoded.Error.Details)
+	}
 	if message := strings.TrimSpace(decoded.Error.Message); message != "" {
 		detail["message"] = message
 	}

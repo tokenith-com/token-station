@@ -57,6 +57,31 @@ func codexResponsesReadError(err error) error {
 	return NewHTTPError(http.StatusBadGateway, "codex_stream_failed", "Codex response stream was interrupted")
 }
 
+// A rejected frame can be a completed generation, and metering is evidence of
+// work even if the provider subsequently reports a retryable error. Neither is
+// equivalent to an empty stream or a transport reset before the first event.
+func classifyResponsesAttemptError(err error, usage Usage, unsafeReplay bool) error {
+	if err == nil || errors.Is(err, context.Canceled) || providerErrorDisposition(err) == ProviderErrorPolicy {
+		return err
+	}
+	if unsafeReplay || meteredTokens(usage) > 0 || AsHTTPError(err).Code == "provider_invalid_response" {
+		return &ProviderInvocationError{Err: err, Disposition: ProviderErrorOutcomeUnknown}
+	}
+	return err
+}
+
+// An MCP call can fail while the model continues. Exempt only the tool event
+// name, not an independent provider error in either the SSE or JSON envelope.
+// The broader .failed check still applies to credential redaction.
+func responsesStreamEventIsError(name string, payload map[string]any) bool {
+	failed := func(kind string) bool {
+		return sseEventNameIsError(kind) && !strings.EqualFold(strings.TrimSpace(kind), "response.mcp_call.failed")
+	}
+	kind, _ := payload["type"].(string)
+	response, _ := payload["response"].(map[string]any)
+	return failed(name) || failed(kind) || payload["error"] != nil || response["error"] != nil
+}
+
 func consumeTextResponsesStream(body io.Reader, destination io.Writer, limit int, readError func(error) error) (map[string]any, string, Usage, error) {
 	decoder := newSSEDecoder(body)
 	var response map[string]any
@@ -154,7 +179,7 @@ func consumeTextResponsesStream(body io.Reader, destination io.Writer, limit int
 				flusher.Flush()
 			}
 		}
-		if providerStreamEventIsError(event) {
+		if responsesStreamEventIsError(event.Event, payload) {
 			return response, text.String(), usage, codexStreamEventError(payload)
 		}
 		if completed {

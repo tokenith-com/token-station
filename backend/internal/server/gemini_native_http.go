@@ -229,7 +229,9 @@ func (s *Server) handleGeminiGenerate(w http.ResponseWriter, r *http.Request, mo
 				writeError(w, r, err)
 				return
 			}
-			s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, body)
+			if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, body).writeFailure(w, r) {
+				return
+			}
 			w.Header().Set("x-request-id", call.RequestID)
 			w.Header().Set("x-tokenhub-cache", "hit")
 			writeJSON(w, http.StatusOK, body)
@@ -319,8 +321,9 @@ func (s *Server) handleGeminiGenerate(w http.ResponseWriter, r *http.Request, mo
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, payload, converted, usage, providerRouteProtocolGemini)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, converted)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, converted, payload, converted, providerRouteProtocolGemini).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	writeJSON(w, http.StatusOK, converted)

@@ -113,18 +113,13 @@ func (s *Server) applyResponsesImageStore(ctx context.Context, routed *RoutedCal
 	if err := s.prepareResponsesImageStore(ctx, routed, req, headers); err != nil {
 		return err
 	}
-	var routes []RouteSelection
-	if routed != nil {
-		routes = routed.Routes
-		raw := strings.TrimSpace(routed.Call.Model.Metadata["responses_max_request_bytes"])
-		if limit, err := strconv.ParseInt(raw, 10, 64); err == nil && limit > 0 {
-			if req.imageContinuation != nil {
-				req.imageContinuation.modelLimit = limit
-			}
-			return s.checkResponsesSize(*req, min(limit, s.responsesForwardLimit(routes)))
-		}
+	if routed == nil {
+		return s.rejectOversizedResponsesRequest(*req, nil)
 	}
-	return s.rejectOversizedResponsesRequest(*req, routes)
+	// Resolve the ceiling once, after route pinning and before any per-attempt
+	// transforms. A mixed route set must keep the same cap on every adapter.
+	req.forwardLimit = s.responsesSizeLimit(routed.Routes, routed.Call.Model)
+	return req.validateResponsesSize(responsesMarshaledBytes(*req))
 }
 
 func (s *Server) prepareResponsesImageStore(ctx context.Context, routed *RoutedCall, req *ResponsesRequest, headers http.Header) error {
@@ -183,17 +178,56 @@ func (s *Server) prepareResponsesImageStore(ctx context.Context, routed *RoutedC
 }
 
 func (s *Server) rejectOversizedResponsesRequest(req ResponsesRequest, routes []RouteSelection) error {
-	return s.checkResponsesSize(req, s.responsesForwardLimit(routes))
+	req.forwardLimit = s.responsesSizeLimit(routes, Model{})
+	return req.validateResponsesSize(responsesMarshaledBytes(req))
 }
 
-func (s *Server) checkResponsesSize(req ResponsesRequest, limit int64) error {
-	size := int64(responsesMarshaledBytes(req))
-	if size <= limit {
+// Copies of a routed request share the dispatch state across sequential attempts.
+// An oversized fallback is not a rejection before the first upstream attempt.
+type responsesForwardLimit struct {
+	bytes     int64
+	source    string
+	attempted bool
+	replay    bool
+}
+
+func (s *Server) responsesSizeLimit(routes []RouteSelection, model Model) *responsesForwardLimit {
+	limit := &responsesForwardLimit{bytes: s.responsesForwardLimit(routes), source: "gateway"}
+	raw := strings.TrimSpace(model.Metadata["responses_max_request_bytes"])
+	if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 && n < limit.bytes {
+		limit.bytes, limit.source = n, "model"
+	}
+	return limit
+}
+
+func (r ResponsesRequest) validateResponsesSize(size int) error {
+	limit := r.forwardLimit
+	if limit == nil || int64(size) <= limit.bytes {
 		return nil
 	}
-	err := NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds "+strconv.FormatInt(limit, 10)+" bytes")
-	err.Details = map[string]any{"stage": "validation", "limit_bytes": limit, "forward_bytes": size, "inline_images": responsesRequestHasInlineImages(req)}
+	check := "forward"
+	if limit.replay {
+		check = "history_replay"
+	}
+	err := NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds "+strconv.FormatInt(limit.bytes, 10)+" bytes")
+	err.Details = map[string]any{
+		"stage": "validation", "size_check": check, "upstream_attempted": limit.attempted || limit.replay,
+		"limit_source": limit.source, "limit_bytes": limit.bytes, "forward_bytes": int64(size),
+		"inline_images": responsesRequestHasInlineImages(r),
+	}
 	return err
+}
+
+// checkResponsesForwardBytes is the dispatch gate. Use the adapter's actual
+// encoded JSON length, after model substitution and before any compression.
+func (r ResponsesRequest) checkResponsesForwardBytes(size int) error {
+	if err := r.validateResponsesSize(size); err != nil {
+		return &ProviderInvocationError{Err: err, Disposition: ProviderErrorClient}
+	}
+	if r.forwardLimit != nil {
+		r.forwardLimit.attempted = true
+	}
+	return nil
 }
 
 // responsesForwardLimit keeps the configured multimodal cap unless every
@@ -564,7 +598,6 @@ func inlineImageDataURL(value string) bool {
 // responsesImageContinuation is shared by copies of one request. Background
 // completion and a missing-response retry both observe the same pointer.
 type responsesImageContinuation struct {
-	modelLimit   int64
 	key          string
 	boundary     string
 	output       []string
@@ -756,14 +789,19 @@ func (s *Server) prepareResponsesImageStoreRetry(ctx context.Context, route Rout
 	if responsesRequestHasInlineImages(original) && routeAllowsResponsesImageStore(route) {
 		forceResponsesStore(&original)
 	}
-	limit := s.responsesForwardLimit([]RouteSelection{route})
-	if state.modelLimit > 0 {
-		limit = min(limit, state.modelLimit)
+	limit := req.forwardLimit
+	if limit == nil {
+		limit = s.responsesSizeLimit([]RouteSelection{route}, Model{})
 	}
-	if limitErr := s.checkResponsesSize(original, limit); limitErr != nil {
+	// The continuation already reached the provider. Only the restored copy
+	// should report history_replay, not a later attempt of the original call.
+	replay := *limit
+	replay.replay = true
+	original.forwardLimit = &replay
+	if limitErr := original.validateResponsesSize(responsesMarshaledBytes(original)); limitErr != nil {
 		state.boundary = ""
 		state.outputFailed = true
-		return ResponsesRequest{}, false, limitErr
+		return ResponsesRequest{}, false, &ProviderInvocationError{Err: limitErr, Disposition: ProviderErrorClient}
 	}
 	state.output = nil
 	state.outputOK = false
@@ -780,12 +818,50 @@ func (s *Server) prepareResponsesImageStoreRetry(ctx context.Context, route Rout
 	return original, true, nil
 }
 
+// A false positive deletes the binding and resends the entire conversation.
+// Only consult prose for an otherwise unclassified bad request, and never
+// search an entire JSON error (which can include unrelated advice or echoes).
 func responsesStoredResponseMissing(err error) bool {
 	httpErr := AsHTTPError(err)
-	if httpErr == nil || (httpErr.UpstreamStatus != http.StatusBadRequest && httpErr.Status != http.StatusBadRequest) {
+	if httpErr == nil || httpErr.contextLimit != nil {
 		return false
 	}
-	text := strings.ToLower(httpErr.Message)
+	status := httpErr.UpstreamStatus
+	if status == 0 {
+		status = httpErr.Status
+	}
+	if status != http.StatusBadRequest {
+		return false
+	}
+	switch httpErr.Code {
+	case "", "provider_invalid_request", "provider_error", "invalid_request", "invalid_request_error":
+	default:
+		return responsesMissingCode(httpErr.Code)
+	}
+	text := strings.TrimSpace(httpErr.Message)
+	if strings.HasPrefix(text, "{") {
+		var body map[string]any
+		if json.Unmarshal([]byte(text), &body) != nil {
+			return false
+		}
+		message := stringFromAny(body["message"])
+		for _, detail := range []map[string]any{body, mapFromAny(body["error"])} {
+			if code := detail["code"]; code != nil && code != "" {
+				return responsesMissingCode(stringFromAny(code))
+			}
+			switch kind := stringFromAny(detail["type"]); kind {
+			case "", "error", "invalid_request_error", "invalid_request":
+			default:
+				return responsesMissingCode(kind)
+			}
+			if param := stringFromAny(detail["param"]); param != "" && param != "previous_response_id" {
+				return false
+			}
+			message = firstNonEmpty(stringFromAny(detail["message"]), stringFromAny(detail["detail"]), message)
+		}
+		text = firstNonEmpty(message, stringFromAny(body["error"]))
+	}
+	text = strings.ToLower(text)
 	if strings.Contains(text, "previous_response_not_found") {
 		return true
 	}
@@ -793,6 +869,14 @@ func responsesStoredResponseMissing(err error) bool {
 		return false
 	}
 	return strings.Contains(text, "not found") || strings.Contains(text, "not_found") || strings.Contains(text, "expired") || strings.Contains(text, "does not exist") || strings.Contains(text, "no longer available")
+}
+
+func responsesMissingCode(code string) bool {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "previous_response_not_found", "previous_response_id_not_found", "previous_response_expired", "previous_response_id_expired":
+		return true
+	}
+	return false
 }
 
 func cloneResponsesRequest(req ResponsesRequest) ResponsesRequest {

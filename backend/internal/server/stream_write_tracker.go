@@ -101,7 +101,8 @@ func (w *streamWriteTracker) firstByteTime(success bool) time.Time {
 }
 
 func (w *streamWriteTracker) Flush() {
-	if w == nil {
+	// A transform can drop a frame; flushing it would implicitly commit an empty 200.
+	if w == nil || !w.wrote {
 		return
 	}
 	if flusher, ok := w.writer.(http.Flusher); ok {

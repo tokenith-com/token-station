@@ -7,6 +7,29 @@ import (
 	"strings"
 )
 
+// The function alias uses the flat Messages schema, not a nested OpenAI
+// declaration. Never choose between competing names or input schemas.
+func validateBridgeToolType(tool map[string]any) error {
+	value, present := tool["type"]
+	kind, ok := value.(string)
+	if present && !ok {
+		return NewHTTPError(http.StatusBadRequest, "invalid_tool", "tool type must be a string")
+	}
+	switch kind {
+	case "", "custom":
+		return nil
+	case "function":
+		_, nested := tool["function"]
+		_, parameters := tool["parameters"]
+		if nested || parameters {
+			return NewHTTPError(http.StatusBadRequest, "invalid_tool", "Messages function tools require top-level name and input_schema, not function or parameters")
+		}
+		return nil
+	default:
+		return NewHTTPError(http.StatusBadRequest, "unsupported_tool", "This tool type requires a compatible native Anthropic route")
+	}
+}
+
 func anthropicWebSearchRequested(req anthropicMessagesRequest) bool {
 	tools, _ := anySlice(req.Raw["tools"])
 	for _, raw := range tools {

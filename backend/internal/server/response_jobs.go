@@ -631,7 +631,6 @@ func (s *Server) processResponseJob(job ResponseJob, owner string, leaseTTL time
 			return
 		}
 		attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-		s.runGatewayCacheWriteHooks(ctx, routed.Call, route, request, response, usage, providerRouteProtocolResponses)
 		resultJSON, marshalErr := json.Marshal(response)
 		if marshalErr != nil {
 			s.finalizeResponseJob(job, owner, routed.Call, route, usage, attempts, http.StatusInternalServerError, "response_result_invalid", "Response result could not be serialized", auditPayload, resultTTL)
@@ -639,6 +638,9 @@ func (s *Server) processResponseJob(job ResponseJob, owner string, leaseTTL time
 		}
 		settled := s.finalizeResponseJob(job, owner, routed.Call, route, usage, attempts, http.StatusOK, "", "", auditPayload, resultTTL, resultJSON)
 		if settled {
+			// Finalization cancels the admission leases. Run the bounded cache hooks
+			// under the worker context only after the fenced success has committed.
+			s.runGatewayCacheWriteHooks(s.responseContext, routed.Call, route, request, response, usage, providerRouteProtocolResponses)
 			s.store.MarkRouteUsed(route.Route.ID)
 			s.store.MarkProviderResourceUsed(routeResourceID(route))
 		}
@@ -790,11 +792,12 @@ func (s *Server) finalizeResponseJob(job ResponseJob, owner string, call CallCon
 	}
 	if finishedJob.Status == responseJobStatusFailed && status == responseJobStatusSucceeded {
 		statusCode, errorCode, errorMessage = http.StatusConflict, finishedJob.ErrorCode, finishedJob.ErrorMessage
+		usage = Usage{}
 	}
 	s.metrics.ObserveResponseJobTerminal(finishedJob.Status, finishedJob.ErrorCode, finishedJob.StartedAt, finishedJob.CompletedAt)
 	s.observeResponseQueueDepth()
 	if call.RequestID == "" {
-		return true
+		return finishedJob.Status == responseJobStatusSucceeded
 	}
 	// Background request and response bodies have a bounded encrypted retention
 	// policy on ResponseJob. Never duplicate them into the plaintext audit tables

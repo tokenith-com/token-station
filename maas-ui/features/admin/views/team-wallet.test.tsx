@@ -2,39 +2,66 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { emptyData } from "../domain/catalog";
 import { UsageView } from "./usage-billing";
+import { TeamWalletProvider } from "../resources/team-wallet";
 import { TeamWalletSummary } from "./team-wallet";
 
 const api = { baseURL: "http://example.test", adminToken: "synthetic-session" };
-const wallet = { wallet: { team_id: "team/demo", balance_micros: 123_450_000, updated_at: "2026-11-14T00:00:00Z" }, currency: "USD", paid_calls_enabled: false };
+const wallet = { wallet: { team_id: "team/demo", balance_micros: 123_450_000, book_balance_micros: 125_950_000, reserved_micros: 2_500_000, updated_at: "2026-11-14T00:00:00Z" }, currency: "USD", paid_calls_enabled: false };
+
+function walletView(teamID: string) {
+  return <TeamWalletProvider api={api} teamID={teamID} activeView="usage">
+    <TeamWalletSummary teamID={teamID} />
+  </TeamWalletProvider>;
+}
 
 describe("Team wallet summary", () => {
   it("reads only the leader's wallet and shows the USD balance without promising paid calls", async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json(wallet));
     vi.stubGlobal("fetch", fetch);
-    render(<TeamWalletSummary api={api} teamID="team/demo" />);
+    render(walletView("team/demo"));
     const section = screen.getByRole("region", { name: "团队钱包" });
     expect(await within(section).findByText("结算配置未完成，请联系管理员")).toBeInTheDocument();
-    expect(section).toHaveTextContent("123.45");
+    expect(within(section).getByText("账面余额（USD）")).toHaveTextContent("125.95");
+    expect(within(section).getByText("预留金额（USD）").parentElement).toHaveTextContent("2.50");
+    expect(within(section).getByText("可用余额（USD）").parentElement).toHaveTextContent("123.45");
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][0]).toBe("/api/backend/api/admin/teams/team%2Fdemo/wallet");
     expect(fetch.mock.calls[0][1].headers.get("authorization")).toBe("Bearer synthetic-session");
     expect(screen.queryByRole("button", { name: /充值/ })).not.toBeInTheDocument();
   });
 
   it("does not turn loading or request failures into a zero balance and supports retry", async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ error: { message: "Unavailable" } }, { status: 503 })).mockResolvedValueOnce(Response.json({ ...wallet, wallet: { ...wallet.wallet, balance_micros: 0 } }));
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ error: { message: "Unavailable" } }, { status: 503 })).mockResolvedValueOnce(Response.json({ ...wallet, wallet: { ...wallet.wallet, balance_micros: 0, reserved_micros: 0, book_balance_micros: 0 } }));
     vi.stubGlobal("fetch", fetch);
-    render(<TeamWalletSummary api={api} teamID="team/demo" />);
+    render(walletView("team/demo"));
     expect(screen.getByRole("status")).toHaveTextContent("正在加载团队钱包…");
     expect(await screen.findByRole("alert")).toHaveTextContent("Unavailable");
-    expect(screen.queryByText("团队余额（USD）")).not.toBeInTheDocument();
+    expect(screen.queryByText("账面余额（USD）")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
-    expect(await screen.findByText("团队余额（USD）")).toHaveTextContent("0.00");
+    expect(await screen.findByText("账面余额（USD）")).toHaveTextContent("0.00");
+    expect(screen.getByText("余额不足，请充值后继续")).toBeVisible();
+  });
+
+  it("only labels the balance reported by a legacy wallet as available", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...wallet, wallet: { team_id: "team/demo", balance_micros: 1_000_000 } })));
+    render(walletView("team/demo"));
+    expect(await screen.findByText("可用余额（USD）")).toHaveTextContent("1.00");
+    expect(screen.queryByText("账面余额（USD）")).not.toBeInTheDocument();
+    expect(screen.queryByText("预留金额（USD）")).not.toBeInTheDocument();
+  });
+
+  it.each([{ reserved_micros: 0 }, { book_balance_micros: 1_000_000 }, { book_balance_micros: 1_000_000, reserved_micros: 1 }])("rejects incomplete or inconsistent breakdowns: %j", async fields => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...wallet, wallet: { team_id: "team/demo", balance_micros: 1_000_000, ...fields } })));
+    render(walletView("team/demo"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("钱包响应格式异常");
+    expect(screen.queryByText("可用余额（USD）")).not.toBeInTheDocument();
+    expect(screen.queryByText("账面余额（USD）")).not.toBeInTheDocument();
   });
 
   it("does not request any wallet when the leader has no team", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    render(<TeamWalletSummary api={api} teamID="" />);
+    render(walletView(""));
     expect(screen.getByText("未关联团队，无法读取钱包")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });

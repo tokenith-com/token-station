@@ -150,6 +150,51 @@ func TestGatewayCancellationCodexResponses(t *testing.T) {
 	}
 }
 
+func TestCodexStreamFailureBeforeFirstEvent(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		readErr error
+		status  int
+		code    string
+	}{
+		{"connection reset", syscall.ECONNRESET, http.StatusBadGateway, "codex_stream_failed"},
+		{"deadline", context.DeadlineExceeded, http.StatusGatewayTimeout, "provider_upstream_timeout"},
+		{"idle timeout", errCodexStreamIdle, http.StatusGatewayTimeout, "codex_stream_idle_timeout"},
+		{"caller cancellation", context.Canceled, 499, "request_cancelled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			caller, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			calls := 0
+			app, store, secret := newCodexCompatibilityRouteTestServer(t, roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				calls++
+				body := io.NopCloser(&failingReader{err: tc.readErr})
+				if tc.readErr == context.Canceled {
+					body = cancellingMediaBody{cancel: cancel}
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: body, Request: req}, nil
+			}))
+			req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(fmt.Sprintf(`{"model":%q,"input":"fixture","stream":true}`, codexCompatibilityRouteModel))).WithContext(caller)
+			req.Header.Set("Authorization", "Bearer "+secret)
+			req.Header.Set("Content-Type", "application/json")
+			resp := httptest.NewRecorder()
+			app.Handler().ServeHTTP(resp, req)
+			if calls != 1 || resp.Code != tc.status || !strings.HasPrefix(resp.Header().Get("Content-Type"), "application/json") || !strings.Contains(resp.Body.String(), tc.code) {
+				t.Fatalf("unexpected pre-stream failure: calls=%d status=%d body=%s", calls, resp.Code, resp.Body)
+			}
+			detail, err := store.GetRequestDetail(resp.Header().Get("X-Request-Id"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := detail["log"].(RequestLog)
+			body := detail["payload"].(RequestPayloadLog).ResponseBody
+			if log.StatusCode != tc.status || log.ErrorCode != tc.code || !strings.Contains(body, `"bytes_written": 0`) || len(detail["usage"].([]UsageRecord)) != 0 {
+				t.Fatalf("unexpected pre-stream audit: %d/%s payload=%s", log.StatusCode, log.ErrorCode, body)
+			}
+		})
+	}
+}
+
 func TestGatewayCancellationCodexReadEvidence(t *testing.T) {
 	live := t.Context()
 	canceled, cancel := context.WithCancel(live)

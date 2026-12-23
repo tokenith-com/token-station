@@ -129,7 +129,9 @@ func (s *Server) handleSystemOne(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp)
+	if s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	if usage.UpstreamRequestID != "" {
 		w.Header().Set("x-typesafe-request-id", usage.UpstreamRequestID)

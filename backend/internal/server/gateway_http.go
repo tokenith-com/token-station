@@ -22,8 +22,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req ChatCompletionRequest
-	if err := s.decodeJSONLimit(w, r, &req, s.config.MaxMultimodalRequestBytes); err != nil {
-		writeError(w, r, err)
+	if !s.decodeAuthenticatedGatewayJSON(w, r, project, key, &req, s.config.MaxMultimodalRequestBytes) {
 		return
 	}
 	if req.Model == "" {
@@ -115,7 +114,9 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, err)
 				return
 			}
-			s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp)
+			if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp).writeFailure(w, r) {
+				return
+			}
 			w.Header().Set("x-tokenhub-cache", "hit")
 			writeJSON(w, http.StatusOK, resp)
 			return
@@ -207,7 +208,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 			ErrorCode:       code,
 			ErrorMessage:    errorMessageOrEmpty(streamErr),
 			RequestPayload:  auditPayload,
-			ResponsePayload: tracker.auditPayload(status, code, streamErr, route.Provider),
+			ResponsePayload: s.withContextDiagnostics(r, routed.Call, streamErr, tracker.auditPayload(status, code, streamErr, route.Provider)),
 		})
 		if streamErr != nil && !tracker.Wrote() {
 			// Nothing reached the client, so the response is a plain JSON error.
@@ -247,8 +248,9 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, req, resp, usage, providerRouteProtocolChatCompletions)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, resp, req, resp, providerRouteProtocolChatCompletions).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	writeJSON(w, http.StatusOK, resp)
@@ -261,8 +263,7 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req ResponsesRequest
-	if err := s.decodeJSONLimit(w, r, &req, s.responsesDecodeLimit()); err != nil {
-		writeError(w, r, err)
+	if !s.decodeAuthenticatedGatewayJSON(w, r, project, key, &req, s.responsesDecodeLimit()) {
 		return
 	}
 	if req.Model == "" {
@@ -345,7 +346,9 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 				writeError(w, r, err)
 				return
 			}
-			s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp)
+			if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, resp).writeFailure(w, r) {
+				return
+			}
 			w.Header().Set("x-tokenhub-cache", "hit")
 			writeJSON(w, http.StatusOK, resp)
 			return
@@ -461,8 +464,9 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, req, resp, usage, providerRouteProtocolResponses)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, resp, req, resp, providerRouteProtocolResponses).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeProviderResponseHeaders(w.Header(), route, usage.ResponseHeaders)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
@@ -696,16 +700,15 @@ func (s *Server) handleAdminPlaygroundChat(w http.ResponseWriter, r *http.Reques
 	s.store.MarkRouteUsed(route.Route.ID)
 	s.store.MarkProviderResourceUsed(routeResourceID(route))
 	usage = priceUsageAt(routed.Call.Model, usage, routed.Call.StartedAt)
-	s.finishRoutedCall(r, GatewayCallCompletion{
-		Kind:            CompletionKindPlayground,
-		Call:            routed.Call,
-		Route:           route,
-		Usage:           usage,
-		Attempts:        attempts,
-		StatusCode:      http.StatusOK,
-		RequestPayload:  requestAuditPayload,
-		ResponsePayload: resp,
+	settlement := s.finishRoutedCall(r, GatewayCallCompletion{
+		Kind: CompletionKindPlayground, Call: routed.Call, Route: route,
+		Usage: usage, Attempts: attempts, StatusCode: http.StatusOK,
+		RequestPayload: requestAuditPayload, ResponsePayload: resp,
 	})
+	if settlement.writeFailure(w, r) {
+		s.recordAdminAudit(r, user, "chat_failed", "playground", req.Model, "", map[string]any{"model": req.Model, "error": settlement.Failure.Code})
+		return
+	}
 	s.recordAdminAudit(r, user, "chat", "playground", req.Model, "", map[string]any{
 		"model":    req.Model,
 		"route":    playgroundRouteSummary(route),

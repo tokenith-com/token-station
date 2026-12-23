@@ -121,6 +121,9 @@ func (a *ChatGPTSubscriptionAdapter) OpenResponses(ctx context.Context, provider
 	if err != nil {
 		return nil, err
 	}
+	if err := request.checkResponsesForwardBytes(len(data)); err != nil {
+		return nil, err
+	}
 	return a.request(ctx, provider, "/responses", data, "")
 }
 
