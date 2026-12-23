@@ -94,7 +94,11 @@ func (s *Server) emitGatewayCompletionTraceExports(completion GatewayCallComplet
 // Having a single funnel is what makes tracing correct rather than merely
 // convenient: Langfuse v4 creates a duplicate observation for a re-ingested span ID,
 // so "exactly once per call" is a correctness requirement and not a tidiness one.
-func (s *Server) finishCall(completion GatewayCallCompletion) {
+func (s *Server) finishCall(completion GatewayCallCompletion) CallSettlement {
+	return s.finishCallWithCache(completion, nil)
+}
+
+func (s *Server) finishCallWithCache(completion GatewayCallCompletion, writeCache func()) CallSettlement {
 	completion = sanitizeCompletionAudioUsage(completion)
 	if completion.Kind == "" {
 		completion.Kind = CompletionKindRouted
@@ -112,14 +116,23 @@ func (s *Server) finishCall(completion GatewayCallCompletion) {
 	// Only the bounded outcome fields are consumed there, so the upstream error
 	// text stays out of this path the same way it stays out of traces.
 	completion.Call.RouteAttempts = attemptsWithoutErrorText(completion.Attempts)
-	s.store.RecordRouteAttempts(completion.Call.RequestID, completion.Attempts)
-	switch completion.Kind {
-	case CompletionKindRejected:
-		// RecordRejectedRequest already ran. It mints the request ID the caller has to
-		// echo back to the client, so it cannot be deferred to here.
-	default:
-		s.store.FinishCall(completion.Call, completion.Route, completion.Usage, completion.StatusCode, completion.ErrorCode, completion.ClientIP, completion.UserAgent)
+	var result CallSettlement
+	// RecordRejectedRequest already ran for admission errors and minted their ID.
+	if completion.Kind != CompletionKindRejected {
+		result = s.store.FinishCall(completion.Call, completion.Route, completion.Usage, completion.StatusCode, completion.ErrorCode, completion.ClientIP, completion.UserAgent)
+		if result.Replay {
+			return result
+		}
+		if failure := result.Failure; failure != nil && completion.StatusCode < http.StatusBadRequest {
+			completion.StatusCode, completion.ErrorCode = failure.Status, failure.Code
+			completion.ErrorMessage = failure.Message
+			completion.Usage = Usage{}
+			completion.ResponsePayload = auditErrorPayload(failure, completion.Call.RequestID)
+		} else if writeCache != nil && result.Failure == nil {
+			writeCache()
+		}
 	}
+	s.store.RecordRouteAttempts(completion.Call.RequestID, completion.Attempts)
 	// Rendered once here and shared. recordRequestPayload used to marshal, redact and
 	// re-marshal the whole body on its own; tracing doing the same again would double
 	// that cost and, worse, keep the raw graph alive for as long as an export queue
@@ -140,21 +153,47 @@ func (s *Server) finishCall(completion GatewayCallCompletion) {
 		completion.Attempts = attemptsWithoutErrorText(completion.Attempts)
 	}
 	s.emitGatewayCompletionTraceExports(completion)
+	return result
 }
 
 // finishRoutedCall completes a call while its request is still in hand, taking the
 // client attribution from it.
-func (s *Server) finishRoutedCall(r *http.Request, completion GatewayCallCompletion) {
+func (s *Server) finishRoutedCall(r *http.Request, completion GatewayCallCompletion) CallSettlement {
 	completion.ClientIP = s.clientIP(r)
 	completion.UserAgent = r.UserAgent()
-	s.finishCall(completion)
+	return s.finishCall(completion)
+}
+
+// Only buffered handlers may write a settlement error. Streaming callers have
+// already committed their headers and only record the final outcome.
+func (result CallSettlement) writeFailure(w http.ResponseWriter, r *http.Request) bool {
+	if result.Failure == nil {
+		return false
+	}
+	if gatewayRequestProtocol(r.URL.Path) == providerRouteProtocolAnthropic {
+		writeAnthropicError(w, r, result.Failure)
+	} else {
+		writeError(w, r, result.Failure)
+	}
+	return true
+}
+
+// Keep cache publication after a successful commit but before trace export.
+// Stopping admission heartbeats cancels the lease context, not the caller.
+func (s *Server) finishCacheableCall(r *http.Request, routed RoutedCall, route RouteSelection, usage Usage, attempts []RouteAttempt, requestAudit, responseAudit, request, response any, protocol string) CallSettlement {
+	return s.finishCallWithCache(GatewayCallCompletion{
+		Call: routed.Call, Route: route, Usage: usage, Attempts: attempts, StatusCode: http.StatusOK,
+		RequestPayload: requestAudit, ResponsePayload: responseAudit, ClientIP: s.clientIP(r), UserAgent: r.UserAgent(),
+	}, func() {
+		s.runGatewayCacheWriteHooks(gatewayCallerContext(r.Context()), routed.Call, route, request, response, usage, protocol)
+	})
 }
 
 // finishSuccessfulRoutedCall completes a call that reached a provider and came back
 // with a response. It is the shape almost every handler needs, so it exists to keep
 // those handlers reading as one statement each.
-func (s *Server) finishSuccessfulRoutedCall(r *http.Request, routed RoutedCall, route RouteSelection, usage Usage, attempts []RouteAttempt, requestPayload any, responsePayload any) {
-	s.finishRoutedCall(r, GatewayCallCompletion{
+func (s *Server) finishSuccessfulRoutedCall(r *http.Request, routed RoutedCall, route RouteSelection, usage Usage, attempts []RouteAttempt, requestPayload any, responsePayload any) CallSettlement {
+	return s.finishRoutedCall(r, GatewayCallCompletion{
 		Call:            routed.Call,
 		Route:           route,
 		Usage:           usage,
@@ -186,6 +225,21 @@ func (s *Server) finishFailedRoutedCall(r *http.Request, routed RoutedCall, atte
 		RequestPayload:  requestPayload,
 		ResponsePayload: s.failedCallPayload(r, routed.Call, err),
 	})
+}
+
+// decodeAuthenticatedGatewayJSON logs only trusted attribution and the bounded
+// size diagnosis. Even a fully decoded first value is untrusted on trailing 413s.
+func (s *Server) decodeAuthenticatedGatewayJSON(w http.ResponseWriter, r *http.Request, project Project, key APIKey, target any, limit int64) bool {
+	started := time.Now().UTC()
+	if err := s.decodeJSONLimit(w, r, target, limit); err != nil {
+		if isPayloadTooLarge(err) {
+			requestID := s.finishRejectedCall(r, started, project, key, "", false, err, nil)
+			w.Header().Set("x-request-id", requestID)
+		}
+		writeError(w, r, err)
+		return false
+	}
+	return true
 }
 
 // finishRejectedCall records a request refused before routing and returns the

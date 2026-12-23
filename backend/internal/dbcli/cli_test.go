@@ -54,6 +54,92 @@ func prepareEarlierSQLite(t *testing.T, databaseURL string, version int64) *sql.
 	return db
 }
 
+func TestMigrateTeamWalletReservationIndexBeforeServing(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("existing_index=%t", existing), func(t *testing.T) {
+			url := cliTestEnv(t)
+			db := prepareEarlierSQLite(t, url, 39)
+			// The previous release created the heartbeat table outside the ledger.
+			// Do not run prepare: only the migration may supply the index.
+			if _, err := db.Exec(`CREATE TABLE instance_heartbeats (
+				instance_id TEXT PRIMARY KEY, release TEXT NOT NULL, started_at TEXT NOT NULL, last_seen TEXT NOT NULL)`); err != nil {
+				t.Fatal(err)
+			}
+			const index = "idx_team_wallet_calls_reserved"
+			if existing {
+				if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_team_wallet_calls_reserved ON team_wallet_calls(team_id) WHERE status = 'reserved'`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			checkIndex := func(wantIndex bool) {
+				t.Helper()
+				// Read the schema first: migrate uses a different connection, and
+				// EXPLAIN alone can still see this connection's old schema cache.
+				var exists bool
+				err := db.QueryRow(`SELECT EXISTS (SELECT 1 FROM pragma_index_list('team_wallet_calls')
+					WHERE name = ? AND partial = 1 AND "unique" = 0)`, index).Scan(&exists)
+				if err != nil || exists != wantIndex {
+					t.Fatalf("partial index present=%t, want %t: %v", exists, wantIndex, err)
+				}
+				var id, parent, unused int
+				var plan string
+				err = db.QueryRow(`EXPLAIN QUERY PLAN SELECT SUM(reserved_micros) FROM team_wallet_calls
+					WHERE team_id = ? AND status = 'reserved'`, "fixture").Scan(&id, &parent, &unused, &plan)
+				if err != nil || strings.Contains(plan, index) != wantIndex {
+					t.Fatalf("want index=%t, plan=%q err=%v", wantIndex, plan, err)
+				}
+			}
+			checkIndex(existing)
+			var before, after int
+			if err := db.QueryRow("PRAGMA schema_version").Scan(&before); err != nil {
+				t.Fatal(err)
+			}
+			code, output := runCLI(t, "migrate")
+			if code != 0 || !strings.Contains(output, "applied 40 ") {
+				t.Fatalf("migrate v39: code=%d output=%q", code, output)
+			}
+			checkIndex(true)
+			if err := db.QueryRow("PRAGMA schema_version").Scan(&after); err != nil || (existing && before != after) {
+				t.Fatalf("unexpected schema change: before=%d after=%d err=%v", before, after, err)
+			}
+			store, err := server.OpenStoreWithConfig(url, server.Config{Environment: "test"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = store.Close() })
+			checkIndex(true)
+			if code, output := runCLI(t, "migrate"); code != 0 || !strings.Contains(output, "nothing to migrate") {
+				t.Fatalf("repeat migrate: code=%d output=%q", code, output)
+			}
+		})
+	}
+}
+
+func TestMigrateTeamWalletReservationIndexRejectsConflictingPredicate(t *testing.T) {
+	url := cliTestEnv(t)
+	db := prepareEarlierSQLite(t, url, 39)
+	const conflicting = `CREATE INDEX idx_team_wallet_calls_reserved ON team_wallet_calls(team_id) WHERE status = 'RESERVED'`
+	if _, err := db.Exec(conflicting); err != nil {
+		t.Fatal(err)
+	}
+	if code, output := runCLI(t, "migrate"); code == 0 || !strings.Contains(output, "unexpected definition") {
+		t.Fatalf("migrate conflicting index: code=%d output=%q", code, output)
+	}
+	var definition string
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE name = 'idx_team_wallet_calls_reserved'`).Scan(&definition); err != nil || definition != conflicting {
+		t.Fatalf("conflicting index changed: definition=%q err=%v", definition, err)
+	}
+	if _, err := db.Exec(`DROP INDEX idx_team_wallet_calls_reserved`); err != nil {
+		t.Fatal(err)
+	}
+	if code, output := runCLI(t, "repair", "--version", "40"); code != 0 || !strings.Contains(output, "migration re-applied") {
+		t.Fatalf("repair after conflict resolution: code=%d output=%q", code, output)
+	}
+	if code, output := runCLI(t, "verify"); code != 0 {
+		t.Fatalf("verify after repair: code=%d output=%q", code, output)
+	}
+}
+
 func TestOverviewBackfillsRegisteredByPrepareAndMigrate(t *testing.T) {
 	for _, command := range []string{"prepare", "migrate"} {
 		t.Run(command, func(t *testing.T) {

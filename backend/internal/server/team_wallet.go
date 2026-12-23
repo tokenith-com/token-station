@@ -94,9 +94,11 @@ func ConvertUSDToCNYMicros(usd, rate string, roundUp bool) (int64, error) {
 }
 
 type teamWallet struct {
-	TeamID        string    `gorm:"primaryKey" json:"team_id"`
-	BalanceMicros int64     `json:"balance_micros"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	TeamID            string    `gorm:"primaryKey" json:"team_id"`
+	BalanceMicros     int64     `json:"balance_micros"` // Spendable after outstanding reservations.
+	UpdatedAt         time.Time `json:"updated_at"`
+	ReservedMicros    int64     `gorm:"->;-:migration" json:"reserved_micros"`
+	BookBalanceMicros int64     `gorm:"-" json:"book_balance_micros"`
 }
 
 type teamWalletEntry struct {
@@ -328,49 +330,41 @@ func settleTeamWalletCall(tx *gorm.DB, call CallContext, usage Usage, success bo
 	return tx.Save(&reservation).Error
 }
 
-func (s *GormStore) failTeamWalletSettlement(call CallContext, route RouteSelection, usage Usage, errorCode, clientIP, userAgent string, now time.Time, elapsed time.Duration) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := s.lockScopeForUpdate(tx, "request_settlement", call.RequestID); err != nil {
-			return err
-		}
-		var existing int64
-		if err := tx.Model(&RequestLog{}).Where("request_id = ?", call.RequestID).Count(&existing).Error; err != nil {
-			return err
-		}
-		if existing > 0 {
-			return nil
-		}
-		var reservation teamWalletCall
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&reservation, "request_id = ?", call.RequestID).Error; err != nil {
-			return err
-		}
-		if reservation.Status != teamWalletCallReserved {
-			return nil
-		}
-		if err := releaseTeamWalletCall(tx, call.RequestID, now); err != nil {
-			return err
-		}
-		if err := recordTeamWalletMismatch(tx, reservation, usage, errorCode, now); err != nil {
-			return err
-		}
-		return tx.Create(&RequestLog{
-			ID: NewID("log"), RequestID: call.RequestID,
-			ProjectID: call.Project.ID, APIKeyID: call.Key.ID,
-			AttributedUserID: call.AttributedUserID, ModelName: call.Model.Name,
-			ProviderID: route.Provider.ID, ProviderResourceID: routeResourceID(route), ProviderModel: route.ProviderModel,
-			StatusCode: http.StatusConflict, ErrorCode: errorCode,
-			LatencyMS: elapsed.Milliseconds(), ClientIP: clientIP, UserAgent: userAgent, CreatedAt: now,
-		}).Error
-	})
+// The caller holds the request and quota locks. Release and record the original
+// provider evidence in the same transaction as the unpaid quota reconciliation.
+func failTeamWalletSettlement(tx *gorm.DB, call CallContext, usage Usage, failure *HTTPError, now time.Time) error {
+	var reservation teamWalletCall
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&reservation, "request_id = ?", call.RequestID).Error; err != nil {
+		return err
+	}
+	if reservation.Status != teamWalletCallReserved {
+		return errTeamWalletSettlementInvalid
+	}
+	if err := releaseTeamWalletCall(tx, call.RequestID, now); err != nil {
+		return err
+	}
+	return recordTeamWalletMismatch(tx, reservation, usage, failure.Code, now)
 }
 
 func (s *GormStore) TeamWallet(teamID string) (teamWallet, error) {
 	wallet := teamWallet{TeamID: teamID}
-	err := s.criticalReadDatabase().First(&wallet, "team_id = ?", teamID).Error
+	// One statement sees either side of a settlement, never an available balance
+	// from before the refund paired with reservations from after it.
+	err := s.criticalReadDatabase().Select(`team_wallets.*,
+		COALESCE((SELECT SUM(c.reserved_micros) FROM team_wallet_calls c
+			WHERE c.team_id = team_wallets.team_id AND c.status = 'reserved'), 0) AS reserved_micros`).
+		Take(&wallet, "team_id = ?", teamID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return wallet, nil
 	}
-	return wallet, err
+	if err != nil {
+		return teamWallet{}, err
+	}
+	if wallet.BalanceMicros > math.MaxInt64-wallet.ReservedMicros {
+		return teamWallet{}, errors.New("team wallet book balance overflow")
+	}
+	wallet.BookBalanceMicros = wallet.BalanceMicros + wallet.ReservedMicros
+	return wallet, nil
 }
 
 func (s *GormStore) CreditTeamWallet(teamID, requestID, actorID string, micros int64) (teamWalletEntry, error) {

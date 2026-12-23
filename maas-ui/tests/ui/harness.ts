@@ -28,6 +28,7 @@ export const test = browserTest.extend<{ api: MockAPI; sessionUser: AdminUser | 
       const [method, pathname] = key.split(" ");
       api.respond(method, pathname, json);
     }
+    if (sessionUser) api.respond("GET", "/api/admin/auth/me", { user: sessionUser });
     await api.install(context);
     await page.clock.setFixedTime(new Date(fixedTime));
     await page.emulateMedia({ reducedMotion: "reduce" });

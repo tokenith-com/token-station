@@ -123,6 +123,65 @@ func TestResponsesStreamTransformHookCanRewriteSSEEventData(t *testing.T) {
 	}
 }
 
+func TestResponsesStreamFilteredEventDoesNotCommitOrReplay(t *testing.T) {
+	const progress = `data: {"type":"response.in_progress","response":{"usage":{"input_tokens":7,"output_tokens":2}}}` + "\n\n"
+	for _, tc := range []struct {
+		name   string
+		event  string
+		cancel bool
+		status int
+		code   string
+	}{
+		{"unmetered interruption", "data: {\"type\":\"response.created\"}\n\n", false, http.StatusBadGateway, "codex_stream_incomplete"},
+		{"metered interruption", progress, false, http.StatusBadGateway, "codex_stream_incomplete"},
+		{"cancellation", progress, true, 499, "request_cancelled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			caller, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			server, store, key := classificationGateway(t, "http://127.0.0.1:1/v1", "http://127.0.0.1:2/v1")
+			calls := 0
+			adapter := OpenAICompatibleAdapter{Client: &http.Client{Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				calls++
+				var body io.Reader = strings.NewReader(tc.event)
+				if tc.cancel {
+					body = io.MultiReader(body, cancellingMediaBody{cancel: cancel})
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(body), Request: req}, nil
+			})}}
+			server.adapterRegistry.Register(ProviderOpenAICompatible, adapter, AdapterCapabilityResponses, AdapterCapabilityResponseStream)
+			hook := streamTransformHook(pluginmeta.FailurePolicyFailClosed)
+			if err := server.gatewayChain.RegisterHook(hook); err != nil {
+				t.Fatal(err)
+			}
+			if err := server.gatewayHooks.RegisterHandler(hook, pluginmeta.GatewayHookHandlerFunc(func(context.Context, pluginmeta.GatewayHookInput) (pluginmeta.GatewayHookResult, error) {
+				return streamEventPatchResult(t, map[string]any{"drop": true}), nil
+			})); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"classified-model","input":"fixture","stream":true}`)).WithContext(caller)
+			req.Header.Set("Authorization", "Bearer "+key)
+			req.Header.Set("Content-Type", "application/json")
+			resp := httptest.NewRecorder()
+			server.Handler().ServeHTTP(resp, req)
+			if calls != 1 || resp.Code != tc.status || !json.Valid(resp.Body.Bytes()) || !strings.Contains(resp.Body.String(), tc.code) {
+				t.Fatalf("filtered stream outcome: calls=%d status=%d body=%s", calls, resp.Code, resp.Body)
+			}
+			records := store.ListUsageRecords()
+			if tc.event == progress {
+				if len(records) != 1 || records[0].TotalTokens != 9 {
+					t.Fatalf("filtered event usage was lost or duplicated: %+v", records)
+				}
+			} else if len(records) != 0 {
+				t.Fatalf("unmetered event created usage: %+v", records)
+			}
+			if tc.cancel && resourceFailureCount(t, store, "rsrc_classified_0") != 0 {
+				t.Fatal("caller cancellation counted against the provider")
+			}
+		})
+	}
+}
+
 func TestResponsesStreamRequestTransformHookRewritesRequestBeforeUpstream(t *testing.T) {
 	store := newTestMemoryStore(t)
 	project := store.CreateProject(Project{Name: "Stream Request Transform Responses App", Status: StatusActive})

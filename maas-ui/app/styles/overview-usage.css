@@ -1122,6 +1122,9 @@
 .team-wallet-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .team-wallet-balance { display: grid; gap: 6px; min-width: 0; padding-left: 32px; border-left: 1px solid var(--border); }
 .team-wallet-balance strong { color: var(--text); font-size: calc(30 * var(--content-font-unit, 1px)); font-weight: 650; line-height: 1.2; letter-spacing: -.6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.team-wallet-breakdown { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.team-wallet-breakdown div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.team-wallet-breakdown dd { margin: 0; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .team-wallet-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 6px 12px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 999px; background: color-mix(in srgb, currentColor 7%, var(--surface)); font-size: calc(12 * var(--content-font-unit, 1px)); line-height: 1.5; }
 .team-wallet-status i { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .team-wallet-status.is-enabled { color: var(--green); }
@@ -1135,6 +1138,7 @@
   .team-wallet-summary { gap: 20px; padding: 20px; }
   .team-wallet-heading { width: 100%; }
   .team-wallet-balance { flex: 1 1 100%; padding-left: 0; border-left: 0; }
+  .team-wallet-breakdown { width: 100%; }
   .team-wallet-status { margin-left: 0; }
   .team-wallet-overview > section + section { padding: 20px; }
 }

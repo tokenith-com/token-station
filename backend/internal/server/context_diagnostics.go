@@ -74,8 +74,11 @@ func contextBudgetDetails(r *http.Request, model Model) map[string]any {
 const contextBurstCode = "context_length_exceeded_burst"
 
 func (s *Server) failedCallPayload(r *http.Request, call CallContext, err error) map[string]any {
-	body := auditErrorPayload(err, call.RequestID)
-	if AsHTTPError(err).contextLimit == nil {
+	return s.withContextDiagnostics(r, call, err, auditErrorPayload(err, call.RequestID))
+}
+
+func (s *Server) withContextDiagnostics(r *http.Request, call CallContext, err error, body map[string]any) map[string]any {
+	if httpErr := AsHTTPError(err); httpErr == nil || httpErr.contextLimit == nil {
 		return body
 	}
 	body["context_budget"] = contextBudgetDetails(r, call.Model)

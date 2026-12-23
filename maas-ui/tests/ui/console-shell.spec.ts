@@ -1,3 +1,5 @@
+import { recentViewsStorageKey } from "../../features/admin/core/types";
+import { teamOperator } from "./fixtures/role-accounts";
 import { switchTheme } from "./shared-layout";
 import { capture, expect, test } from "./harness";
 import { fixedTime, installModelDirectoryReads, model } from "./fixtures/shell";
@@ -8,6 +10,40 @@ function modelDirectory(api: MockAPI) {
   api.respond("GET", "/api/admin/routing-rules", { data: [] });
   api.respond("GET", "/api/admin/provider-catalog", { data: [] });
 }
+
+test.describe("session recovery", () => {
+  test.use({ sessionUser: { ...teamOperator, role: "user", team_id: undefined } });
+
+  test("preserves the requested team page until the current role is known", async ({ page, api }, info) => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    api.replaceHandler("GET", "/api/admin/auth/me", async () => {
+      await pending;
+      return { json: { user: teamOperator } };
+    });
+    api.respond("GET", "/api/admin/users", { data: [teamOperator] });
+    api.respond("GET", "/api/admin/resources/teams", { data: [{ id: teamOperator.team_id, name: "Patrol team", status: "active" }] });
+    api.respond("GET", "/api/admin/resources/role-configs", { data: [] });
+    api.respond("GET", "/api/admin/resources/project-members", { data: [] });
+    api.respond("GET", `/api/admin/teams/${teamOperator.team_id}/wallet`, { wallet: { team_id: teamOperator.team_id, balance_micros: 0 }, currency: "USD" });
+    const recent = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]"), recentViewsStorageKey);
+    try {
+      await page.goto("/users/");
+      await expect.poll(() => api.calls.map(call => call.path)).toEqual(["/api/admin/auth/me"]);
+      await expect(page.getByRole("status")).toHaveText("正在加载");
+      await expect(page).toHaveURL(/\/users\/$/);
+      expect(await recent()).toEqual([]);
+      await capture(page, info, page.locator("main"), "session-refresh-pending", "刷新账号信息时保留原页面地址", "viewport");
+    } finally {
+      release();
+    }
+    await expect(page.getByRole("button", { name: "新增团队成员" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: teamOperator.username })).toBeVisible();
+    await expect(page).toHaveURL(/\/users\/$/);
+    await expect.poll(recent).toEqual(["users"]);
+    await capture(page, info, page.locator(".app-shell"), "session-refresh-leader", "刷新账号权限后进入团队成员页面", "viewport");
+  });
+});
 
 test("wide console aligns the shell and constrains the content and search", async ({ page, api }, info) => {
   await page.setViewportSize({ width: 1920, height: 1080 });

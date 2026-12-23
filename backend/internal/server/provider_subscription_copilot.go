@@ -189,6 +189,11 @@ func (a *CopilotSubscriptionAdapter) request(ctx context.Context, provider Provi
 		if err != nil {
 			return nil, NewHTTPError(400, "invalid_request", "Subscription request is invalid")
 		}
+		if request, ok := payload.(ResponsesRequest); ok {
+			if err := request.checkResponsesForwardBytes(len(data)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for attempt := 0; attempt < 2; attempt++ {
 		session, err := a.session(ctx, creds, attempt > 0)

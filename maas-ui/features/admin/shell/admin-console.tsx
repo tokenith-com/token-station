@@ -5,6 +5,7 @@ import { modelRoutePolicyPayload } from "../views/model-routing-policy";
 import { type ModelRoutePolicy } from "../core/types";
 import { IssuedKeyModal } from "../shared/issued-key-modal";
 import { ModalErrorProvider } from "../shared/modal-error";
+import { TeamWalletProvider } from "../resources/team-wallet";
 import { usePathname, useSearchParams } from "next/navigation";
 import { startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LoadedData, loadPlanForView, mergeLoadedData } from "../core/data-loading";
@@ -133,12 +134,13 @@ import { cacheAdminReads } from "./admin-view-reads";
 import { navigateConsole, selectView } from "./console-location";
 import { useLoginIdentityProviders } from "./use-login-identity-providers";
 import { useConsoleAppearance } from "./use-console-appearance";
+import { applySessionProfile, refreshSessionProfile } from "./session-profile-refresh";
 import { defaultAppearance } from "../domain/appearance";
 const apiKeyPageSize = 1000;
 type ConsoleProps = { defaultBaseURL: string };
 export function AdminConsole(props: ConsoleProps) {
   return (
-    <Suspense><AdminConsoleContent {...props} /></Suspense>
+    <Suspense><AdminConsoleContent key={props.defaultBaseURL} {...props} /></Suspense>
   );
 }
 
@@ -230,6 +232,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
 
   useEffect(() => {
     let cancelled = false;
+    const profileController = new AbortController();
     async function bootstrapSession() {
       const passwordResetToken = consumePasswordResetToken();
       if (passwordResetToken) {
@@ -308,9 +311,15 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
         if (saved.token.startsWith("tokenhub-mock:") || saved.baseURL !== defaultBaseURL) {
           clearSavedSession();
         } else {
-          setAdminToken(saved.token);
-          setCurrentUser(saved.user);
-          applyServerAppearance(saved.user, saved.token);
+          // Keep the cached role out of routing and recent views until refresh or fallback.
+          const result = await refreshSessionProfile(saved, profileController);
+          if (cancelled) return;
+          const restored = applySessionProfile(saved, result);
+          if (restored) {
+            setAdminToken(restored.token);
+            setCurrentUser(restored.user);
+            applyServerAppearance(restored.user, restored.token);
+          }
         }
       }
       if (!cancelled) setBootstrapped(true);
@@ -318,6 +327,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
     void bootstrapSession();
     return () => {
       cancelled = true;
+      profileController.abort();
     };
     // The appearance sync is stable for the life of the console and must not
     // re-run the one-time session bootstrap.
@@ -929,7 +939,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
   const workspaceProject = data.projects.find(project => project.id === projectWorkspace?.projectID);
 
   if (!bootstrapped) {
-    return <main className="login-shell" />;
+    return <main className="login-shell" aria-busy="true"><p role="status">{tx("正在加载")}</p></main>;
   }
 
   if (!currentUser) {
@@ -1087,6 +1097,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           onToggleGroup={toggleNavGroup}
         />
 
+        <TeamWalletProvider api={api} activeView={activeView} teamID={accountManagementRole === "team_leader" ? currentUser.team_id : undefined}>
         <section className="workspace">
           <TopNav
             activeView={activeView}
@@ -1346,6 +1357,7 @@ function AdminConsoleContent({ defaultBaseURL }: ConsoleProps) {
           </div>
           )}
         </section>
+        </TeamWalletProvider>
 
         {projectWorkspace && (!projectWorkspace.projectID || workspaceProject) ? (
           <ProjectWorkspace

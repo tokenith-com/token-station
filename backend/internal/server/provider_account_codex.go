@@ -126,7 +126,7 @@ func (a CodexSubscriptionAdapter) ResponsesWithHeaders(ctx context.Context, prov
 	response, outputText, usage, err := consumeCodexResponsesStream(resp.Body, nil)
 	applyCodexResponseMetadata(&usage, resp.Header)
 	if err != nil {
-		return nil, usage, err
+		return nil, usage, classifyResponsesAttemptError(err, usage, false)
 	}
 	if outputText != "" {
 		response["output_text"] = outputText
@@ -218,6 +218,9 @@ func (a CodexSubscriptionAdapter) openResponsesWithCredentials(ctx context.Conte
 	payload, err := json.Marshal(request)
 	if err != nil {
 		return nil, NewHTTPError(http.StatusBadRequest, "invalid_request", err.Error())
+	}
+	if err := request.checkResponsesForwardBytes(len(payload)); err != nil {
+		return nil, err
 	}
 	host := responsesEndpointHost(endpoint)
 	bodies := []struct {
@@ -361,10 +364,9 @@ func validateCodexEndpointHost(provider Provider, endpoint *url.URL) error {
 func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request, routed RoutedCall, request ResponsesRequest, auditPayload any) {
 	tracker := &streamWriteTracker{writer: w}
 	var interruption map[string]any
-	attemptNumber := 0
+	interruptedAttempt := 0
 	allowEffortFallback := normalizedReasoningEffort(responsesReasoningEffort(request)) != nil
 	response, route, usage, attempts, err := executeRoutedWithStore(r.Context(), s.store, routed, allowEffortFallback, func(ctx context.Context, route RouteSelection, omitReasoningEffort bool, attempt int) (map[string]any, Usage, error) {
-		attemptNumber = attempt
 		prepared, err := s.prepareRouteForUpstream(ctx, route)
 		if err != nil {
 			return nil, Usage{}, err
@@ -376,11 +378,18 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 		if transformErr := s.runGatewayResponsesRequestTransformHooks(ctx, routed.Call, prepared, &upstreamRequest); transformErr != nil {
 			return nil, Usage{}, transformErr
 		}
+		// Upstream headers alone don't commit the client to this candidate.
+		var upstreamHeaders http.Header
 		tracker.onFirstWrite = func() {
 			w.Header().Set("content-type", "text/event-stream")
 			w.Header().Set("cache-control", "no-cache")
 			w.Header().Set("x-request-id", routed.Call.RequestID)
-			s.writeRouteHeaders(w, routed.Call, prepared, attemptNumber)
+			if upstreamHeaders != nil {
+				w.Header().Set("connection", "keep-alive")
+				w.Header().Set("x-accel-buffering", "no")
+				writeCodexResponseHeaders(w.Header(), upstreamHeaders)
+			}
+			s.writeRouteHeaders(w, routed.Call, prepared, attempt)
 		}
 		hookWriter := s.newGatewayStreamTransformWriter(ctx, routed.Call, prepared, providerRouteProtocolResponses, tracker)
 		if response, usage, handled, hookErr := s.runGatewayProviderCallHooksOutput(ctx, routed.Call, prepared, upstreamRequest, providerRouteProtocolResponses, hookWriter); hookErr != nil || handled {
@@ -423,14 +432,7 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 			}
 		}
 		defer opened.Body.Close()
-		w.Header().Set("content-type", "text/event-stream")
-		w.Header().Set("cache-control", "no-cache")
-		w.Header().Set("connection", "keep-alive")
-		w.Header().Set("x-accel-buffering", "no")
-		w.Header().Set("x-request-id", routed.Call.RequestID)
-		writeCodexResponseHeaders(w.Header(), opened.Header)
-		s.writeRouteHeaders(w, routed.Call, prepared, attemptNumber)
-		tracker.ensureStarted()
+		upstreamHeaders = opened.Header
 		streamWriter := io.Writer(tracker)
 		var transformer *gatewayStreamTransformWriter
 		if routed.Call.JevResponseBound || routeStrategy(prepared.Route) == RouteStrategyJev || s.hasGatewayStreamTransformHooksForRoute(prepared, providerRouteProtocolResponses) {
@@ -451,29 +453,38 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 				"attempt_context": streamContextState(ctx),
 				"bytes_written":   tracker.bytesWritten,
 			}
-			return response, usage, &ProviderInvocationError{
-				Err:         streamErr,
-				Disposition: ProviderErrorStreamCommitted,
+			interruptedAttempt = attempt
+			if tracker.Wrote() || clientDisconnected(ctx, streamErr) {
+				return response, usage, classifyStreamError(ctx, streamErr, tracker.Wrote())
 			}
+			unsafeReplay := modelHasMediaOutput(routed.Call.Model) || routed.Call.JevResponseBound ||
+				(transformer != nil && transformer.sawEvent)
+			return response, usage, classifyResponsesAttemptError(streamErr, usage, unsafeReplay)
 		}
 		return response, usage, nil
 	})
+	if err == nil {
+		// A binding failure can still fail a fully filtered response, but cannot
+		// replace output the client received. The next turn can replay the history.
+		captureResponsesImageOutput(&request, response)
+		if bindErr := s.rememberResponsesImageStore(r.Context(), routed.Call, route, r.Header, request, response); bindErr != nil && !tracker.Wrote() {
+			err = bindErr
+		} else {
+			tracker.ensureStarted()
+		}
+	}
 	streamStarted := tracker.Wrote()
 	routed.Call.StreamOutputCommitted = tracker.WroteData()
 	routed.Call.FirstByteAt = tracker.firstByteTime(err == nil)
 	routed.Call.StreamFailed = err != nil && streamStarted
 	if err != nil {
-		if streamStarted {
-			// The client already has a 200, so any usage the upstream reported
-			// before failing is real and must not be discarded.
+		if interruption != nil && interruptedAttempt == len(attempts) {
 			httpErr := AsHTTPError(err)
-			payload := auditErrorPayload(err, routed.Call.RequestID)
-			if interruption != nil {
-				payload["stream_interruption"] = interruption
-			}
+			payload := s.failedCallPayload(r, routed.Call, err)
+			payload["stream_interruption"] = interruption
 			s.finishRoutedCall(r, GatewayCallCompletion{
 				Call:            routed.Call,
-				Route:           route,
+				Route:           lastAttemptRoute(attempts),
 				Usage:           usage,
 				Attempts:        attempts,
 				StatusCode:      httpErr.Status,
@@ -486,6 +497,7 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 			s.finishFailedRoutedCall(r, routed, attempts, usage, err, auditPayload)
 		}
 		if !streamStarted {
+			s.writeRouteHeaders(w, routed.Call, lastAttemptRoute(attempts), len(attempts))
 			writeError(w, r, err)
 		}
 		return
@@ -495,16 +507,6 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 	}
 	s.store.MarkRouteUsed(route.Route.ID)
 	s.store.MarkProviderResourceUsed(routeResourceID(route))
-	// The client already has the stream, so a binding save failure degrades the
-	// next turn to a full replay instead of failing a response it has received.
-	// Capture output identity from the completed stream before the save. An
-	// id-only envelope would otherwise publish a binding that cannot be checked.
-	captureResponsesImageOutput(&request, response)
-	if err := s.rememberResponsesImageStore(r.Context(), routed.Call, route, r.Header, request, response); err != nil && !streamStarted {
-		s.finishFailedRoutedCall(r, routed, attempts, usage, err, auditPayload)
-		writeError(w, r, err)
-		return
-	}
 	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, response)
 }
 

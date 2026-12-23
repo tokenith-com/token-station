@@ -156,7 +156,10 @@ func decodeJSONError(err error, limit int64) error {
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
 		rejection := NewHTTPError(http.StatusRequestEntityTooLarge, "payload_too_large", fmt.Sprintf("request body exceeds %d bytes", limit))
-		rejection.Details = map[string]any{"stage": "validation", "limit_bytes": limit, "observed_min_bytes": limit + 1}
+		rejection.Details = map[string]any{
+			"stage": "validation", "size_check": "read", "upstream_attempted": false,
+			"limit_source": "gateway", "limit_bytes": limit, "observed_min_bytes": limit + 1,
+		}
 		return rejection
 	}
 	if errors.Is(err, io.EOF) {

@@ -769,6 +769,7 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 	_ = s.stopRequestConcurrencyHeartbeats(call.RequestID)
 	usage = priceUsageAt(call.Model, usage, call.StartedAt)
 	usage.ProviderCostUSD = s.providerCostUSDAt(route, usage, call.StartedAt)
+	billable := usage
 
 	var job ResponseJob
 	var settled bool
@@ -812,6 +813,9 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 				}
 				if _, err := checkedTeamWalletCharge(usage, hold.ReservedMicros); err != nil {
 					mismatch = &hold
+					// Count the admitted request, but refund all token holds in SQL
+					// and Redis. Only attempts and the audit retain provider usage.
+					billable = Usage{}
 					status, statusCode, errorCode = responseJobStatusFailed, 409, AsHTTPError(err).Code
 					errorMessage = responseJobSafeErrorMessage(errorCode, "")
 					resultJSON, resultCiphertext = nil, ""
@@ -897,10 +901,6 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 				return err
 			}
 			if existing == 0 {
-				billable := usage
-				if mismatch != nil {
-					billable = Usage{RateLimitTokens: quotaActualTokens(call, usage)}
-				}
 				if err := s.finishCallTransaction(tx, call, route, billable, statusCode, errorCode, clientIP, userAgent, now, elapsed); err != nil {
 					return err
 				}
@@ -924,9 +924,9 @@ func (s *GormStore) FinalizeResponseJob(call CallContext, id string, owner strin
 		s.rollbackRedisBilling("response job", call)
 		return ResponseJob{}, false, err
 	}
-	s.settleRedisBilling("response job", call, quotaActualTokens(call, usage))
+	s.settleRedisBilling("response job", call, quotaActualTokens(call, billable))
 	if settled && call.RequestID != "" && observedCompletion {
-		s.observeGatewayCall(call, route, usage, statusCode, errorCode, elapsed)
+		s.observeGatewayCall(call, route, billable, statusCode, errorCode, elapsed)
 	}
 	job.ResultJSON = append([]byte(nil), resultJSON...)
 	return job, settled, nil

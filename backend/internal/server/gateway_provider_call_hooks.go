@@ -31,6 +31,11 @@ func (s *Server) runGatewayProviderCallHooksOutputWithUsagePresence(ctx context.
 	if !ok {
 		return nil, Usage{}, false, NewHTTPError(http.StatusInternalServerError, "gateway_hook_input_invalid", "Gateway plugin input could not be encoded")
 	}
+	if req, ok := payload.(ResponsesRequest); ok && req.forwardLimit != nil && s.hasGatewayProviderCallHookForRoute(call, route, protocol) {
+		if err := req.validateResponsesSize(len(body)); err != nil {
+			return nil, Usage{}, false, &ProviderInvocationError{Err: err, Disposition: ProviderErrorClient}
+		}
+	}
 	input := pluginmeta.GatewayHookInput{
 		RequestID: call.RequestID,
 		Envelope: pluginmeta.GatewayEnvelope{

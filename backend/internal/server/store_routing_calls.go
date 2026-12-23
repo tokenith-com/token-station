@@ -543,7 +543,16 @@ func combinedMinuteRemaining(primaryLimit int64, primaryUsed int64, secondaryLim
 	return remaining
 }
 
-func (s *GormStore) FinishCall(call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string) {
+// CallSettlement reports a failure of settlement itself, not an upstream error.
+// A replay must return the same failure without publishing the completion twice.
+type CallSettlement struct {
+	Failure *HTTPError
+	Replay  bool
+}
+
+var errCallSettlement = NewHTTPError(http.StatusInternalServerError, "call_settlement_failed", "The gateway could not settle this request")
+
+func (s *GormStore) FinishCall(call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string) (result CallSettlement) {
 	// Measured here rather than inside the deferred observation, so latency reflects
 	// what the client waited for and excludes the persistence time that follows.
 	// FinishCall is invoked after the last streamed byte is written. The
@@ -558,29 +567,54 @@ func (s *GormStore) FinishCall(call CallContext, route RouteSelection, usage Usa
 	// and its fallback cleanup. Deferring also means the request is still counted
 	// when persistence fails or panics — losing persistence must not also lose the
 	// observation that the request happened.
-	defer func() { s.observeGatewayCall(call, route, usage, statusCode, errorCode, elapsed) }()
+	defer func() {
+		if result.Replay {
+			return
+		}
+		if failure := result.Failure; failure != nil {
+			statusCode, errorCode, usage = failure.Status, failure.Code, Usage{}
+		}
+		s.observeGatewayCall(call, route, usage, statusCode, errorCode, elapsed)
+	}()
 	now := time.Now().UTC()
-	err := s.db.Transaction(func(tx *gorm.DB) error {
-		return s.finishCallTransaction(tx, call, route, usage, statusCode, errorCode, clientIP, userAgent, now, elapsed)
-	})
+	finish := func(tx *gorm.DB) error {
+		return s.settleCallTransaction(tx, call, route, usage, statusCode, errorCode, clientIP, userAgent, now, elapsed, &result)
+	}
+	err := s.db.Transaction(finish)
 	if err != nil {
 		log.Printf("[tokenhub] failed to finish call request=%s: %v", call.RequestID, err)
-		if errors.Is(err, errTeamWalletSettlementExceeded) || errors.Is(err, errTeamWalletSettlementInvalid) {
-			statusCode, errorCode = http.StatusConflict, AsHTTPError(err).Code
-			if failureErr := s.failTeamWalletSettlement(call, route, usage, errorCode, clientIP, userAgent, now, elapsed); failureErr != nil {
-				log.Printf("[tokenhub] failed to record wallet settlement failure request=%s: %v", call.RequestID, failureErr)
+		result = CallSettlement{Failure: errCallSettlement}
+		if call.TeamWalletEnabled && call.RequestID != "" {
+			// A rolled-back write (e.g. usage persistence) must not strand a hold.
+			// Never retry a debit: only release if the request is still unsettled.
+			err = s.db.Transaction(finish)
+			if err != nil {
+				log.Printf("[tokenhub] failed to release wallet settlement request=%s: %v", call.RequestID, err)
 			}
 		}
+	}
+	if err != nil {
 		s.rollbackRedisBilling("request", call)
 		if releaseErr := s.deleteRequestConcurrencyLeases(s.db, call.RequestID); releaseErr != nil {
 			log.Printf("[tokenhub] failed to release request concurrency leases request=%s: %v", call.RequestID, releaseErr)
 		}
-	} else {
-		s.settleRedisBilling("request", call, quotaActualTokens(call, usage))
+	} else if !result.Replay {
+		tokens := quotaActualTokens(call, usage)
+		if result.Failure != nil {
+			tokens = 0
+		}
+		s.settleRedisBilling("request", call, tokens)
 	}
+	return result
 }
 
+// Job owners must roll back the entire transaction on a settlement error. Only
+// foreground FinishCall converts a mismatch to a committed unpaid completion.
 func (s *GormStore) finishCallTransaction(tx *gorm.DB, call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string, now time.Time, elapsed time.Duration) error {
+	return s.settleCallTransaction(tx, call, route, usage, statusCode, errorCode, clientIP, userAgent, now, elapsed, nil)
+}
+
+func (s *GormStore) settleCallTransaction(tx *gorm.DB, call CallContext, route RouteSelection, usage Usage, statusCode int, errorCode string, clientIP string, userAgent string, now time.Time, elapsed time.Duration, result *CallSettlement) error {
 	attributedUserID := strings.TrimSpace(call.AttributedUserID)
 	if attributedUserID == "" {
 		attributedUserID = usageAttributionUserID(call.Key, call.Project)
@@ -589,11 +623,25 @@ func (s *GormStore) finishCallTransaction(tx *gorm.DB, call CallContext, route R
 		if err := s.lockScopeForUpdate(tx, "request_settlement", call.RequestID); err != nil {
 			return err
 		}
-		var existing int64
-		if err := tx.Model(&RequestLog{}).Where("request_id = ?", call.RequestID).Count(&existing).Error; err != nil {
-			return err
+		var existing RequestLog
+		lookup := tx.Select("status_code", "error_code").Where("request_id = ?", call.RequestID).Limit(1).Find(&existing)
+		if lookup.Error != nil {
+			return lookup.Error
 		}
-		if existing > 0 {
+		if lookup.RowsAffected != 0 {
+			if result != nil {
+				result.Replay = true
+				switch existing.ErrorCode {
+				case errTeamWalletSettlementExceeded.Code:
+					result.Failure = errTeamWalletSettlementExceeded
+				case errTeamWalletSettlementInvalid.Code:
+					result.Failure = errTeamWalletSettlementInvalid
+				default:
+					if existing.StatusCode >= 400 && statusCode < 400 {
+						result.Failure = errCallSettlement
+					}
+				}
+			}
 			return s.deleteRequestConcurrencyLeases(tx, call.RequestID)
 		}
 	}
@@ -613,9 +661,24 @@ func (s *GormStore) finishCallTransaction(tx *gorm.DB, call CallContext, route R
 		}
 	}
 	// Match admission's key/project/user lock order before touching the wallet.
-	if call.RequestID != "" {
-		if err := settleTeamWalletCall(tx, call, usage, statusCode >= 200 && statusCode < 300 && errorCode == "", now); err != nil {
-			return err
+	if call.TeamWalletEnabled && call.RequestID != "" {
+		if result == nil || result.Failure == nil {
+			success := statusCode >= 200 && statusCode < 300 && errorCode == ""
+			if err := settleTeamWalletCall(tx, call, usage, success, now); err != nil {
+				if result == nil || (!errors.Is(err, errTeamWalletSettlementExceeded) && !errors.Is(err, errTeamWalletSettlementInvalid)) {
+					return err
+				}
+				result.Failure = AsHTTPError(err)
+			}
+		}
+		if result != nil && result.Failure != nil {
+			if err := failTeamWalletSettlement(tx, call, usage, result.Failure, now); err != nil {
+				return err
+			}
+			// Preserve admitted requests, but no tenant usage or token estimate.
+			// Attempts and the mismatch audit retain the actual provider evidence.
+			usage, statusCode, errorCode = Usage{}, result.Failure.Status, result.Failure.Code
+			call.StreamOutputCommitted = false
 		}
 	}
 	if call.Key.ID != "" {

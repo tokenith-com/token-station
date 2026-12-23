@@ -114,7 +114,9 @@ func (s *Server) handleGeminiMedia(w http.ResponseWriter, r *http.Request, call 
 		writeError(w, r, err)
 		return
 	}
-	s.finishRoutedCall(r, GatewayCallCompletion{Call: routed.Call, Route: route, Usage: usage, Attempts: attempts, StatusCode: result.Status, RequestPayload: audit, ResponsePayload: map[string]any{"content_type": result.ContentType, "bytes": len(result.Body)}})
+	if s.finishRoutedCall(r, GatewayCallCompletion{Call: routed.Call, Route: route, Usage: usage, Attempts: attempts, StatusCode: result.Status, RequestPayload: audit, ResponsePayload: map[string]any{"content_type": result.ContentType, "bytes": len(result.Body)}}).writeFailure(w, r) {
+		return
+	}
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	w.Header().Set("Content-Type", result.ContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

@@ -812,10 +812,8 @@ func TestMetricsCodexEmptyBodyFailureIsNotAnInterruption(t *testing.T) {
 		"input":  "hi",
 		"stream": true,
 	}, secret)
-	// ensureStarted committed the 200 before the body was read, so the client
-	// sees the committed response even though the gateway recorded a 502.
-	if resp.Code != http.StatusOK {
-		t.Fatalf("expected the committed 200, got %d: %s", resp.Code, resp.Body)
+	if resp.Code != http.StatusBadGateway || !strings.HasPrefix(resp.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("expected a JSON 502 before the first event, got %d: %s", resp.Code, resp.Body)
 	}
 
 	body := scrapeMetrics(t, server.Handler())

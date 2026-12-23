@@ -13,6 +13,7 @@ test("same-origin-key-access: newly issued key includes complete protocol URLs",
     if (!path.startsWith("/api/")) {
       return process.env.TOKENHUB_UI_STATIC === "1" ? fulfillStaticExport(route, path) : route.continue();
     }
+    if (req.method() === "GET" && path === "/api/admin/auth/me") return route.fulfill({ json: { user } });
     if (path === "/api/admin/wallet") return route.fulfill({ json: { balance_micros: 0, available_micros: 0, prepaid_usage: false } });
     if (path === "/api/admin/api-keys") {
       if (req.method() === "POST") { created = true; return route.fulfill({ status: 201, json: { ...key, api_key: "sk_synthetic_only_1234" } }); }

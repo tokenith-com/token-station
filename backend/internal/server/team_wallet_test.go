@@ -120,6 +120,52 @@ func TestTeamWalletSettlement(t *testing.T) {
 	}
 }
 
+func TestTeamWalletBalances(t *testing.T) {
+	testTeamWalletBalances(t, newTestMemoryStore(t))
+}
+
+func testTeamWalletBalances(t *testing.T, store *GormStore) {
+	t.Helper()
+	now := time.Now().UTC()
+	check := func(available, reserved, book int64) {
+		t.Helper()
+		wallet, err := store.TeamWallet("team")
+		if err != nil || wallet.TeamID != "team" || wallet.BalanceMicros != available || wallet.ReservedMicros != reserved || wallet.BookBalanceMicros != book {
+			t.Fatalf("wallet = %+v, error = %v; want available %d, reserved %d, book %d", wallet, err, available, reserved, book)
+		}
+	}
+	check(0, 0, 0)
+	for _, teamID := range []string{"team", "other"} {
+		if err := store.db.Create(&teamWallet{TeamID: teamID, BalanceMicros: 10_000_000, UpdatedAt: now}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	reserve := func(teamID, requestID string, amount int64) {
+		t.Helper()
+		if err := store.db.Transaction(func(tx *gorm.DB) error {
+			return reserveTeamWalletCall(tx, teamID, requestID, walletSettlementRate, amount, now)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reserve("other", "unrelated", 5_000_000)
+	check(10_000_000, 0, 10_000_000)
+	reserve("team", "first", 2_500_000)
+	check(7_500_000, 2_500_000, 10_000_000)
+	reserve("team", "second", 7_500_000)
+	check(0, 10_000_000, 10_000_000)
+	if err := store.db.Transaction(func(tx *gorm.DB) error {
+		return settleTeamWalletCall(tx, CallContext{RequestID: "first", TeamWalletEnabled: true}, Usage{CostUSD: 0.012345}, true, now)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check(2_487_655, 7_500_000, 9_987_655)
+	if err := store.db.Transaction(func(tx *gorm.DB) error { return releaseTeamWalletCall(tx, "second", now) }); err != nil {
+		t.Fatal(err)
+	}
+	check(9_987_655, 0, 9_987_655)
+}
+
 func TestTeamWalletConversion(t *testing.T) {
 	// Wallet amounts allow at most six fractional digits, which is exactly the
 	// micro precision, so every accepted amount converts to a whole number of
@@ -302,6 +348,22 @@ func TestTeamWalletHTTPPermissionsAndSettings(t *testing.T) {
 	}
 	if response.Code != 200 || ledger.Total != 1 || ledger.Limit != 1 || ledger.Offset != 0 || ledger.Currency != "USD" || len(ledger.Entries) != 1 || ledger.Entries[0].Remark != "Receipt confirmed" || ledger.Entries[0].BeforeBalanceMicros == nil || *ledger.Entries[0].BeforeBalanceMicros != 0 || *ledger.Entries[0].AfterBalanceMicros != 5_000_000 {
 		t.Fatalf("unexpected HTTP ledger: %s", response.Body)
+	}
+	if err := store.db.Transaction(func(tx *gorm.DB) error {
+		return reserveTeamWalletCall(tx, "wallet-team", "held", walletSettlementRate, 5_000_000, time.Now().UTC())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	response = doJSON(t, app, http.MethodGet, walletPath, nil, leader)
+	var snapshot struct {
+		Wallet           teamWallet `json:"wallet"`
+		PaidCallsEnabled bool       `json:"paid_calls_enabled"`
+	}
+	if response.Code != 200 || json.Unmarshal([]byte(response.Body), &snapshot) != nil || snapshot.PaidCallsEnabled || snapshot.Wallet.BalanceMicros != 0 || snapshot.Wallet.ReservedMicros != 5_000_000 || snapshot.Wallet.BookBalanceMicros != 5_000_000 {
+		t.Fatalf("unexpected fully reserved wallet: %s", response.Body)
+	}
+	if err := store.db.Transaction(func(tx *gorm.DB) error { return releaseTeamWalletCall(tx, "held", time.Now().UTC()) }); err != nil {
+		t.Fatal(err)
 	}
 	store.CreateResource("teams", AdminResource{ID: "wallet-team", Status: StatusDisabled})
 	response = doJSON(t, app, http.MethodGet, walletPath+"/ledger", nil, leader)

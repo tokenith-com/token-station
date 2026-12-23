@@ -111,7 +111,9 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 				writeAnthropicError(w, r, err)
 				return
 			}
-			s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, body)
+			if s.finishSuccessfulRoutedCall(r, RoutedCall{Call: call}, RouteSelection{}, usage, nil, auditPayload, body).writeFailure(w, r) {
+				return
+			}
 			w.Header().Set("x-request-id", call.RequestID)
 			w.Header().Set("x-tokenhub-cache", "hit")
 			writeJSON(w, http.StatusOK, body)
@@ -167,8 +169,9 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	attempts = attemptsWithAttributedUsage(routed.Call, attempts, route, usage)
-	s.runGatewayCacheWriteHooks(r.Context(), routed.Call, route, req.Raw, resp, usage, providerRouteProtocolAnthropic)
-	s.finishSuccessfulRoutedCall(r, routed, route, usage, attempts, auditPayload, resp)
+	if s.finishCacheableCall(r, routed, route, usage, attempts, auditPayload, resp, req.Raw, resp, providerRouteProtocolAnthropic).writeFailure(w, r) {
+		return
+	}
 	w.Header().Set("x-request-id", routed.Call.RequestID)
 	s.writeRouteHeaders(w, routed.Call, route, len(attempts))
 	writeJSON(w, http.StatusOK, resp)
@@ -678,12 +681,8 @@ func anthropicToolsToOpenAI(value any) (any, error) {
 		if !ok {
 			return nil, NewHTTPError(http.StatusBadRequest, "invalid_tool", "each tool must be an object")
 		}
-		if toolType, _ := tool["type"].(string); toolType != "" && toolType != "custom" {
-			return nil, NewHTTPError(
-				http.StatusBadRequest,
-				"unsupported_tool",
-				fmt.Sprintf("OpenAI-compatible routes do not support Anthropic tool type %q", toolType),
-			)
+		if err := validateBridgeToolType(tool); err != nil {
+			return nil, err
 		}
 		name, _ := tool["name"].(string)
 		if name == "" {

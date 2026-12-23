@@ -275,6 +275,11 @@ func (c openAICompatibleCore) doRaw(ctx context.Context, provider Provider, meth
 	if err != nil {
 		return nil, err
 	}
+	if request, ok := payload.(ResponsesRequest); ok {
+		if err := request.checkResponsesForwardBytes(len(body)); err != nil {
+			return nil, err
+		}
+	}
 	req, err := c.build(ctx, provider, method, model, endpoint, body)
 	if err != nil {
 		return nil, err

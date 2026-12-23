@@ -282,13 +282,8 @@ func anthropicToolsToCodex(value any) (map[string]string, []any, error) {
 		if !ok {
 			return nil, nil, NewHTTPError(http.StatusBadRequest, "invalid_tool", "each tool must be an object")
 		}
-		toolType, _ := tool["type"].(string)
-		if toolType != "" && toolType != "custom" && toolType != "function" {
-			return nil, nil, NewHTTPError(
-				http.StatusBadRequest,
-				"unsupported_tool",
-				fmt.Sprintf("Codex routes do not support Anthropic tool type %q", toolType),
-			)
+		if err := validateBridgeToolType(tool); err != nil {
+			return nil, nil, err
 		}
 		name, _ := tool["name"].(string)
 		if name == "" {

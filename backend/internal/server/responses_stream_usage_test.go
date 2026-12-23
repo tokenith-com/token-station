@@ -158,6 +158,149 @@ func TestResponsesStreamUsageLegacyFields(t *testing.T) {
 	}
 }
 
+func TestResponsesStreamBeforeFirstEvent(t *testing.T) {
+	const terminal = `data: {"type":"response.completed","response":{"id":"resp_backup","output":[],"usage":{"input_tokens":7,"output_tokens":2,"total_tokens":9}}}` + "\n\n"
+	for _, tc := range []struct {
+		name        string
+		cut         bool
+		backupFails bool
+		firstCode   string
+	}{
+		{"empty response", false, false, "codex_stream_incomplete"},
+		{"truncated first event", true, false, "codex_stream_failed"},
+		{"all candidates failed", true, true, "codex_stream_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var primaryCalls, backupCalls atomic.Int32
+			primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				primaryCalls.Add(1)
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("X-Request-Id", "discarded-request")
+				w.Header().Set("X-Codex-Primary-Used-Percent", "99")
+				w.(http.Flusher).Flush()
+				if tc.cut {
+					_, _ = io.WriteString(w, `data: {"type":"partial`)
+					w.(http.Flusher).Flush()
+					panic(http.ErrAbortHandler)
+				}
+			}))
+			defer primary.Close()
+			backup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				backupCalls.Add(1)
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("X-Request-Id", "backup-request")
+				if !tc.backupFails {
+					_, _ = io.WriteString(w, terminal)
+				}
+			}))
+			defer backup.Close()
+			server, store, key := classificationGateway(t, primary.URL, backup.URL)
+			resp := doReasoningJSON(t, server.Handler(), "/v1/responses", map[string]any{
+				"model": "classified-model", "input": "fixture", "stream": true,
+			}, key)
+			if primaryCalls.Load() != 1 || backupCalls.Load() != 1 {
+				t.Fatalf("unexpected attempts: primary=%d backup=%d status=%d", primaryCalls.Load(), backupCalls.Load(), resp.Code)
+			}
+			result := resp.Result()
+			defer result.Body.Close()
+			h := result.Header
+			if h.Get("X-Tokenhub-Provider") != "prv_classified_1" || h.Get("X-Tokenhub-Route-Attempts") != "2" || h.Get("X-Codex-Primary-Used-Percent") != "" {
+				t.Fatal("wrong route attribution or stale first-attempt headers")
+			}
+			detail, err := store.GetRequestDetail(h.Get("X-Request-Id"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := detail["log"].(RequestLog)
+			attempts := detail["attempts"].([]RouteAttemptLog)
+			records := detail["usage"].([]UsageRecord)
+			if len(attempts) != 2 || attempts[0].ErrorCode != tc.firstCode || attempts[1].StatusCode != resp.Code || log.StatusCode != resp.Code || log.ProviderID != "prv_classified_1" {
+				t.Fatalf("incorrect audit: %d/%s attempts=%d", log.StatusCode, log.ErrorCode, len(attempts))
+			}
+			if tc.backupFails {
+				if resp.Code != http.StatusBadGateway || !json.Valid(resp.Body.Bytes()) || log.ErrorCode != "codex_stream_incomplete" || !strings.Contains(resp.Body.String(), `"codex_stream_incomplete"`) || len(records) != 0 {
+					t.Fatalf("expected one JSON error without billing, got %d: %s", resp.Code, resp.Body)
+				}
+				if h.Get("X-Tokenhub-Upstream-Request-Id") != "" || h.Get("X-Accel-Buffering") != "" || !strings.HasPrefix(h.Get("Content-Type"), "application/json") {
+					t.Fatal("stream headers leaked into the JSON error")
+				}
+				return
+			}
+			if resp.Code != http.StatusOK || resp.Body.String() != terminal || h.Get("X-Tokenhub-Upstream-Request-Id") != "backup-request" || h.Get("Content-Type") != "text/event-stream" || h.Get("X-Accel-Buffering") != "no" {
+				t.Fatalf("unexpected backup stream: %d %q", resp.Code, resp.Body.String())
+			}
+			if len(records) != 1 || records[0].TotalTokens != 9 {
+				t.Fatal("backup usage was not recorded exactly once")
+			}
+		})
+	}
+}
+
+func TestResponsesStreamBackupRejectionHasNoStaleInterruption(t *testing.T) {
+	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+	}))
+	defer primary.Close()
+	var calls int
+	backup := failingUpstream(t, http.StatusBadRequest, nil, &calls)
+	defer backup.Close()
+	server, store, key := classificationGateway(t, primary.URL, backup.URL)
+	resp := doReasoningJSON(t, server.Handler(), "/v1/responses", map[string]any{
+		"model": "classified-model", "input": "fixture", "stream": true,
+	}, key)
+	detail, err := store.GetRequestDetail(resp.Header().Get("X-Request-Id"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := detail["attempts"].([]RouteAttemptLog)
+	if resp.Code != http.StatusBadRequest || len(attempts) != 2 || attempts[0].ErrorCode != "codex_stream_incomplete" || attempts[1].StatusCode != resp.Code {
+		t.Fatalf("wrong final rejection: status=%d attempts=%+v", resp.Code, attempts)
+	}
+	if strings.Contains(detail["payload"].(RequestPayloadLog).ResponseBody, "stream_interruption") {
+		t.Fatal("first attempt's interruption was attributed to the backup rejection")
+	}
+}
+
+func TestResponsesStreamEmptyMediaSubmissionIsNotReplayed(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+	}))
+	defer upstream.Close()
+	server, store, key := classificationGateway(t, upstream.URL, upstream.URL)
+	if _, err := store.UpdateModel("classified-model", Model{Modality: "audio"}); err != nil {
+		t.Fatal(err)
+	}
+	resp := doReasoningJSON(t, server.Handler(), "/v1/responses", map[string]any{
+		"model": "classified-model", "input": "fixture", "stream": true,
+	}, key)
+	if calls.Load() != 1 || resp.Code != http.StatusBadGateway || !strings.Contains(resp.Body.String(), `"media_stream_incomplete"`) {
+		t.Fatalf("ambiguous media outcome: calls=%d status=%d body=%s", calls.Load(), resp.Code, resp.Body)
+	}
+}
+
+func TestResponsesStreamRejectedMeteredEventIsNotReplayed(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		// The terminal response is missing, but the provider reported usage.
+		_, _ = io.WriteString(w, `data: {"type":"response.completed","usage":{"input_tokens":7,"output_tokens":2}}`+"\n\n")
+	}))
+	defer upstream.Close()
+	server, store, key := classificationGateway(t, upstream.URL, upstream.URL)
+	resp := doReasoningJSON(t, server.Handler(), "/v1/responses", map[string]any{
+		"model": "classified-model", "input": "fixture", "stream": true,
+	}, key)
+	if calls.Load() != 1 || resp.Code != http.StatusBadGateway || !strings.Contains(resp.Body.String(), `"provider_invalid_response"`) {
+		t.Fatalf("invalid metered response was replayed or forwarded: calls=%d status=%d body=%q", calls.Load(), resp.Code, resp.Body)
+	}
+	if records := store.ListUsageRecords(); len(records) != 1 || records[0].TotalTokens != 9 {
+		t.Fatalf("expected one metered attempt, got %+v", records)
+	}
+}
+
 func TestResponsesStreamUsageInterruptedGateway(t *testing.T) {
 	const progress = `data: {"type":"response.in_progress","response":{"usage":{"input_tokens":11,"output_tokens":4}}}` + "\n\n"
 	var calls atomic.Int32

@@ -23,6 +23,8 @@ test.describe("team-wallet report overview", () => {
     });
     api.define("GET", "/api/admin/usage/report", input => ({ json: usageReport(input.query.get("range") as "all" | "today" | "7d" | "30d") }), query => { expect(["all", "today", "7d", "30d"]).toContain(query.get("range")); });
     await page.goto("/usage");
+    await expect(page.getByRole("button", { name: /团队可用余额.*0\.00/ })).toBeVisible();
+    await expect(page.getByText("暂无可用余额", { exact: true })).toBeVisible();
     const ledger = page.getByRole("region", { name: "资金流水" });
     await expect(ledger.locator(".page-buttons")).toContainText("1 / 3");
     await ledger.getByRole("button", { name: "下一页", exact: true }).click();
@@ -36,17 +38,50 @@ test.describe("team-wallet report overview", () => {
     await capture(page, info, ledger, "team-wallet-ledger-pagination", "资金流水：当前页、总页数与每页条数", "viewport");
   });
   for (const mobile of [false, true]) {
+    test(`team-wallet legacy available balance ${mobile ? "mobile" : "desktop"}`, async ({ page, api }, info) => {
+      if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+      api.define("GET", "/api/admin/api-keys", () => ({ json: { data: [] } }), query => { expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "1000", limit: "1000" }); });
+      api.respond("GET", walletPath, { wallet: { team_id: team.id, balance_micros: 3_997_500_000 }, currency: "USD", paid_calls_enabled: true });
+      api.define("GET", `${walletPath}/ledger`, () => ({ json: { entries: [], total: 0, limit: 20, offset: 0, currency: "USD" } }), query => {
+        expect(Object.fromEntries(query)).toEqual({ limit: "20", offset: "0" });
+      });
+      api.define("GET", "/api/admin/usage/report", () => ({ json: usageReport("today") }), query => expect(query.get("range")).toBe("today"));
+      await page.goto("/usage/");
+      const balance = page.getByRole("button", { name: /团队可用余额.*3,997\.50/ });
+      await expect(balance).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "个人中心" })).toBeInViewport({ ratio: 1 });
+      const summary = page.getByRole("region", { name: "团队钱包" });
+      await expect(summary.locator(".team-wallet-balance")).toHaveText(/可用余额（USD）.*3,997\.50/);
+      await expect(summary).not.toContainText(/账面余额|预留金额/);
+      await expect(summary.getByText("付费调用可用")).toBeVisible();
+      await capture(page, info, summary, `team-wallet-legacy-${mobile ? "mobile" : "desktop"}`, "团队报表：仅显示可用余额", "viewport");
+    });
     test(`team-wallet report ${mobile ? "mobile" : "desktop"} hierarchy`, async ({ page, api }, info) => {
       if (mobile) await page.setViewportSize({ width: 390, height: 844 });
       api.define("GET", "/api/admin/api-keys", () => ({ json: { data: [] } }), query => { expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "1000", limit: "1000" }); });
-      api.respond("GET", walletPath, { wallet: { team_id: team.id, balance_micros: 4_000_000_000 }, currency: "USD", paid_calls_enabled: false });
+      api.respond("GET", walletPath, { wallet: { team_id: team.id, balance_micros: 3_997_500_000, reserved_micros: 2_500_000, book_balance_micros: 4_000_000_000 }, currency: "USD", paid_calls_enabled: false });
       api.define("GET", `${walletPath}/ledger`, () => ({ json: { entries: [], total: 0, limit: 20, offset: 0, currency: "USD" } }), query => {
         expect(Object.fromEntries(query)).toEqual({ limit: "20", offset: "0" });
       });
       api.define("GET", "/api/admin/usage/report", input => ({ json: usageReport(input.query.get("range") as "all" | "today" | "7d" | "30d") }), query => { expect(["all", "today", "7d", "30d"]).toContain(query.get("range")); });
-      await page.goto("/usage");
+      api.respond("GET", "/api/admin/resources/announcements", { data: [] });
+      api.respond("GET", "/api/admin/resources/project-members", { data: [] });
+      api.respond("GET", "/api/admin/usage/timeseries", { data: [] });
+      api.define("GET", "/api/admin/audit/requests", () => ({
+        json: { data: [], pagination: { page: 1, page_size: 100, total: 0, total_pages: 0 }, summary: { all: 0, ok: 0, error: 0, average_latency_ms: 0 } },
+      }), query => expect(Object.fromEntries(query)).toEqual({ page: "1", page_size: "100", status: "all", q: "" }));
+      await page.goto("/overview/");
+      const balance = page.getByRole("button", { name: /团队余额.*4,000\.00/ });
+      await expect(balance).toBeVisible();
+      const reads = () => api.calls.filter(call => call.path === walletPath).length;
+      const beforeClick = reads();
+      await balance.click();
+      await expect(page).toHaveURL(/\/usage\/?$/);
       const overview = page.locator(".team-wallet-overview");
       await expect(overview.getByText("结算配置未完成，请联系管理员", { exact: true })).toBeVisible();
+      await expect(overview.locator(".team-wallet-breakdown dd")).toHaveText([/2\.50/, /3,997\.50/]);
+      await expect(balance).toBeVisible();
+      expect(reads() - beforeClick).toBe(1);
       await expect(overview.locator(".team-wallet-balance strong")).toContainText("4,000.00");
       await expect(overview.getByText("暂无资金流水", { exact: true })).toBeVisible();
       expect(await overview.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);

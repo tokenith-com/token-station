@@ -650,13 +650,22 @@ func (s *Server) serveAdminRequestDetail(w http.ResponseWriter, r *http.Request,
 	detail["account"] = s.accountDisplayName(log)
 	// Only platform administrators may inspect stored request/response snapshots.
 	// Other roles retain the derived error diagnosis, never the full bodies.
-	diagnosis := requestErrorDetailFromPayload(detail["payload"])
+	diagnosis := requestErrorDetailFromPayload(detail["payload"], log)
 	detail["error_detail"] = diagnosis
 	if isPlatformAdminRole(user.Role) && log.ErrorCode == ErrModelNotAllowed.Code {
 		adminAccessDenial(detail["payload"], diagnosis)
 	}
 	if !isPlatformAdminRole(user.Role) {
 		delete(detail, "payload")
+		// A provider may echo request values in any failed attempt, even when
+		// the final route succeeded. Do not expose them via a second field.
+		attempts, _ := detail["attempts"].([]RouteAttemptLog)
+		for i := range attempts {
+			switch attempts[i].ErrorCode {
+			case "provider_invalid_request", "reasoning_effort_rejected":
+				attempts[i].ErrorMessage = ""
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, detail)
 }

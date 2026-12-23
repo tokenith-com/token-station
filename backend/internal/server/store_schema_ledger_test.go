@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"tokenhub/backend/internal/dbschema"
@@ -100,6 +101,60 @@ func TestSchemaLedgerRejectsConflictingMasterPaymentVersions(t *testing.T) {
 			var schemaErr *dbschema.Error
 			if !errors.As(err, &schemaErr) || schemaErr.Code != dbschema.ErrCodeChecksumMismatch {
 				t.Fatalf("expected checksum_mismatch refusal, got %v", err)
+			}
+		})
+	}
+}
+
+// Supply PostgreSQL catalog outcomes without executing PostgreSQL DDL or
+// connecting to a server. Record all writes, including any during verification.
+type reservationIndexProbe struct {
+	*sql.DB
+	catalog string
+	ddl     []string
+}
+
+func (p *reservationIndexProbe) QueryRowContext(ctx context.Context, query string, args ...any) dbschema.RowScanner {
+	if query == "SELECT current_schema()" {
+		return p.DB.QueryRowContext(ctx, "SELECT 'fixture'")
+	}
+	return p.DB.QueryRowContext(ctx, p.catalog)
+}
+
+func (p *reservationIndexProbe) ExecContext(_ context.Context, query string, _ ...any) (sql.Result, error) {
+	p.ddl = append(p.ddl, query)
+	return nil, nil
+}
+
+func TestTeamWalletReservationIndexConcurrentDDL(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	m := teamWalletReservationIndexMigration()
+	if !m.NonTransactional || !m.SafeRetry || m.Postcondition == nil {
+		t.Fatal("concurrent index build requires verified non-transactional retry")
+	}
+	const create = `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_team_wallet_calls_reserved ON team_wallet_calls (team_id) WHERE status = 'reserved'`
+	const drop = `DROP INDEX CONCURRENTLY IF EXISTS idx_team_wallet_calls_reserved`
+	for _, tc := range []struct {
+		name, catalog string
+		wantDDL       []string
+		conflict      bool
+	}{
+		{"absent", "SELECT 0, 0 WHERE false", []string{create}, false},
+		{"valid", "SELECT 1, 1", nil, false},
+		{"interrupted", "SELECT 1, 0", []string{drop, create}, false},
+		{"unrelated", "SELECT 0, 0", nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probe := &reservationIndexProbe{DB: db, catalog: tc.catalog}
+			if err := m.Postcondition(t.Context(), probe); (err == nil) != (tc.name == "valid") || len(probe.ddl) != 0 {
+				t.Fatalf("verification: err=%v ddl=%v", err, probe.ddl)
+			}
+			if err := m.Go(t.Context(), probe); (err != nil) != tc.conflict || !slices.Equal(probe.ddl, tc.wantDDL) {
+				t.Fatalf("build: err=%v ddl=%v, want conflict=%t ddl=%v", err, probe.ddl, tc.conflict, tc.wantDDL)
 			}
 		})
 	}

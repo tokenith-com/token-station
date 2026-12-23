@@ -3874,6 +3874,29 @@ tr.selected-row td:first-child {
   .console-topbar-identity strong {
     font-size: calc(11 * var(--content-font-unit, 1px));
   }
+
+  .console-topbar:has(.console-topbar-balance) {
+    & .language-select-label,
+    & .language-select-chevron,
+    & .console-topbar-account-trigger > :not(.console-topbar-avatar),
+    & .console-topbar-balance > svg {
+      display: none;
+    }
+
+    & .console-topbar-account-trigger {
+      min-width: 0;
+      grid-template-columns: auto;
+    }
+
+    & .console-topbar-balance {
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      height: auto;
+      padding: 4px 6px;
+      line-height: 1.2;
+    }
+  }
 }
 
 /* Sidebar: narrower width, larger brand, clearer menu boundaries */

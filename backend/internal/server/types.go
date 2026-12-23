@@ -1145,6 +1145,8 @@ type ResponsesRequest struct {
 	// imageContinuation is shared by copies of this request. It is nil when
 	// this turn is not eligible to record or reuse a stored response.
 	imageContinuation *responsesImageContinuation
+	// forwardLimit is gateway-owned, never part of the provider JSON.
+	forwardLimit *responsesForwardLimit
 }
 
 type ResponsesReasoning struct {

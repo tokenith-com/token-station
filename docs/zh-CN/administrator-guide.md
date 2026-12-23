@@ -32,11 +32,15 @@ Step 3 提供按操作匹配的 cURL、Python、Node.js 示例，包括 multipar
 
 平台管理员的角色标识为 `admin`，显示名称统一为「平台超管」。角色配置拒绝保存旧标识 `system_admin`。
 
+恢复会话时，控制台先刷新账号资料，再按角色决定是否跳转。资料接口暂时不可用或超过 10 秒未完成时，可使用同一会话保存的资料。收到 401 则清除对应会话。迟到的响应不会恢复已退出或已被替换的会话。
+
 ## 团队钱包入账
 
 预留使用请求开始时生效的分时价格，并考虑缓存读写单价。Chat Completions、Responses 和 compact 未指定输出上限时，若模型元数据 `max_output_tokens` 提供了有效且高于 4,096 的上限，钱包会按该上限估算输出；这不会改变 TPM 预留或自动修改请求。预留仍是估算，可能临时减少更多可用余额。
 
-实际费用超过预留时，系统不自动补扣。查看 `team_wallet_reservation_exceeded` 告警，按请求 ID 查找 `team_wallet.settlement_failed` 审计事件，对照 Token 计数、预留额、应收额和预留差额（单位为百万分之一美元）。预留全额释放，差额不是已扣金额，也不是全部未收款。后台 Responses 任务重新入队或确认执行丢失时会释放原预留。
+实际费用超过预留时，系统不自动补扣。查看 `team_wallet_reservation_exceeded` 告警，按请求 ID 查找 `team_wallet.settlement_failed` 审计事件，对照 Token 计数、预留额、应收额和预留差额（单位为百万分之一美元）。预留全额释放，差额不是已扣金额，也不是全部未收款。能够在响应头发送前处理时，请求返回结构化的 409，不创建已付费用量记录或缓存结果，同时退还 Token 预留但保留已准入的请求次数。实际 Provider 证据仍保留在路由尝试和审计记录中。后台任务按同一规则标记失败；如果流式响应已经提交，无法替换响应头，应以审计和 trace 结果为准。后台 Responses 任务重新入队或确认执行丢失时会释放原预留。
+
+团队负责人右上角的「团队余额」显示账面余额，点击可进入「团队报表」查看钱包和资金流水。模型调用开始时会临时预留资金，只减少可用余额；结算时按实际费用扣减账面余额，并释放未用完的预留金额。可用余额等于账面余额减去当前预留金额。旧版服务如果只返回可用余额，右上角会标为「团队可用余额」，钱包摘要不显示账面余额和预留金额。
 
 团队钱包仅支持线下入账：超管记录线下收款或已批准的授信入账，团队共享入账后的美元余额，付费 API 调用自动从该余额扣款。授信入账表示增加可用余额，不建立透支或债务账户。个人消费者钱包保持独立。
 
@@ -401,11 +405,15 @@ GPT-6 Sol／Luna 系列目录条目已携带这些配置，已导入的库存不
 
 ### 请求故障排查
 
-- 对于同步文本请求，同一 API Key 在同一模型上 1 分钟内出现 5 次明确的 `context_length_exceeded` 时，系统生成 `context_length_exceeded_burst` 告警，5 分钟内不重复告警。检查响应审计快照的 `context_budget`，比较本地输入估算、请求输出上限、模型目录窗口和上游错误信息。估算不用于扣费或自动删减消息。
+- 对于文本请求（包括流式 Chat），同一 API Key 在同一模型上 1 分钟内出现 5 次明确的 `context_length_exceeded` 时，系统生成 `context_length_exceeded_burst` 告警，5 分钟内不重复告警。检查响应审计快照的 `context_budget`，比较本地输入估算、请求输出上限、模型目录窗口和上游错误信息。估算不用于扣费或自动删减消息。
 - 遇到 `model_not_allowed`，平台管理员可在保留的请求详情中查看 `access_denial_reasons`，区分模型不存在、禁用、名称歧义以及项目、用户或密钥限制。调用方仍收到统一的 403。
-- 网关读取 JSON 超限时返回 `limit_bytes` 和已观察到的最小长度 `observed_min_bytes`。Responses 转发前的大小检查会报告 `forward_bytes` 和是否检测到内联图片，不能据此认定图片是超限原因。模型元数据 `responses_max_request_bytes` 可设置正整数字节数，只能收紧现有转发限制，也适用于恢复完整历史后的重试。
-- Anthropic 工具结果转换支持纯文本、图片、无额外字段的 `input_text` / `output_text` 和无附加语义的 `text/plain` 文档。其他不支持的内容请使用原生路由。服务端 `web_search` 需要具备搜索能力的原生路由；在不支持的供应商上设置选项 `anthropic_web_search` 为字符串 `false` 可将其排除。网关不会自行执行搜索。将 OpenAI 工具调用转换为 Anthropic 时，非空参数必须是单个 JSON 对象；非法参数不会触发跨供应商重试。
-- 如果上游返回 503 且资源达到熔断阈值，`Retry-After` 可以延长冷却，但不会突破已配置的冷却上限。故障转移仍然需要符合权限、协议和会话约束的备用线路。已开始输出的流不会重放。已提交的原生 Responses 流中断时，审计快照的 `stream_interruption` 记录调用方和尝试的上下文状态以及已写字节数，不记录中断原因原文。
+- 网关返回 413 时，查看 `error.details.size_check`。`read` 表示读取 JSON 时超过 `limit_bytes`，`observed_min_bytes` 是已观察到的大小下限。已认证的 Chat、Responses 和 compact 请求可按返回的请求 ID 查询拒绝原因，日志只记录安全元数据，不保存已读取的部分正文。
+- 对于 Responses，`forward` 表示本次转发前超限。线路插件转换、模型名替换和适配器封装完成后，网关还会按压缩前的 JSON 字节数复查。查看 `upstream_attempted` 可确认此前是否已尝试请求上游。`history_replay` 表示上游已收到续接请求，但恢复完整历史后超限，网关没有重发。可比较 `forward_bytes` 与 `limit_bytes`；`inline_images` 仅表示存在内联图片，不代表图片是超限原因。`limit_source` 标明限制来自网关还是更严格的模型配置。模型元数据 `responses_max_request_bytes` 可设置正整数字节数，不能提高网关上限。
+- 在保留的调用详情中，`error_detail.size_check: upstream` 表示上游返回 413（`provider_invalid_request`），并非网关超限。对于上游返回的 400/422，`upstream_code` 和可选的 `upstream_param` 只标明可识别的错误类别和参数名，不包含参数值。无法识别的原因显示为 `invalid_request`。只有平台管理员能查看 `provider_invalid_request` 和 `reasoning_effort_rejected` 的原始尝试错误消息，重试成功后也一样。
+- 将 `/v1/messages` 转换到 OpenAI 兼容或 Codex 线路时，工具声明使用顶层 `name` 和 `input_schema`，可以省略 `type`，也可设为 `custom` 或 `function`。使用 `function` 别名时，不要混入嵌套的 `function` 或 `parameters` 字段。将 OpenAI 工具调用转换为 Anthropic 时，非空参数必须是单个 JSON 对象；非法参数不会触发跨供应商重试。
+- 工具结果支持纯文本、图片、无额外字段的 `input_text` / `output_text` 和 `text/plain` 文档（可指定 `charset=utf-8`）。`source.type: content` 的文档可以包含字符串或单个纯文本块。含标题、引用、多个文档内容块、`tool_reference` 或 `search_result` 时，请使用原生线路。服务端 `web_search` 需要具备搜索能力的原生线路；在不支持的供应商上设置选项 `anthropic_web_search` 为字符串 `false` 可将其排除。网关不会自行执行搜索。
+- 如果上游返回 503 且资源达到熔断阈值，`Retry-After` 可以延长冷却，但不会突破已配置的冷却上限。故障转移仍然需要符合权限、协议和会话约束的备用线路。
+- 对于 `/v1/responses` 文本流，网关不会仅凭上游返回 HTTP 200 就向客户端确认成功。如果在首个事件前断流，网关可尝试符合条件的备用线路；没有线路成功时，返回 JSON 错误。工具级 `response.mcp_call.failed` 事件不会截断整个响应，后续文本和终端用量仍会保留。首帧格式错误或超过大小上限，以及已报告用量的缓冲 Codex 流，不会重放，因为上游结果已不确定。已开始输出的流不会重放。如果最后一次尝试因原生 Responses 流中断而失败，审计快照中的 `stream_interruption` 会记录调用方和该次尝试的上下文状态、已写字节数（尚未输出时为 0），不记录中断原因原文。
 
 ## 请求用量审计
 

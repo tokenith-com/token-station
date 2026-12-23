@@ -106,6 +106,7 @@ func SchemaMigrationRegistry() []dbschema.Migration {
 		teamWalletCallSnapshotMigration(),
 		teamWalletRateHistoryMigration(),
 		teamWalletMicrosMigration(),
+		teamWalletReservationIndexMigration(),
 		canonicalAdminRoleMigration(),
 		walletPostpaidMigration(),
 		projectExcludedModelsMigration(),

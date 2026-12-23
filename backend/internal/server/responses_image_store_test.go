@@ -763,6 +763,10 @@ func TestResponsesImageStoreDropsMissingResponseWhenReplayExceedsLimit(t *testin
 	if rejected.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized recovery: %d %s", rejected.Code, rejected.Body)
 	}
+	diagnosis := rejectionDetail(t, server, rejected.Header.Get("X-Request-Id"), "security_admin")
+	if diagnosis["size_check"] != "history_replay" || diagnosis["before_upstream"] != nil || diagnosis["inline_images"] != true {
+		t.Fatalf("incorrect replay diagnosis: %v", diagnosis)
+	}
 	mu.Lock()
 	callsAfterReject := len(bodies)
 	var attempted []byte

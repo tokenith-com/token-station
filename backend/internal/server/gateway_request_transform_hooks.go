@@ -96,6 +96,12 @@ func (s *Server) runGatewayResponsesRequestTransformHooksForProtocol(ctx context
 		if err := validateGatewayHookRequestInvariant(originalModel, originalStream, patched.Model, patched.Stream); err != nil {
 			return err
 		}
+		// JSON patches cannot carry gateway-owned limits or continuation state.
+		patched.forwardLimit = req.forwardLimit
+		if req.imageContinuation != nil && responsesRawStringField(*req, "previous_response_id") == responsesRawStringField(patched, "previous_response_id") {
+			patched.imageContinuation = req.imageContinuation
+			patched.imageStoreBoundary = req.imageStoreBoundary
+		}
 		*req = patched
 		return nil
 	})

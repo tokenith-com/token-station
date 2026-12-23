@@ -346,6 +346,15 @@
       "checksum": "tokenhub-schema-overview-success-metric-v1",
       "lock_timeout_seconds": 30,
       "statement_budget": 40
+    },
+    {
+      "version": 40,
+      "name": "add-team-wallet-reservation-index",
+      "phase": "expand",
+      "dialect": "",
+      "checksum": "tokenhub-schema-team-wallet-reservation-index-v1",
+      "lock_timeout_seconds": 30,
+      "statement_budget": 6
     }
   ]
 }
