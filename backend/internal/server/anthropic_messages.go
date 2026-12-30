@@ -360,9 +360,17 @@ func anthropicToOpenAIChatRequest(req anthropicMessagesRequest, provider Provide
 		}
 		messages = append(messages, converted...)
 	}
-	tools, err := anthropicToolsToOpenAI(req.Raw["tools"])
-	if err != nil {
-		return ChatCompletionRequest{}, err
+	search := anthropicWebSearchRequested(req)
+	if search && !canBridgeWebSearch(req, provider) {
+		return ChatCompletionRequest{}, webSearchUnavailable()
+	}
+	var tools any
+	if !search {
+		var err error
+		tools, err = anthropicToolsToOpenAI(req.Raw["tools"])
+		if err != nil {
+			return ChatCompletionRequest{}, err
+		}
 	}
 	toolChoice, parallelToolCalls, err := anthropicToolChoiceToOpenAI(req.Raw["tool_choice"])
 	if err != nil {
@@ -386,6 +394,10 @@ func anthropicToOpenAIChatRequest(req anthropicMessagesRequest, provider Provide
 		Tools:             tools,
 		ToolChoice:        toolChoice,
 		ParallelToolCalls: parallelToolCalls,
+	}
+	if search {
+		chatReq.raw = map[string]json.RawMessage{"web_search_options": json.RawMessage(`{}`)}
+		chatReq.ToolChoice = nil
 	}
 	if err := applyAnthropicReasoningOptions(req, provider, &chatReq); err != nil {
 		return ChatCompletionRequest{}, err
@@ -652,7 +664,7 @@ func anthropicToolResultContent(content any) (any, error) {
 	if text, ok := content.(string); ok {
 		return text, nil
 	}
-	blocks, err := bridgeToolResultBlocks(content)
+	blocks, err := bridgeToolResultBlocks(content, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -835,8 +847,8 @@ func openAIToolCallsToAnthropic(value any) ([]any, error) {
 		id, _ := call["id"].(string)
 		function, _ := call["function"].(map[string]any)
 		name, _ := function["name"].(string)
-		if id == "" || name == "" {
-			return nil, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Provider tool call requires id and function name")
+		if strings.TrimSpace(id) == "" || strings.TrimSpace(name) == "" {
+			return nil, invalidGeneration("Provider tool call requires id and function name")
 		}
 		arguments, ok := function["arguments"].(string)
 		if _, present := function["arguments"]; present && !ok {
@@ -897,13 +909,18 @@ func (s *Server) executeNativeAnthropicMessages(
 	}
 	defer resp.Body.Close()
 	var body map[string]any
-	decoder := json.NewDecoder(resp.Body)
-	decoder.UseNumber()
-	if err := decoder.Decode(&body); err != nil {
-		return nil, Usage{}, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Anthropic provider returned invalid JSON")
+	if err := decodeProviderGeneration(resp.Body, &body, true); err != nil {
+		return nil, Usage{}, err
+	}
+	usage := nativeMessageUsage(body)
+	if usage.MeteringInvalid {
+		return nil, usage, invalidGeneration("Anthropic provider returned invalid usage")
+	}
+	if err := validateNativeMessage(body); err != nil {
+		return nil, usage, err
 	}
 	body["model"] = req.Model
-	return body, anthropicUsage(body), nil
+	return body, usage, nil
 }
 
 func (s *Server) doNativeAnthropicRequest(
@@ -982,6 +999,7 @@ func (s *Server) handleAnthropicMessagesStream(
 	tracker := &streamWriteTracker{writer: w, capture: &auditStreamCapture{}}
 	_, route, usage, attempts, err := executeRoutedWithStore(r.Context(), s.store, routed, false,
 		func(ctx context.Context, candidate RouteSelection, _ bool, attempt int) (struct{}, Usage, error) {
+			defer tracker.snapshotAttempt(ctx, attempt)
 			ctx = tracker.auditContext(ctx)
 			prepared, prepareErr := s.prepareRouteForUpstream(ctx, candidate)
 			if prepareErr != nil {
@@ -1056,7 +1074,7 @@ func (s *Server) handleAnthropicMessagesStream(
 		ErrorCode:       code,
 		ErrorMessage:    errorMessageOrEmpty(err),
 		RequestPayload:  auditPayload,
-		ResponsePayload: tracker.auditPayload(status, code, err, route.Provider),
+		ResponsePayload: tracker.auditPayloadWithContext(r.Context(), attempts, status, code, err, route.Provider),
 	})
 	if err != nil {
 		if tracker.Wrote() {

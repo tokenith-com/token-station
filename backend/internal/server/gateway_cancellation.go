@@ -19,6 +19,26 @@ func gatewayCallerContext(ctx context.Context) context.Context {
 	return ctx
 }
 
+// An expired deadline or internal cancellation also forbids new work. Only
+// classifyCallerCancellation decides whether a failure is a client disconnect.
+func routedDispatchError(ctx context.Context) error {
+	if err := coordinationLeaseError(ctx); err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return gatewayCallerContext(ctx).Err()
+}
+
+// clientDisconnected reports that there is no longer anyone to answer. The
+// context is consulted as well as the error because classifyStreamError marks a
+// mid-stream disconnect by its disposition without the error itself carrying a
+// context.Canceled chain.
+func clientDisconnected(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) || (ctx != nil && errors.Is(ctx.Err(), context.Canceled))
+}
+
 // Never persist a cancellation cause's text: it can contain transport data.
 func streamContextState(ctx context.Context) string {
 	switch {
@@ -76,6 +96,53 @@ func classifyCallerCancellation(caller, attempt context.Context, err error) erro
 	return &ProviderInvocationError{
 		Err:         NewHTTPError(499, "request_cancelled", "Request canceled by the client"),
 		Disposition: ProviderErrorClient,
+	}
+}
+
+type streamContextSnapshot struct {
+	caller, attempt string
+}
+
+func snapshotStreamContext(ctx context.Context) streamContextSnapshot {
+	return streamContextSnapshot{caller: streamContextState(gatewayCallerContext(ctx)), attempt: streamContextState(ctx)}
+}
+
+func streamFailureDiagnostics(ctx context.Context, err error, responseStarted, firstByteWritten bool, bytesWritten int64) map[string]any {
+	return snapshotStreamContext(ctx).diagnostics(err, responseStarted, firstByteWritten, bytesWritten)
+}
+
+func (state streamContextSnapshot) diagnostics(err error, responseStarted, firstByteWritten bool, bytesWritten int64) map[string]any {
+	callerState, attemptState := state.caller, state.attempt
+	code := ""
+	if err != nil {
+		code = AsHTTPError(err).Code
+	}
+	stage := "upstream_invocation"
+	switch {
+	case errors.Is(err, ErrCoordinationLeaseLost) || attemptState == "coordination_lease_lost":
+		stage = "coordination_lease_lost"
+	case code == "request_cancelled" || callerState == "canceled":
+		stage = "client_cancelled"
+	case code == "provider_proxy_timeout":
+		stage = "proxy_timeout"
+	case code == "provider_stream_idle_timeout" || code == "codex_stream_idle_timeout":
+		stage = "upstream_idle_timeout"
+	case callerState == "deadline_exceeded":
+		stage = "caller_deadline"
+	case attemptState == "deadline_exceeded" || errors.Is(err, context.DeadlineExceeded) || code == "provider_upstream_timeout":
+		stage = "upstream_deadline"
+	case code == "provider_stream_error" || code == "codex_stream_failed" || code == "codex_stream_incomplete":
+		stage = "upstream_stream"
+	case responseStarted && (errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, net.ErrClosed) || errors.Is(err, io.ErrClosedPipe)):
+		stage = "downstream_write"
+	}
+	return map[string]any{
+		"failure_stage":      stage,
+		"caller_context":     callerState,
+		"attempt_context":    attemptState,
+		"response_started":   responseStarted,
+		"first_byte_written": firstByteWritten,
+		"bytes_written":      maxInt64(bytesWritten, 0),
 	}
 }
 

@@ -91,7 +91,7 @@ func (a *CopilotSubscriptionAdapter) streamChatResponses(ctx context.Context, pr
 	}
 	defer opened.Body.Close()
 	sink := &codexChatStreamSink{encoder: newOpenAIChatStreamEncoder(w, request.Model, streamUsageRequested(request)), reverseNames: reverseNames, toolSlots: map[string]int{}}
-	return consumeCodexCompatibilityStream(opened.Body, sink)
+	return consumeResponsesBridgeStream(opened.Body, sink, terminalUsageOnly)
 }
 
 func (a *CopilotSubscriptionAdapter) chatAnthropic(ctx context.Context, provider Provider, model string, request ChatCompletionRequest) (any, Usage, error) {

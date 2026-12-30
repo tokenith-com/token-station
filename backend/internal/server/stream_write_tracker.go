@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"time"
@@ -25,7 +26,15 @@ type streamWriteTracker struct {
 	// headers must wait until that moment: failover can move to another candidate,
 	// and writing early would expose the preferred route rather than the one that
 	// actually served the request.
-	onFirstWrite func()
+	onFirstWrite      func()
+	diagnosticAttempt int
+	diagnosticState   streamContextSnapshot
+}
+
+// Called on callback return, before releasing the resource lease cancels ctx.
+func (w *streamWriteTracker) snapshotAttempt(ctx context.Context, attempt int) {
+	w.diagnosticAttempt = attempt
+	w.diagnosticState = snapshotStreamContext(ctx)
 }
 
 func (w *streamWriteTracker) Write(data []byte) (int, error) {

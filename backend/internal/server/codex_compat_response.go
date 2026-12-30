@@ -2,7 +2,6 @@ package server
 
 import (
 	"encoding/json"
-	"net/http"
 	"strings"
 	"time"
 )
@@ -128,7 +127,13 @@ func codexResponsesToChat(
 			if err != nil {
 				return nil, err
 			}
-			arguments := codexFunctionArguments(item)
+			arguments, err := codexArgumentSnapshot(item)
+			if err != nil {
+				return nil, err
+			}
+			if strings.TrimSpace(arguments) == "" {
+				arguments = "{}"
+			}
 			toolCalls = append(toolCalls, map[string]any{
 				"id":   codexShortIdentifier(callID),
 				"type": "function",
@@ -201,34 +206,34 @@ func codexFunctionCall(item map[string]any) (string, string, map[string]any, err
 		callID, _ = item["id"].(string)
 	}
 	name, _ := item["name"].(string)
-	if callID == "" || name == "" {
-		return "", "", nil, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Codex function call requires call_id and name")
+	if strings.TrimSpace(callID) == "" || strings.TrimSpace(name) == "" {
+		return "", "", nil, invalidGeneration("Codex function call requires call_id and name")
 	}
-	input := map[string]any{}
-	arguments := codexFunctionArguments(item)
-	if strings.TrimSpace(arguments) != "" {
-		decoder := json.NewDecoder(strings.NewReader(arguments))
-		decoder.UseNumber()
-		if err := decoder.Decode(&input); err != nil {
-			return "", "", nil, NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "Codex function call arguments are not valid JSON")
-		}
+	arguments, err := codexArgumentSnapshot(item)
+	if err != nil {
+		return "", "", nil, err
+	}
+	input, err := decodeBridgeArguments(arguments)
+	if err != nil {
+		return "", "", nil, err
 	}
 	return callID, name, input, nil
 }
 
-func codexFunctionArguments(item map[string]any) string {
-	switch value := item["arguments"].(type) {
-	case string:
-		if strings.TrimSpace(value) == "" {
-			return "{}"
-		}
-		return value
-	case map[string]any:
-		encoded, _ := json.Marshal(value)
-		return string(encoded)
-	default:
-		return "{}"
+func codexArgumentSnapshot(item map[string]any) (string, error) {
+	value, present := item["arguments"]
+	if !present {
+		return "", nil
 	}
+	switch v := value.(type) {
+	case string:
+		return v, nil
+	case map[string]any:
+		if encoded, err := json.Marshal(v); err == nil && v != nil {
+			return string(encoded), nil
+		}
+	}
+	return "", invalidBridgeArguments()
 }
 
 func codexReasoningText(item map[string]any) string {

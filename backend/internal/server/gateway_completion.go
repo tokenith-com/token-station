@@ -133,6 +133,11 @@ func (s *Server) finishCallWithCache(completion GatewayCallCompletion, writeCach
 		}
 	}
 	s.store.RecordRouteAttempts(completion.Call.RequestID, completion.Attempts)
+	if alerter, ok := s.store.(interface {
+		RecordSingleRouteFailureAlert(CallContext, int, string, time.Time)
+	}); ok {
+		alerter.RecordSingleRouteFailureAlert(completion.Call, completion.StatusCode, completion.ErrorCode, completion.FinishedAt)
+	}
 	// Rendered once here and shared. recordRequestPayload used to marshal, redact and
 	// re-marshal the whole body on its own; tracing doing the same again would double
 	// that cost and, worse, keep the raw graph alive for as long as an export queue

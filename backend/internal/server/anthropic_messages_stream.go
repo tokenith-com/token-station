@@ -216,17 +216,23 @@ func (s *Server) streamOpenAIAsAnthropic(
 	}
 	converter := newOpenAIAnthropicStreamConverter(writer, req.Model, estimateAnthropicInputTokens(req.Raw), route.Provider)
 	usage, err := adapter.ChatStream(ctx, route.Provider, route.ProviderModel, chatReq, converter)
-	if err != nil {
-		return usage, err
+	if err == nil {
+		// Drain an unterminated final event before looking for reported usage.
+		err = converter.closeStream()
 	}
-	// The upstream may stop without a terminating blank line. Draining before the
-	// usage fallbacks below keeps the last frame's tokens and text in the totals.
-	if err := converter.closeStream(); err != nil {
-		return usage, err
-	}
-	if usage.TotalTokens == 0 {
+	// The converter validates the wire counters before the adapter can coerce them.
+	preferSnapshot := err != nil || (!usage.MeteringInvalid && meteredTokens(usage) == 0)
+	if converter.usage.MeteringInvalid || (preferSnapshot && meteredTokens(converter.usage) > 0) {
 		usage = converter.usage
 	}
+	if err != nil {
+		if meteredTokens(usage) > 0 && AsHTTPError(err).Code == "provider_invalid_response" {
+			err = classifyResponsesAttemptError(err, usage, true)
+		}
+		return usage, err
+	}
+	// Never report fallback estimates as provider evidence for a rejected tool.
+	reported := usage
 	if usage.PromptTokens == 0 {
 		usage.PromptTokens = estimateAnthropicInputTokens(req.Raw)
 	}
@@ -235,6 +241,9 @@ func (s *Server) streamOpenAIAsAnthropic(
 	}
 	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
 	if err := converter.Finalize(usage); err != nil {
+		if AsHTTPError(err).Code == "provider_invalid_response" {
+			return reported, err
+		}
 		return usage, err
 	}
 	return usage, nil
@@ -259,6 +268,7 @@ type openAIAnthropicStreamConverter struct {
 	textIndex        int
 	reasoningStarted bool
 	reasoningIndex   int
+	reasoningOffset  int
 	nextIndex        int
 	finish           string
 	finalized        bool
@@ -304,6 +314,13 @@ func (c *openAIAnthropicStreamConverter) consumeEvent(frame serverSentEvent) err
 	if id, ok := event["id"].(string); ok && id != "" {
 		c.messageID = id
 	}
+	if event["usage"] != nil && event["error"] == nil && bridgeUsageInvalid(event) {
+		// Do not let the adapter's permissive parser replace an earlier valid snapshot.
+		if meteredTokens(c.usage) == 0 {
+			c.usage.MeteringInvalid = true
+		}
+		return invalidGeneration("OpenAI provider returned invalid stream usage")
+	}
 	if parsed := usageFromMap(event); parsed.TotalTokens > 0 {
 		c.usage = parsed
 	}
@@ -344,8 +361,8 @@ func (c *openAIAnthropicStreamConverter) consumeEvent(frame serverSentEvent) err
 	}
 	delta, _ := choice["delta"].(map[string]any)
 	if reasoning, ok := delta["reasoning_content"].(string); ok && reasoning != "" {
-		if c.textStarted {
-			return NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "OpenAI provider emitted reasoning after text content")
+		if err := c.closeText(); err != nil {
+			return err
 		}
 		if err := c.startMessage(); err != nil {
 			return err
@@ -465,20 +482,6 @@ func (c *openAIAnthropicStreamConverter) Finalize(usage Usage) error {
 	if err := c.closeStream(); err != nil {
 		return err
 	}
-	if err := c.startMessage(); err != nil {
-		return err
-	}
-	if err := c.closeReasoning(); err != nil {
-		return err
-	}
-	if c.textStarted {
-		if err := c.emit("content_block_stop", map[string]any{
-			"type":  "content_block_stop",
-			"index": c.textIndex,
-		}); err != nil {
-			return err
-		}
-	}
 	toolIndexes := make([]int, 0, len(c.tools))
 	for index := range c.tools {
 		toolIndexes = append(toolIndexes, index)
@@ -486,14 +489,23 @@ func (c *openAIAnthropicStreamConverter) Finalize(usage Usage) error {
 	sort.Ints(toolIndexes)
 	for _, toolIndex := range toolIndexes {
 		call := c.tools[toolIndex]
-		if call.ID == "" || call.Name == "" {
-			return NewHTTPError(http.StatusBadGateway, "provider_invalid_response", "OpenAI stream tool call requires id and function name")
+		if strings.TrimSpace(call.ID) == "" || strings.TrimSpace(call.Name) == "" {
+			return invalidGeneration("OpenAI stream tool call requires id and function name")
 		}
 		if _, err := decodeBridgeArguments(call.Arguments.String()); err != nil {
 			return err
 		}
 	}
-	// Validate every pending call before exposing the first tool in the batch.
+	// Validate the whole batch before committing even message_start on a tool-only turn.
+	if err := c.startMessage(); err != nil {
+		return err
+	}
+	if err := c.closeReasoning(); err != nil {
+		return err
+	}
+	if err := c.closeText(); err != nil {
+		return err
+	}
 	for _, toolIndex := range toolIndexes {
 		call := c.tools[toolIndex]
 		arguments := call.Arguments.String()
@@ -545,11 +557,21 @@ func (c *openAIAnthropicStreamConverter) Finalize(usage Usage) error {
 	return c.emit("message_stop", map[string]any{"type": "message_stop"})
 }
 
+func (c *openAIAnthropicStreamConverter) closeText() error {
+	if !c.textStarted {
+		return nil
+	}
+	c.textStarted = false
+	return c.emit("content_block_stop", map[string]any{"type": "content_block_stop", "index": c.textIndex})
+}
+
 func (c *openAIAnthropicStreamConverter) closeReasoning() error {
 	if !c.reasoningStarted {
 		return nil
 	}
-	signature := gatewayReasoningSignature(c.provider, c.reasoning.String())
+	// Replay checks each thinking block separately; estimation uses the full stream.
+	signature := gatewayReasoningSignature(c.provider, c.reasoning.String()[c.reasoningOffset:])
+	c.reasoningOffset = c.reasoning.Len()
 	if signature != "" {
 		if err := c.emit("content_block_delta", map[string]any{
 			"type":  "content_block_delta",

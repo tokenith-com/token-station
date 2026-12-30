@@ -232,8 +232,13 @@ func (c openAICompatibleCore) chat(ctx context.Context, provider Provider, provi
 	req = withoutGatewayExtensions(req, c.preserveReasoningContent(provider))
 	req.Model = providerModel
 	req.ReasoningEffort = normalizedReasoningEffort(req.ReasoningEffort)
+	resp, err := c.doRaw(ctx, provider, http.MethodPost, providerModel, "/chat/completions", req, false)
+	if err != nil {
+		return nil, Usage{}, err
+	}
+	defer resp.Body.Close()
 	var body map[string]any
-	if err := c.doJSON(ctx, provider, http.MethodPost, providerModel, "/chat/completions", req, &body); err != nil {
+	if err := decodeProviderGeneration(resp.Body, &body, false); err != nil {
 		return nil, Usage{}, err
 	}
 	return body, usageFromMap(body), nil
@@ -346,9 +351,7 @@ func (a OpenAICompatibleAdapter) Responses(ctx context.Context, provider Provide
 		return nil, Usage{}, err
 	}
 	defer response.Body.Close()
-	decoder := json.NewDecoder(response.Body)
-	decoder.UseNumber()
-	if err := decoder.Decode(&body); err != nil {
+	if err := decodeProviderGeneration(response.Body, &body, true); err != nil {
 		return nil, Usage{}, err
 	}
 	return body, usageFromMap(body), nil
@@ -598,7 +601,7 @@ func (a AnthropicAdapter) Responses(ctx context.Context, provider Provider, prov
 	}
 	resp, usage, err := a.Chat(ctx, provider, providerModel, chatReq)
 	if err != nil {
-		return nil, Usage{}, err
+		return nil, usage, err
 	}
 	text := ""
 	if asMap, ok := resp.(map[string]any); ok {
@@ -611,13 +614,13 @@ func (a AnthropicAdapter) Embeddings(ctx context.Context, provider Provider, pro
 	return nil, Usage{}, NewHTTPError(501, "provider_capability_not_supported", "Anthropic embeddings are not supported")
 }
 
-func (a AnthropicAdapter) doJSON(ctx context.Context, provider Provider, endpoint string, payload any, target any) error {
+func (a AnthropicAdapter) doJSON(ctx context.Context, provider Provider, endpoint string, payload any, target *map[string]any) error {
 	resp, err := a.doRaw(ctx, provider, endpoint, payload, false)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	return json.NewDecoder(resp.Body).Decode(target)
+	return decodeProviderGeneration(resp.Body, target, true)
 }
 
 func (a AnthropicAdapter) doRaw(ctx context.Context, provider Provider, endpoint string, payload any, stream bool) (*http.Response, error) {
@@ -664,8 +667,13 @@ func (a GeminiAdapter) Chat(ctx context.Context, provider Provider, providerMode
 	if err != nil {
 		return nil, Usage{}, err
 	}
+	resp, err := a.doRaw(ctx, provider, providerModel, ":generateContent", payload, false)
+	if err != nil {
+		return nil, Usage{}, err
+	}
+	defer resp.Body.Close()
 	var body map[string]any
-	if err := a.doJSON(ctx, provider, providerModel, ":generateContent", payload, &body); err != nil {
+	if err := decodeProviderGeneration(resp.Body, &body, false); err != nil {
 		return nil, Usage{}, err
 	}
 	usage := geminiUsage(body)
@@ -700,7 +708,7 @@ func (a GeminiAdapter) Responses(ctx context.Context, provider Provider, provide
 	}
 	resp, usage, err := a.Chat(ctx, provider, providerModel, chatReq)
 	if err != nil {
-		return nil, Usage{}, err
+		return nil, usage, err
 	}
 	text := ""
 	if asMap, ok := resp.(map[string]any); ok {
@@ -1090,14 +1098,15 @@ func copyOpenAIStreamAndUsageWithLimit(w io.Writer, body io.Reader, provider Pro
 		if sseEventNameIsError(event.Event) || probe.isError() {
 			output = redactProviderStreamEventSecrets(event, provider)
 		}
+		// A bridge may reject a tool delta in the very frame reporting its usage.
+		if parsed, ok := usageFromProbedFrame(event, probe); ok {
+			usage = parsed
+		}
 		if _, err := w.Write(output); err != nil {
 			return usage, err
 		}
 		if flusher, ok := w.(streamFlusher); ok {
 			flusher.Flush()
-		}
-		if parsed, ok := usageFromProbedFrame(event, probe); ok {
-			usage = parsed
 		}
 		if failure, ok := openAIErrorFrame(event, provider); ok {
 			// The provider's terminal error frame is already on the wire (it is a

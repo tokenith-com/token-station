@@ -160,7 +160,7 @@ func anthropicMessageToCodex(message map[string]any, toolNames map[string]string
 			if callID == "" {
 				return nil, NewHTTPError(http.StatusBadRequest, "invalid_tool_result", "tool_result requires tool_use_id")
 			}
-			output, err := anthropicToolResultToCodex(block["content"])
+			output, err := toolResultToCodex(block["content"], toolNames)
 			if err != nil {
 				return nil, err
 			}
@@ -218,13 +218,17 @@ func anthropicImageToCodex(block map[string]any) (map[string]any, error) {
 }
 
 func anthropicToolResultToCodex(content any) (any, error) {
+	return toolResultToCodex(content, nil)
+}
+
+func toolResultToCodex(content any, names map[string]string) (any, error) {
 	if content == nil {
 		return "", nil
 	}
 	if text, ok := content.(string); ok {
 		return text, nil
 	}
-	blocks, err := bridgeToolResultBlocks(content)
+	blocks, err := bridgeToolResultBlocks(content, names)
 	if err != nil {
 		return nil, err
 	}

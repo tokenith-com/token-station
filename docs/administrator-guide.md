@@ -337,6 +337,12 @@ For a private-project boundary, create an internal Provider route with scope `in
 
 Project route scope also controls model discovery: `GET /v1/models` includes an external model only when the calling API key's project has at least one active eligible route, in addition to the normal model and API-key allowlist checks.
 
+### Single-route alerts and stream failures
+
+If a model has one active upstream target and its last three requests within five minutes all fail with an upstream availability error (5xx with `provider_upstream_unavailable`, `provider_upstream_error`, or `codex_upstream_unavailable`), TokenStation records a `model_single_route_upstream_failure` warning at most once per model every ten minutes. The count respects resource bindings and groups. Duplicate routes to the same Provider, resource and upstream model count once; temporary health and circuit breaker changes do not change the configured count. The warning does not create a backup or change routing.
+
+When a Codex stream is converted to Chat Completions, Anthropic Messages or Gemini, reported token usage prevents replay on another route, even before the first client byte. An empty failure event does not clear earlier usage. Caller cancellation or deadline expiry stops further routing attempts without replacing a known upstream error. In captured failure reports, `stream_diagnostics` (`stream_interruption` for Responses) records the failure stage, caller and attempt states, response start, first byte and byte count. The attempt state is captured before lease cleanup. These diagnostic fields contain no request content or credentials.
+
 ### Jev request compatibility
 
 Before semantic selection, Jev checks the request endpoint, model input/output capabilities, context budget, parameter declarations, and configured reasoning conditions. The same check runs for Responses continuations. An empty `supported_parameters` list no longer means that every parameter is supported: optional model parameters require explicit declarations or a configured capability contract. Unknown parameters remain rejected unless explicitly declared.

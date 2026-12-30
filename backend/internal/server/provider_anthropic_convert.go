@@ -345,6 +345,9 @@ func anthropicChatResponse(body map[string]any, model string, usage Usage) (map[
 				redacted = data
 			}
 		case "tool_use":
+			if err := validateAnthropicToolUse(block); err != nil {
+				return nil, err
+			}
 			id, _ := block["id"].(string)
 			name, _ := block["name"].(string)
 			toolCalls = append(toolCalls, map[string]any{

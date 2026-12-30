@@ -32,9 +32,56 @@ func requestTokenReservation(payload any) int64 {
 		return embeddingTokenReservation(request.Input)
 	case map[string]json.RawMessage:
 		return compactResponsesTokenReservation(request)
+	case map[string]any:
+		return genericTokenReservation(request)
 	default:
 		return estimateJSONTokens(payload)
 	}
+}
+
+// genericTokenReservation is used by native protocols whose request shape is
+// intentionally opaque to the gateway. The JSON estimate covers the input and
+// protocol fields; the output budget must still be reserved separately because
+// it is not part of the input-token estimate. Gemini's native payload stores
+// the explicit limit inside generationConfig, while compatible callers may use
+// one of the OpenAI aliases at the top level.
+func genericTokenReservation(request map[string]any) int64 {
+	input := genericRequestInput(request)
+	return saturatingAddNonNegative(estimateJSONTokens(input), outputTokenReservation(genericRequestOutputTokens(request)))
+}
+
+func genericRequestInput(request map[string]any) map[string]any {
+	input := make(map[string]any, len(request))
+	for key, value := range request {
+		switch key {
+		case "max_output_tokens", "max_completion_tokens", "max_tokens":
+			continue
+		case "generationConfig":
+			if config, ok := value.(map[string]any); ok {
+				withoutOutput := make(map[string]any, len(config))
+				for configKey, configValue := range config {
+					if configKey != "maxOutputTokens" {
+						withoutOutput[configKey] = configValue
+					}
+				}
+				input[key] = withoutOutput
+				continue
+			}
+		}
+		input[key] = value
+	}
+	return input
+}
+
+func genericRequestOutputTokens(request map[string]any) int64 {
+	maximum := int64(0)
+	for _, key := range []string{"max_output_tokens", "max_completion_tokens", "max_tokens"} {
+		maximum = maxInt64(maximum, int64FromAny(request[key]))
+	}
+	if config, ok := request["generationConfig"].(map[string]any); ok {
+		maximum = maxInt64(maximum, int64FromAny(config["maxOutputTokens"]))
+	}
+	return maximum
 }
 
 func compactResponsesTokenReservation(request map[string]json.RawMessage) int64 {

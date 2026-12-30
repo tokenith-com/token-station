@@ -201,7 +201,11 @@ curl --request POST \
   }'
 ```
 
-Anthropic ネイティブルートでは Anthropic content block と beta header を保持します。OpenAI 互換ルートではテキスト、画像、クライアントツール、ツール結果、並列ツール呼び出し、ストリーミング event を変換します。OpenAI 互換 Provider で表現できない Anthropic サーバーツールには `400 unsupported_tool` を返します。
+Anthropic ネイティブルートでは Anthropic content block と beta header を保持します。OpenAI 互換ルートではテキスト、画像、クライアントツール、ツール結果、並列ツール呼び出し、ストリーミングイベントを変換します。本文と推論が交互に届く場合、現在のブロックを閉じてから次のブロックを開始し、推論ブロックごとに署名します。Chat と Codex への変換では、型と有効な `tool_name` のみを含む `tool_reference` をツール結果内の JSON テキストとして保持します。参照によってツールが登録・実行されることはありません。
+
+`openai_compatible` の上流が Chat の `web_search_options` をサポートする場合に限り、Provider または Provider Resource のオプションで `anthropic_web_search=web_search_options` を設定します。名前が `web_search`、型が `web_search`、`web_search_20250305`、`web_search_20260209` のいずれかの検索ツールが単独で指定され、追加フィールドがなくツール選択が自動の場合に `web_search_options: {}` に変換します。ドメイン制限、検索回数の上限、他のツールとの併用、その他の選択モードには引き続き対応するネイティブルートが必要です。該当ルートがない場合、制限を省略せず `400 unsupported_tool` を返します。
+
+Chat から Messages への変換でツール引数が不正な場合は `provider_invalid_response` になります。失敗した試行には上流から報告された信頼できる使用量を保持し、推定値で補いません。該当するツール生成リクエストの再送や、出力開始後の上流の切り替えは行いません。
 
 OpenAI 互換ルートでは、Provider と Provider Resource の `options` で Claude の reasoning パラメーターを上流の語彙へ変換できます。`reasoning_effort_map` は `{"minimal":"low","xhigh":"max"}` のような JSON object、`reasoning_effort_values` はカンマ区切りの許可値、`reasoning_effort_unsupported` は `omit`（既定）、`reject`、または明示的に選択した `passthrough` のいずれかです。`reasoning_budget_map` は最大 token 数と任意の `*` fallback を effort 値へ割り当てます（例：`{"2048":"low","8192":"medium","*":"max"}`）。Provider Resource の設定が Provider の設定を上書きします。TokenStation は `thinking.type=disabled` を `none` に変換し、明示的な effort がない `adaptive` では上流の既定値を使い、`enabled` は `budget_tokens` から変換します。明示的な `output_config.effort` は top-level `effort` と budget 由来の値より優先されます。後続の assistant message で上流自身の `reasoning_content` を受け付ける場合に限り、`preserve_reasoning_content=true` を設定してください。OpenAI 互換上流の `reasoning_content` は、正しい順序の Claude `thinking` / `thinking_delta` block と TokenStation の replay signature に変換されます。
 
