@@ -201,7 +201,11 @@ curl --request POST \
   }'
 ```
 
-原生 Anthropic 路由保留 Anthropic 内容块与 beta Header。OpenAI 兼容路由转换文本、图片、客户端工具、工具结果、并行工具调用和流式事件。Anthropic 服务端工具无法转换到 OpenAI 兼容 Provider 时，接口返回 `400 unsupported_tool`。
+原生 Anthropic 路由保留 Anthropic 内容块与 beta Header。OpenAI 兼容路由转换文本、图片、客户端工具、工具结果、并行工具调用和流式事件。正文和推理交替出现时，网关会先结束当前内容块，再开启下一个，并为每个推理块单独签名。Chat 和 Codex 路由会将仅含类型及合法 `tool_name` 的 `tool_reference` 作为 JSON 文本保留在工具结果中，不会据此注册或执行工具。
+
+仅当 `openai_compatible` 上游支持 Chat 的 `web_search_options` 时，才在 Provider 或 Provider Resource 的选项中设置 `anthropic_web_search=web_search_options`。如果只声明一个名为 `web_search` 的搜索工具，类型为 `web_search`、`web_search_20250305` 或 `web_search_20260209`，没有额外字段且由模型自动选择工具，网关会将其转换为 `web_search_options: {}`。域名限制、搜索次数上限、混合工具和其他选择模式仍需兼容的原生路由。没有合适路由时返回 `400 unsupported_tool`，不会忽略限制。
+
+将 Chat 响应转换为 Messages 时，非法工具参数会触发 `provider_invalid_response`。网关为失败尝试保留可信的上游实报用量，不使用估算值替代。网关不会重复提交这次工具生成请求，也不会在开始输出后切换上游。
 
 OpenAI 兼容路由可通过 Provider 和 Provider Resource 的 `options` 适配 Claude 推理参数。`reasoning_effort_map` 是类似 `{"minimal":"low","xhigh":"max"}` 的 JSON 对象；`reasoning_effort_values` 是逗号分隔的允许值；`reasoning_effort_unsupported` 可设为 `omit`（默认）、`reject`，或显式启用的 `passthrough`；`reasoning_budget_map` 按最大 Token 数及可选的 `*` 兜底值映射推理等级，例如 `{"2048":"low","8192":"medium","*":"max"}`。Provider Resource 配置覆盖 Provider 配置。TokenStation 将 `thinking.type=disabled` 转为 `none`；`adaptive` 在没有显式 effort 时使用上游默认值；`enabled` 根据 `budget_tokens` 映射。显式 `output_config.effort` 的优先级高于顶层 `effort` 和预算推导值。仅当上游支持在后续 assistant 消息中接收自身的 `reasoning_content` 时，才设置 `preserve_reasoning_content=true`。OpenAI 兼容上游返回的 `reasoning_content` 会按合法顺序转换为 Claude 的 `thinking` / `thinking_delta` 块，并附带 TokenStation 回放签名。
 

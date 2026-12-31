@@ -184,13 +184,9 @@ func (s *codexGeminiStreamSink) ToolDone(key string) error {
 	if tool == nil {
 		return fmt.Errorf("gemini stream completed unknown tool %q", key)
 	}
-	arguments := map[string]any{}
-	if raw := strings.TrimSpace(tool.arguments.String()); raw != "" {
-		decoder := json.NewDecoder(strings.NewReader(raw))
-		decoder.UseNumber()
-		if err := decoder.Decode(&arguments); err != nil {
-			return NewHTTPError(502, "provider_invalid_response", "Codex function arguments are not valid JSON")
-		}
+	arguments, err := decodeBridgeArguments(tool.arguments.String())
+	if err != nil {
+		return err
 	}
 	part := map[string]any{"functionCall": map[string]any{"id": tool.id, "name": tool.name, "args": arguments}}
 	if s.signature != "" {

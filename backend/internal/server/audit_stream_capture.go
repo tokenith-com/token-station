@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"reflect"
@@ -42,7 +43,20 @@ func (w *streamWriteTracker) captureAuditProvider(provider Provider) {
 }
 
 func (w *streamWriteTracker) auditPayload(status int, code string, streamErr error, provider Provider) map[string]any {
+	return w.auditPayloadWithContext(context.Background(), nil, status, code, streamErr, provider)
+}
+
+func (w *streamWriteTracker) auditPayloadWithContext(ctx context.Context, attempts []RouteAttempt, status int, code string, streamErr error, provider Provider) map[string]any {
 	payload := auditStreamPayload(status, code, streamErr)
+	if streamErr != nil {
+		state := w.diagnosticState
+		// Capacity failures never enter the callback. Do not reuse the
+		// previous candidate's state for them or for a post-stream error.
+		if len(attempts) == 0 || w.diagnosticAttempt != len(attempts) || attempts[len(attempts)-1].ErrorCode != code {
+			state = snapshotStreamContext(ctx)
+		}
+		payload["stream_diagnostics"] = state.diagnostics(streamErr, w.Wrote(), w.WroteData(), w.bytesWritten)
+	}
 	if w.capture == nil {
 		return payload
 	}

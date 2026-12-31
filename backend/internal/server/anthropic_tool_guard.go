@@ -42,8 +42,34 @@ func anthropicWebSearchRequested(req anthropicMessagesRequest) bool {
 	return false
 }
 
+// Chat web_search_options cannot enforce domain restrictions, search budgets,
+// forced tool selection or mixed server/client tool semantics.
+func canBridgeWebSearch(req anthropicMessagesRequest, provider Provider) bool {
+	if provider.Type != ProviderOpenAICompatible || provider.Options["anthropic_web_search"] != "web_search_options" {
+		return false
+	}
+	tools, _ := anySlice(req.Raw["tools"])
+	if len(tools) != 1 {
+		return false
+	}
+	tool, _ := tools[0].(map[string]any)
+	if len(tool) != 2 || tool["name"] != "web_search" {
+		return false
+	}
+	switch tool["type"] {
+	case "web_search", "web_search_20250305", "web_search_20260209":
+	default:
+		return false
+	}
+	if raw := req.Raw["tool_choice"]; raw != nil {
+		choice, _ := raw.(map[string]any)
+		return len(choice) == 1 && choice["type"] == "auto"
+	}
+	return true
+}
+
 func webSearchUnavailable() error {
-	return NewHTTPError(http.StatusBadRequest, "unsupported_tool", "Anthropic web_search requires a native route with web search enabled. Choose a compatible model or disable web_search.")
+	return NewHTTPError(http.StatusBadRequest, "unsupported_tool", "This web_search request requires a search-capable route. Choose a compatible model or disable web_search.")
 }
 
 // A malformed tool response may still represent a billable operation. Do not

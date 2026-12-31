@@ -337,6 +337,12 @@ Provider 连接信息和项目限制仍按线路配置。编辑单条 Provider �
 
 项目作用域也会影响模型发现：除了模型启用状态和 API Key 模型白名单外，只有调用方 API Key 所属项目至少存在一条已启用且符合项目作用域的路由时，对外模型才会出现在 `GET /v1/models` 中。
 
+### 单线路告警与流式故障
+
+当模型只有一个已启用的上游目标，且 5 分钟内最近 3 次请求均因上游可用性问题失败（5xx，错误码为 `provider_upstream_unavailable`、`provider_upstream_error` 或 `codex_upstream_unavailable`）时，系统会记录 `model_single_route_upstream_failure` 告警。同一模型 10 分钟内最多告警一次。统计会考虑资源绑定和资源组；指向同一 Provider、同一资源、同一上游模型的重复路由只算一条。临时健康状态和熔断状态不影响配置数量。告警不会创建备用线路或改变路由策略。
+
+将 Codex 流转换为 Chat Completions、Anthropic Messages 或 Gemini 时，只要上游已报告实际 Token 用量，即使客户端还未收到首字节，也不会切换线路重新生成。后续失败事件缺少用量时，保留之前的用量。调用方取消或超时后，网关停止新的路由尝试，并保留已明确的上游错误。流式失败审计中的 `stream_diagnostics`（Responses 使用 `stream_interruption`）会记录失败阶段、调用方和本次尝试的状态、响应是否开始、是否写出首字节及写出字节数。系统在释放租约前记录尝试状态，这些诊断字段不包含请求内容或凭据。
+
 ### Jev 请求兼容性
 
 Jev 在语义选模前检查请求接口、模型输入／输出能力、上下文预算、参数声明及配置的推理条件。Responses 续接请求也使用同一检查。空的 `supported_parameters` 不再代表支持所有参数：可选模型参数须有显式声明或已配置的能力契约。未知参数仍会被拒绝，除非管理员显式声明支持。

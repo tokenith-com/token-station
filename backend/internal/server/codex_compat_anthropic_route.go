@@ -42,6 +42,12 @@ func (s *Server) executeAnthropicMessagesRoute(
 	}
 	converted, err := openAIResponseToAnthropic(body, req.Model, usage, route.Provider)
 	if err != nil {
+		if bridgeUsageInvalid(body) {
+			return nil, Usage{MeteringInvalid: true}, invalidGeneration("Provider returned invalid usage")
+		}
+		if meteredTokens(usage) > 0 && AsHTTPError(err).Code == "provider_invalid_response" {
+			err = classifyResponsesAttemptError(err, usage, true)
+		}
 		return nil, usage, err
 	}
 	return converted, usage, nil
@@ -75,8 +81,13 @@ func (s *Server) compatibleAnthropicRoutes(routed RoutedCall, req anthropicMessa
 
 func (s *Server) validateAnthropicRouteCompatibility(call CallContext, route RouteSelection, req anthropicMessagesRequest) error {
 	native := routeSupportsProviderProtocol(s.adapterRegistry, route, providerRouteProtocolAnthropic) || s.hasGatewayProviderCallHookForRoute(call, route, providerRouteProtocolAnthropic)
-	if anthropicWebSearchRequested(req) && (!native || route.Provider.Options["anthropic_web_search"] == "false") {
-		return webSearchUnavailable()
+	if anthropicWebSearchRequested(req) {
+		if native && route.Provider.Options["anthropic_web_search"] == "false" {
+			return webSearchUnavailable()
+		}
+		if !native && !canBridgeWebSearch(req, route.Provider) {
+			return webSearchUnavailable()
+		}
 	}
 	if native {
 		return nil

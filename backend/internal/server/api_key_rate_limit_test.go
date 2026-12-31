@@ -868,6 +868,33 @@ func TestTokenReservationUsesExplicitMaximumOrSafeDefault(t *testing.T) {
 	}
 }
 
+func TestGenericTokenReservationIncludesOutputBudgetOnce(t *testing.T) {
+	defaultRequest := map[string]any{
+		"contents": []any{map[string]any{"parts": []any{map[string]any{"text": "hello"}}}},
+	}
+	if got, want := requestTokenReservation(defaultRequest), saturatingAddNonNegative(estimateJSONTokens(defaultRequest), defaultOutputTokenReservation); got != want {
+		t.Fatalf("generic default reservation = %d, want %d", got, want)
+	}
+
+	geminiRequest := map[string]any{
+		"contents":         defaultRequest["contents"],
+		"generationConfig": map[string]any{"maxOutputTokens": float64(17), "temperature": 0.2},
+	}
+	wantInput := genericRequestInput(geminiRequest)
+	if got, want := requestTokenReservation(geminiRequest), saturatingAddNonNegative(estimateJSONTokens(wantInput), 17); got != want {
+		t.Fatalf("Gemini explicit reservation = %d, want %d", got, want)
+	}
+
+	compatibleRequest := map[string]any{
+		"input":                 "hello",
+		"max_completion_tokens": float64(23),
+	}
+	wantInput = genericRequestInput(compatibleRequest)
+	if got, want := requestTokenReservation(compatibleRequest), saturatingAddNonNegative(estimateJSONTokens(wantInput), 23); got != want {
+		t.Fatalf("generic alias reservation = %d, want %d", got, want)
+	}
+}
+
 func TestMeteredTokensDoesNotDoubleCountUsageDetails(t *testing.T) {
 	usage := Usage{TotalTokens: 9, PromptTokens: 5, CompletionTokens: 4, CachedInputTokens: 3, ReasoningOutputTokens: 2}
 	if got := meteredTokens(usage); got != 9 {

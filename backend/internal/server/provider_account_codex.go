@@ -160,7 +160,7 @@ func (a CodexSubscriptionAdapter) OpenResponses(ctx context.Context, provider Pr
 	}
 	fingerprintIDs := prepareCodexFingerprintRequest(provider, incoming, &request)
 	resp, err := a.openResponsesWithRetry(ctx, endpoint, creds, provider.Options, providerModel, request, incoming, fingerprintIDs)
-	if err == nil || providerErrorDisposition(err) != ProviderErrorAuthBroken {
+	if err == nil || providerErrorDisposition(err) != ProviderErrorAuthBroken || routedDispatchError(ctx) != nil {
 		return resp, err
 	}
 	creds, refreshErr := a.RefreshCredentials(ctx, resourceID, true)
@@ -177,6 +177,12 @@ func (a CodexSubscriptionAdapter) openResponsesWithRetry(ctx context.Context, en
 	}
 	var lastErr error
 	for attempt := 0; attempt <= maxRetries; attempt++ {
+		if stopped := routedDispatchError(ctx); stopped != nil {
+			if lastErr != nil {
+				return nil, lastErr
+			}
+			return nil, stopped
+		}
 		resp, err := a.openResponsesWithCredentials(ctx, endpoint, creds, options, providerModel, request, incoming, fingerprintIDs)
 		if err == nil {
 			return resp, nil
@@ -196,6 +202,10 @@ func (a CodexSubscriptionAdapter) openResponsesWithRetry(ctx context.Context, en
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+			// A cancellation during backoff cannot undo a known HTTP failure.
+			if AsHTTPError(err).upstreamStatusOrZero() != 0 {
+				return nil, err
+			}
 			return nil, ctx.Err()
 		case <-timer.C:
 		}
@@ -448,11 +458,7 @@ func (s *Server) handleStreamingResponses(w http.ResponseWriter, r *http.Request
 		applyCodexResponseMetadata(&usage, opened.Header)
 		if streamErr != nil {
 			// Snapshot before releasing the lease, which itself cancels ctx.
-			interruption = map[string]any{
-				"caller_context":  streamContextState(gatewayCallerContext(r.Context())),
-				"attempt_context": streamContextState(ctx),
-				"bytes_written":   tracker.bytesWritten,
-			}
+			interruption = streamFailureDiagnostics(ctx, streamErr, tracker.Wrote(), tracker.WroteData(), tracker.bytesWritten)
 			interruptedAttempt = attempt
 			if tracker.Wrote() || clientDisconnected(ctx, streamErr) {
 				return response, usage, classifyStreamError(ctx, streamErr, tracker.Wrote())

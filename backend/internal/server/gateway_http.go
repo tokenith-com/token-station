@@ -162,6 +162,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		allowEffortFallback := normalizedReasoningEffort(req.ReasoningEffort) != nil
 		_, route, usage, attempts, streamErr := executeRoutedWithStore(r.Context(), s.store, routed, allowEffortFallback,
 			func(ctx context.Context, candidate RouteSelection, omitReasoningEffort bool, attempt int) (struct{}, Usage, error) {
+				defer tracker.snapshotAttempt(ctx, attempt)
 				ctx = tracker.auditContext(ctx)
 				prepared, prepareErr := s.prepareRouteForUpstream(ctx, candidate)
 				if prepareErr != nil {
@@ -208,7 +209,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 			ErrorCode:       code,
 			ErrorMessage:    errorMessageOrEmpty(streamErr),
 			RequestPayload:  auditPayload,
-			ResponsePayload: s.withContextDiagnostics(r, routed.Call, streamErr, tracker.auditPayload(status, code, streamErr, route.Provider)),
+			ResponsePayload: s.withContextDiagnostics(r, routed.Call, streamErr, tracker.auditPayloadWithContext(r.Context(), attempts, status, code, streamErr, route.Provider)),
 		})
 		if streamErr != nil && !tracker.Wrote() {
 			// Nothing reached the client, so the response is a plain JSON error.
@@ -755,22 +756,18 @@ func executeRoutedWithStore[T any](
 		if leaseErr := coordinationLeaseError(ctx); leaseErr != nil {
 			return zero, route, Usage{RateLimitTokens: cumulativeTokens}, attempts, leaseErr
 		}
+		if len(attempts) > 0 && routedDispatchError(ctx) != nil {
+			return zero, lastAttemptRoute(attempts), Usage{RateLimitTokens: cumulativeTokens}, attempts, lastErr
+		}
 		resourceID := routeResourceID(route)
 		binding, hasBinding := affinityBindings[route.Provider.ID]
 		routeIsBound := hasBinding && binding.ResourceID == resourceID
 		leaseID, leaseCtx, err := store.CheckProviderResourceCapacity(ctx, resourceID)
 		if err != nil {
 			err = classifyCallerCancellation(callerCtx, ctx, err)
-			status, code := statusAndCode(err)
-			attempts = append(attempts, RouteAttempt{
-				Selection:      route,
-				Status:         status,
-				UpstreamStatus: AsHTTPError(err).upstreamStatusOrZero(),
-				ErrorCode:      code,
-				Error:          errorMessage(err),
-			})
+			attempts = append(attempts, uninvokedRouteAttempt(route, err))
 			lastErr = err
-			if !shouldFailoverRoutedError(err, routeIsBound) {
+			if routedDispatchError(ctx) != nil || !shouldFailoverRoutedError(err, routeIsBound) {
 				return zero, route, Usage{RateLimitTokens: cumulativeTokens}, attempts, err
 			}
 			continue
@@ -782,16 +779,20 @@ func executeRoutedWithStore[T any](
 			// gateway here, and that backpressure is part of the attempt duration,
 			// not of the gateway overhead reported in overhead_seconds.
 			attemptStartedAt := time.Now()
-			if recorder, ok := store.(interface {
-				PrepareMeteringAttempt(string, int, RouteSelection, time.Time) (RouteSelection, error)
-			}); ok {
-				prepared, prepareErr := recorder.PrepareMeteringAttempt(routed.Call.RequestID, len(attempts)+1, route, attemptStartedAt.UTC())
-				if prepareErr != nil {
-					store.ReleaseProviderResourceCapacity(resourceID, leaseID)
-					return zero, route, Usage{RateLimitTokens: cumulativeTokens}, attempts, classifyCallerCancellation(callerCtx, leaseCtx, prepareErr)
+			prepared, prepareErr := prepareRoutedAttempt(leaseCtx, store, routed.Call.RequestID, len(attempts)+1, route, attemptStartedAt.UTC())
+			if prepareErr != nil {
+				prepareErr = classifyCallerCancellation(callerCtx, leaseCtx, prepareErr)
+				stopped := routedDispatchError(leaseCtx) != nil
+				store.ReleaseProviderResourceCapacity(resourceID, leaseID)
+				if stopped && len(attempts) > 0 && !errors.Is(prepareErr, ErrCoordinationLeaseLost) {
+					return zero, lastAttemptRoute(attempts), Usage{RateLimitTokens: cumulativeTokens}, attempts, lastErr
 				}
-				route = prepared
+				if stopped {
+					attempts = append(attempts, uninvokedRouteAttempt(route, prepareErr))
+				}
+				return zero, route, Usage{RateLimitTokens: cumulativeTokens}, attempts, prepareErr
 			}
+			route = prepared
 			resp, usage, err := call(leaseCtx, route, omitReasoningEffort, len(attempts)+1)
 			usage, err = classifyMediaAttemptFailure(routed.Call, usage, err)
 			cumulativeTokens = saturatingAddNonNegative(cumulativeTokens, retrievalAttemptQuotaTokens(routed.Call, usage))
@@ -816,6 +817,7 @@ func executeRoutedWithStore[T any](
 				!omitReasoningEffort &&
 				disposition != ProviderErrorStreamCommitted &&
 				disposition != ProviderErrorOutcomeUnknown &&
+				routedDispatchError(leaseCtx) == nil &&
 				!clientDisconnected(leaseCtx, err) &&
 				isReasoningEffortRejection(err)
 			if !retryWithoutEffort {
@@ -852,16 +854,9 @@ func executeRoutedWithStore[T any](
 				if retryErr := store.CheckProviderResourceRetryCapacity(leaseCtx, resourceID, leaseID); retryErr != nil {
 					retryErr = classifyCallerCancellation(callerCtx, leaseCtx, retryErr)
 					store.ReleaseProviderResourceCapacity(resourceID, leaseID)
-					status, code = statusAndCode(retryErr)
-					attempts = append(attempts, RouteAttempt{
-						Selection:      route,
-						Status:         status,
-						UpstreamStatus: AsHTTPError(retryErr).upstreamStatusOrZero(),
-						ErrorCode:      code,
-						Error:          errorMessage(retryErr),
-					})
+					attempts = append(attempts, uninvokedRouteAttempt(route, retryErr))
 					lastErr = retryErr
-					if !shouldFailoverRoutedError(retryErr, routeIsBound) {
+					if routedDispatchError(ctx) != nil || !shouldFailoverRoutedError(retryErr, routeIsBound) {
 						return zero, route, Usage{RateLimitTokens: cumulativeTokens}, attempts, retryErr
 					}
 					break
@@ -869,21 +864,13 @@ func executeRoutedWithStore[T any](
 				omitReasoningEffort = true
 				continue
 			}
-			if !shouldFailoverRoutedError(err, routeIsBound) {
+			if routedDispatchError(ctx) != nil || !shouldFailoverRoutedError(err, routeIsBound) {
 				return zero, route, usage, attempts, err
 			}
 			break
 		}
 	}
 	return zero, RouteSelection{}, Usage{RateLimitTokens: cumulativeTokens}, attempts, lastErr
-}
-
-// clientDisconnected reports that there is no longer anyone to answer. The
-// context is consulted as well as the error because classifyStreamError marks a
-// mid-stream disconnect by its disposition without the error itself carrying a
-// context.Canceled chain.
-func clientDisconnected(ctx context.Context, err error) bool {
-	return errors.Is(err, context.Canceled) || (ctx != nil && errors.Is(ctx.Err(), context.Canceled))
 }
 
 func routeAttemptStatusAndCode(err error, reasoningEffortRejected bool) (int, string) {

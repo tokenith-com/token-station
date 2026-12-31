@@ -125,5 +125,5 @@ func (a *SubscriptionWorkerAdapter) chatStream(ctx context.Context, provider Pro
 		return Usage{}, err
 	}
 	sink := &codexChatStreamSink{encoder: newOpenAIChatStreamEncoder(writer, request.Model, streamUsageRequested(request)), reverseNames: reverseNames, toolSlots: map[string]int{}}
-	return consumeCodexCompatibilityStream(response.Body, sink)
+	return consumeResponsesBridgeStream(response.Body, sink, terminalUsageOnly)
 }

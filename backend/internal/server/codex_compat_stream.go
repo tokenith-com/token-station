@@ -100,7 +100,7 @@ func (s *Server) streamCodexCompatibility(
 	if providerResourceModelUnsupportedError(streamErr) {
 		s.removeProviderResourceModel(ctx, route)
 	}
-	return usage, streamErr
+	return usage, classifyResponsesAttemptError(streamErr, usage, false)
 }
 
 type codexResponsesStreamSink interface {
@@ -128,6 +128,7 @@ type codexResponsesStreamDecoder struct {
 	textSeenAny     bool
 
 	usage        Usage
+	usageTiming  bridgeUsageTiming
 	hasToolCalls bool
 	sawTerminal  bool
 }
@@ -152,12 +153,25 @@ type codexStreamReasoning struct {
 	done             bool
 }
 
+type bridgeUsageTiming uint8
+
+const (
+	// Copilot and subscription workers only settle terminal response usage.
+	terminalUsageOnly bridgeUsageTiming = iota
+	usageDuringStream
+)
+
 func consumeCodexCompatibilityStream(body io.Reader, sink codexResponsesStreamSink) (Usage, error) {
+	return consumeResponsesBridgeStream(body, sink, usageDuringStream)
+}
+
+func consumeResponsesBridgeStream(body io.Reader, sink codexResponsesStreamSink, timing bridgeUsageTiming) (Usage, error) {
 	decoder := &codexResponsesStreamDecoder{
-		sink:      sink,
-		functions: map[string]*codexStreamFunction{},
-		reasoning: map[string]*codexStreamReasoning{},
-		textSeen:  map[string]bool{},
+		usageTiming: timing,
+		sink:        sink,
+		functions:   map[string]*codexStreamFunction{},
+		reasoning:   map[string]*codexStreamReasoning{},
+		textSeen:    map[string]bool{},
 	}
 	events := newSSEDecoder(body)
 	for {
@@ -189,6 +203,31 @@ func consumeCodexCompatibilityStream(body io.Reader, sink codexResponsesStreamSi
 	)
 }
 
+func (d *codexResponsesStreamDecoder) observeUsage(eventType string, payload, response map[string]any) error {
+	if d.usageTiming == terminalUsageOnly {
+		switch eventType {
+		case "response.completed", "response.incomplete", "response.done", "response.failed", "error":
+			d.usage = usageFromMap(response)
+		}
+		return nil
+	}
+	// Codex usage is cumulative and can precede the first translated byte.
+	// Empty snapshots must not make an already metered attempt replayable.
+	for _, envelope := range []map[string]any{payload, response} {
+		if envelope["usage"] == nil {
+			continue
+		}
+		if bridgeUsageInvalid(envelope) {
+			d.usage.MeteringInvalid = meteredTokens(d.usage) == 0
+			return invalidGeneration("Codex returned invalid stream usage")
+		}
+		if reported := usageFromMap(envelope); meteredTokens(reported) > 0 {
+			d.usage = reported
+		}
+	}
+	return nil
+}
+
 func (d *codexResponsesStreamDecoder) consume(event serverSentEvent) (bool, error) {
 	if strings.TrimSpace(event.Data) == "[DONE]" {
 		return false, NewHTTPError(
@@ -197,21 +236,24 @@ func (d *codexResponsesStreamDecoder) consume(event serverSentEvent) (bool, erro
 			"Codex stream ended before a terminal response event",
 		)
 	}
-	payload, err := decodeSSEData(event)
-	if err != nil {
-		return false, err
+	payload, present, err := decodeSSEDataNumbers(event)
+	if err != nil || (present && payload == nil) {
+		return false, invalidGeneration("Codex returned an invalid stream event")
 	}
-	if payload == nil {
+	if !present {
 		return false, nil
 	}
 	eventType, _ := payload["type"].(string)
 	if eventType == "" {
 		eventType = event.Event
 	}
+	response, _ := payload["response"].(map[string]any)
+	if err := d.observeUsage(eventType, payload, response); err != nil {
+		return false, err
+	}
 
 	switch eventType {
 	case "response.created":
-		response, _ := payload["response"].(map[string]any)
 		if response == nil {
 			return false, invalidProviderResponseError("Codex response.created event is missing response")
 		}
@@ -284,11 +326,9 @@ func (d *codexResponsesStreamDecoder) consume(event serverSentEvent) (bool, erro
 	case "response.output_item.done":
 		return false, d.outputItemDone(payload)
 	case "response.completed", "response.incomplete", "response.done":
-		response, _ := payload["response"].(map[string]any)
 		if response == nil {
 			return false, invalidProviderResponseError("Codex terminal event is missing response")
 		}
-		d.usage = usageFromMap(response)
 		if err := d.hydrateTerminal(response); err != nil {
 			return false, err
 		}
@@ -298,9 +338,6 @@ func (d *codexResponsesStreamDecoder) consume(event serverSentEvent) (bool, erro
 		}
 		return true, nil
 	case "response.failed", "error":
-		if response, ok := payload["response"].(map[string]any); ok {
-			d.usage = usageFromMap(response)
-		}
 		return false, codexStreamEventError(payload)
 	default:
 		return false, nil
@@ -322,7 +359,9 @@ func (d *codexResponsesStreamDecoder) outputItemAdded(payload map[string]any) er
 		if err != nil {
 			return err
 		}
-		d.hydrateFunction(state, item)
+		if err := d.hydrateFunction(state, item); err != nil {
+			return err
+		}
 		return d.startFunction(state)
 	}
 	return nil
@@ -454,9 +493,9 @@ func (d *codexResponsesStreamDecoder) functionFor(
 func (d *codexResponsesStreamDecoder) hydrateFunction(
 	state *codexStreamFunction,
 	item map[string]any,
-) {
+) error {
 	if item == nil {
-		return
+		return nil
 	}
 	if value, _ := item["call_id"].(string); value != "" {
 		state.callID = value
@@ -467,11 +506,14 @@ func (d *codexResponsesStreamDecoder) hydrateFunction(
 	if value, _ := item["name"].(string); value != "" {
 		state.name = value
 	}
-	if !state.sawDelta && state.arguments.Len() == 0 {
-		if arguments, ok := codexStreamArguments(item["arguments"]); ok && arguments != "" {
-			state.arguments.WriteString(arguments)
-		}
+	args, err := codexArgumentSnapshot(item)
+	if err != nil {
+		return err
 	}
+	if !state.sawDelta && state.arguments.Len() == 0 {
+		state.arguments.WriteString(args)
+	}
+	return nil
 }
 
 func (d *codexResponsesStreamDecoder) startFunction(state *codexStreamFunction) error {
@@ -502,7 +544,10 @@ func (d *codexResponsesStreamDecoder) functionArgumentsDelta(payload map[string]
 	if err != nil {
 		return err
 	}
-	delta, _ := payload["delta"].(string)
+	delta, ok := payload["delta"].(string)
+	if !ok {
+		return invalidBridgeArguments()
+	}
 	if delta == "" {
 		return nil
 	}
@@ -516,10 +561,12 @@ func (d *codexResponsesStreamDecoder) functionArgumentsDone(payload map[string]a
 	if err != nil {
 		return err
 	}
+	args, err := codexArgumentSnapshot(payload)
+	if err != nil {
+		return err
+	}
 	if !state.sawDelta && state.arguments.Len() == 0 {
-		if arguments, ok := codexStreamArguments(payload["arguments"]); ok {
-			state.arguments.WriteString(arguments)
-		}
+		state.arguments.WriteString(args)
 	}
 	return nil
 }
@@ -544,11 +591,13 @@ func (d *codexResponsesStreamDecoder) finishFunction(
 	if state.done {
 		return nil
 	}
-	d.hydrateFunction(state, item)
+	if err := d.hydrateFunction(state, item); err != nil {
+		return err
+	}
 	if state.arguments.Len() == 0 {
 		state.arguments.WriteString("{}")
 	}
-	if err := validateCodexStreamArguments(state.arguments.String()); err != nil {
+	if _, err := decodeBridgeArguments(state.arguments.String()); err != nil {
 		return err
 	}
 	if err := d.startFunction(state); err != nil {
@@ -689,33 +738,6 @@ func codexStreamAliases(payload map[string]any, item map[string]any) []string {
 		result = append(result, alias)
 	}
 	return result
-}
-
-func codexStreamArguments(value any) (string, bool) {
-	switch typed := value.(type) {
-	case string:
-		return typed, true
-	case map[string]any:
-		encoded, err := json.Marshal(typed)
-		return string(encoded), err == nil
-	case nil:
-		return "", false
-	default:
-		return "", false
-	}
-}
-
-func validateCodexStreamArguments(arguments string) error {
-	var decoded map[string]any
-	if err := json.Unmarshal([]byte(arguments), &decoded); err != nil || decoded == nil {
-		if err == nil {
-			err = fmt.Errorf("arguments are not a JSON object")
-		}
-		return invalidProviderResponseError(
-			fmt.Sprintf("Codex function call arguments are invalid: %v", err),
-		)
-	}
-	return nil
 }
 
 func codexStreamMessageText(item map[string]any) string {

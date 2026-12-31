@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -42,7 +43,7 @@ func bridgeDocumentText(block map[string]any) (string, bool) {
 
 // Do not flatten documents with titles, citations or other semantics, or
 // unrecognized structured content. Native routes can still carry them.
-func bridgeToolResultBlocks(content any) ([]map[string]any, error) {
+func bridgeToolResultBlocks(content any, codexNames map[string]string) ([]map[string]any, error) {
 	blocks, err := anthropicContentBlocks(content)
 	if err != nil {
 		return nil, err
@@ -62,7 +63,21 @@ func bridgeToolResultBlocks(content any) ([]map[string]any, error) {
 				blocks[i] = map[string]any{"type": "text", "text": text}
 				continue
 			}
-		case "tool_reference", "search_result", "resource", "resource_link", "audio", "video", "file":
+		case "tool_reference":
+			// A reference is a search result, never an instruction to invoke or register a tool.
+			name, _ := block["tool_name"].(string)
+			if mapped := codexNames[name]; mapped != "" {
+				name = mapped
+			}
+			if len(block) == 2 && validateToolName(name) == nil {
+				data, err := json.Marshal(map[string]string{"type": "tool_reference", "tool_name": name})
+				if err != nil {
+					return nil, err
+				}
+				blocks[i] = map[string]any{"type": "text", "text": string(data)}
+				continue
+			}
+		case "search_result", "resource", "resource_link", "audio", "video", "file":
 		default:
 			kind = "unknown"
 		}
